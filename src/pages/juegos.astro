@@ -1,0 +1,151 @@
+---
+import Base from '../layouts/Base.astro';
+import Encabezado from '../components/Encabezado.astro';
+import juegosData from '../data/juegos.json';
+
+interface Apk {
+	etiqueta: string;
+	url: string;
+}
+
+interface Juego {
+	nombre: string;
+	slug: string;
+	descripcion: string;
+	portada: string;
+	tipo?: string;
+	requisitos?: string;
+	estado?: string;
+	plataformas: {
+		web?: string;
+		playStore?: string;
+		apk?: Apk[];
+	};
+}
+
+const juegos: Juego[] = juegosData;
+---
+
+<Base titulo="Juegos" descripcion="Juegos gratis de Gramonia, para el navegador y para Android.">
+	<section class="banda">
+		<div class="contenido">
+			<Encabezado titulo="Juegos" personaje="gobi" alt="Gobi, el más chiquito de los Lobos guardianes, con su lupa" ancho={320} alto={557}>
+			</Encabezado>
+
+			<div class="grilla">
+				{
+					juegos.map((juego) => {
+						const { web, playStore, apk = [] } = juego.plataformas;
+						// El primer botón va naranja; los demás, claros.
+						const botones = [
+							...(web ? [{ texto: 'Jugar', href: `/juegos/${juego.slug}/`, externo: false }] : []),
+							...(playStore ? [{ texto: 'Google Play', href: playStore, externo: true }] : []),
+							...apk.map((a) => ({ texto: a.etiqueta, href: a.url, externo: true })),
+						];
+						return (
+							<article class="juego figurita">
+								<div class="cabecera">
+									<img src={juego.portada} alt="" width="96" height="96" loading="lazy" />
+									<div>
+										{(juego.tipo || juego.estado) && (
+											<p class="tipo">
+												{juego.tipo}
+												{juego.tipo && juego.estado && ' · '}
+												{juego.estado && <b>{juego.estado}</b>}
+											</p>
+										)}
+										<h2>{juego.nombre}</h2>
+									</div>
+								</div>
+								<p class="descripcion">{juego.descripcion}</p>
+								{/* Botones y requisitos se muestran siempre (aunque estén vacíos) para que las filas de todas las tarjetas coincidan */}
+								<p class="acciones">
+									{botones.map((b, i) => (
+										<a class:list={['boton', { claro: i > 0 }]} href={b.href} rel={b.externo ? 'noopener' : undefined}>
+											{b.texto}
+										</a>
+									))}
+								</p>
+								<p class="req">
+									{juego.requisitos && `${juego.requisitos}.`}
+									{apk.length > 0 && ' Se instala desde el archivo .apk.'}
+								</p>
+							</article>
+						);
+					})
+				}
+			</div>
+		</div>
+	</section>
+</Base>
+
+<style>
+	/* Cada tarjeta ocupa 4 filas de la grilla (cabecera, descripción, botones, requisitos) y usa subgrid:
+	   así, en una misma fila de tarjetas, las descripciones arrancan a la misma altura
+	   y los botones quedan todos abajo y alineados. */
+	.grilla {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+		gap: 24px 20px;
+	}
+
+	.juego {
+		display: grid;
+		grid-row: span 4;
+		grid-template-rows: subgrid;
+		row-gap: 12px;
+		padding: 20px;
+		border: 3px solid var(--contorno);
+		border-radius: var(--borde-dibujo);
+		background: var(--tarjeta);
+		box-shadow: 0 6px 0 var(--contorno);
+	}
+
+	.cabecera {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+	}
+
+	.cabecera img {
+		flex: none;
+		width: 72px;
+		border-radius: 20px 12px 22px 10px / 12px 20px 10px 22px;
+		border: 3px solid var(--contorno);
+	}
+
+	.juego h2 {
+		margin: 0;
+		font-size: 24px;
+		line-height: 1.1;
+	}
+
+	.tipo {
+		margin: 0 0 2px;
+		font-weight: 800;
+		color: var(--lila);
+		font-size: 15px;
+		text-align: left;
+	}
+
+	.tipo b {
+		color: var(--fuego);
+	}
+
+	.descripcion {
+		margin: 0;
+	}
+
+	/* Botones al pie de la tarjeta: la fila de la descripción absorbe el espacio sobrante */
+	.juego .acciones {
+		margin: 0;
+		align-self: end;
+	}
+
+	.req {
+		margin: 0;
+		font-size: 14px;
+		color: var(--suave);
+		text-align: left;
+	}
+</style>

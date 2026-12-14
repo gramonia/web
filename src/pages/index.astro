@@ -1,0 +1,164 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base titulo="Inicio">
+	<section class="portada">
+		<div class="texto">
+			<h1 class="titulo" data-t="Gramonia"><span>Gramonia</span></h1>
+			<p class="bajada">
+				Una isla enorme llena de magia. En el centro está el Árbol Mágico, y su copa es el mismísimo cielo.
+			</p>
+			<p>
+				Acá podrás encontrar las historias de Gramonia y algunos de los juegos que se inspiran en ellas y que hacen crecer este maravilloso mundo. 
+				Todo está pensando para chicas y chicos y toda la familia.
+			</p>
+			<p class="acciones">
+				<a class="boton" href="/juegos/">Ver los juegos</a>
+				<a class="boton claro" href="/cuentos/">Leer los cuentos</a>
+			</p>
+		</div>
+		<figure class="mapa">
+			<img
+				src="/img/mapa.webp"
+				alt="Mapa pintado de la isla de Gramonia, con el Árbol Mágico en el centro, la Montaña Dragón y el Muelle"
+				width="768"
+				height="1376"
+			/>
+			<img class="rocanon" src="/img/personajes/rocanon.webp" alt="El Rocanón, un ave rojiza enorme" width="320" height="320" />
+		</figure>
+	</section>
+</Base>
+
+<style>
+	.portada {
+		flex: 1;
+		display: grid;
+		grid-template-columns: 1fr;
+		align-items: end;
+		gap: clamp(16px, 4vw, 56px);
+		padding: clamp(16px, 4vw, 40px) clamp(16px, 5vw, 64px) 0;
+		background: var(--estrellas), linear-gradient(var(--pasto), var(--papel)); /* lila clarito con estrellas */
+		color: var(--tinta);
+	}
+
+	.texto {
+		max-width: 560px;
+		align-self: center;
+	}
+
+	.titulo {
+		position: relative;
+		margin: 0 0 4px;
+		font-size: clamp(48px, 9vw, 96px);
+		line-height: 1;
+	}
+
+	.titulo::before {
+		content: attr(data-t);
+		position: absolute;
+		inset: 0;
+		color: var(--contorno);
+		-webkit-text-stroke: 0.14em var(--contorno);
+	}
+
+	.titulo span {
+		position: relative;
+		background: linear-gradient(#ffd77a, var(--fuego));
+		-webkit-background-clip: text;
+		background-clip: text;
+		color: transparent;
+	}
+
+	.bajada {
+		font-size: 19px;
+		font-weight: 800;
+		line-height: 1.35;
+	}
+
+	.mapa {
+		position: relative;
+		margin: 0;
+		justify-self: center;
+		width: min(86%, 380px);
+	}
+
+	.mapa > img:first-child {
+		border: 4px solid var(--contorno);
+		border-bottom: 0;
+		border-radius: 38px 22px 0 0 / 26px 36px 0 0;
+		aspect-ratio: 4 / 5;
+		object-fit: cover;
+		object-position: top;
+		width: 100%;
+	}
+
+	.rocanon {
+		position: absolute;
+		width: 42%;
+		top: -6%;
+		right: -8%;
+		filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.25));
+		animation: volar 6s ease-in-out infinite;
+	}
+
+	@keyframes volar {
+		50% {
+			transform: translateY(-10px) rotate(-3deg);
+		}
+	}
+
+	/* Escritorio: barra, portada y pie entran en una pantalla. El pie queda siempre abajo
+	   y el mapa toma el alto libre entre la barra y el pie, sin que nada lo tape. */
+	@media (min-width: 761px) {
+		:global(body:has(.portada)) {
+			height: 100svh;
+		}
+
+		:global(main:has(.portada)) {
+			min-height: 0;
+		}
+
+		.portada {
+			min-height: 0;
+			grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+			grid-template-rows: minmax(0, 1fr);
+		}
+
+		/* El texto arriba, cerca de la barra, sin el hueco de antes */
+		.texto {
+			justify-self: end;
+			align-self: start;
+			padding-top: clamp(8px, 4svh, 48px);
+		}
+
+		/* El mapa ocupa el alto libre (deja lugar arriba para el Rocanón) */
+		.mapa {
+			justify-self: start;
+			align-self: end;
+			height: 94%;
+			width: auto;
+			max-width: 100%;
+			aspect-ratio: 4 / 5;
+		}
+
+		.mapa > img:first-child {
+			height: 100%;
+		}
+
+		.rocanon {
+			right: -14%;
+		}
+	}
+
+	/* Pantallas bajas: si no entra, se vuelve al largo normal con scroll */
+	@media (min-width: 761px) and (max-height: 560px) {
+		:global(body:has(.portada)) {
+			height: auto;
+		}
+
+		.mapa {
+			height: 420px;
+		}
+	}
+</style>

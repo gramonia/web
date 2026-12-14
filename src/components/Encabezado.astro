@@ -1,0 +1,56 @@
+---
+// Título de página con un personaje de Gramonia que asoma al costado.
+// El texto de presentación va en el slot.
+interface Props {
+	titulo: string;
+	personaje: string; // nombre del archivo en public/img/personajes/, sin extensión
+	alt: string;
+	ancho?: number;
+	alto?: number;
+}
+
+const { titulo, personaje, alt, ancho = 320, alto = 320 } = Astro.props;
+---
+
+<header class="encabezado">
+	<div class="texto">
+		<h1>{titulo}</h1>
+		<slot />
+	</div>
+	<img class="personaje" src={`/img/personajes/${personaje}.webp`} alt={alt} width={ancho} height={alto} />
+</header>
+
+<style>
+	.encabezado {
+		display: flex;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 12px 24px;
+	}
+
+	.texto {
+		flex: 1;
+	}
+
+	.personaje {
+		flex: none;
+		width: clamp(60px, 10vw, 110px);
+		max-height: 150px;
+		object-fit: contain;
+		margin-bottom: 8px;
+		filter: drop-shadow(0 6px 8px rgba(59, 42, 20, 0.25));
+		transform-origin: bottom center;
+		animation: asomar 5s ease-in-out infinite;
+	}
+
+	/* Se balancea despacito, como saludando */
+	@keyframes asomar {
+		0%,
+		100% {
+			transform: rotate(-3deg);
+		}
+		50% {
+			transform: rotate(3deg) translateY(-4px);
+		}
+	}
+</style>

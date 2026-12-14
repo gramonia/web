@@ -1,0 +1,42 @@
+[
+  {
+    "nombre": "Gramonia a Color",
+    "slug": "color",
+    "descripcion": "Una mañana Gramonia amaneció en blanco y negro: Mututu se llevó sus colores. Gobi, el más chiquito de los Lobos guardianes, te pide ayuda para devolvérselos.",
+    "portada": "/img/juegos/colores.webp",
+    "tipo": "Pintar por números",
+    "requisitos": "Android 7 o más",
+    "plataformas": {
+      "apk": [
+        { "etiqueta": "Bajar para Android", "url": "https://github.com/Ivanknop/gramonia-color/releases/latest" }
+      ]
+    }
+  },
+  {
+    "nombre": "Caminando por Gramonia",
+    "slug": "caminando",
+    "descripcion": "Tus pasos en la vida real llevan a Sofía por la isla para calmar a Mututu, que despertó con una tormenta. Dos capítulos: la pluma del Rocanón y el viaje a la Isla Negra.",
+    "portada": "/img/juegos/caminando.webp",
+    "tipo": "Caminar de verdad",
+    "requisitos": "Android 8 o más, con sensor de pasos",
+    "plataformas": {
+      "apk": [
+        { "etiqueta": "Bajar para Android", "url": "https://github.com/Ivanknop/gramonia-steps/releases" }
+      ]
+    }
+  },
+  {
+    "nombre": "Gramonia Focus",
+    "slug": "focus",
+    "descripcion": "Elegís cuántos minutos te concentrás y Magalí junta cosas para las aventuras. La primera: la torta de cumpleaños del Rocanón, de 49 pisos.",
+    "portada": "/img/juegos/focus.webp",
+    "tipo": "Concentración",
+    "requisitos": "Android 7 o más",
+    "estado": "En desarrollo",
+    "plataformas": {
+      "apk": [
+        { "etiqueta": "Bajar para Android", "url": "https://github.com/Ivanknop/gramonia-focus/releases" }
+      ]
+    }
+  }
+]

@@ -1,0 +1,95 @@
+# Gramonia — sitio web (gramonia/web)
+
+Sitio oficial de Gramonia: cuentos, juegos (web y Android), galería y quiénes somos.
+100% estático. Hosting en Cloudflare Pages (plan gratis).
+Dominio: `gramonia.com.ar` (registrado en NIC Argentina; NIC solo permite delegar DNS, así que los DNS están delegados a Cloudflare).
+
+## Stack
+- Astro (template minimal), sin framework de UI salvo que haga falta.
+- `npm run build` corre primero el prebuild (descarga de juegos web) y después Astro → salida en `dist/`.
+- `npm run dev` usa `astro dev --host` (se trabaja dentro de un devcontainer).
+- Sin servidor, sin base de datos, sin secretos en el código.
+
+## Estructura
+```
+src/
+  pages/
+    index.astro            # Inicio
+    cuentos.astro          # Lista de cuentos (desde el RSS de Substack)
+    juegos.astro           # Catálogo de juegos (generado desde juegos.json)
+    galeria.astro          # Galería de imágenes principales
+    quienes-somos.astro
+    privacidad/            # Políticas de privacidad de las apps (ES y /en)
+  data/
+    juegos.json            # Catálogo de juegos (fuente única de verdad)
+  layouts/
+  components/
+public/
+  img/                     # Imágenes del sitio y portadas
+  juegos/<slug>/           # Builds web descargados en el prebuild. NO se versionan (.gitignore)
+cuentos/                   # Copia en Markdown de cada cuento de Substack (frontmatter: titulo, subtitulo, resumen, fecha, slug, url, autores, portada)
+scripts/
+  descargar-juegos.mjs     # Prebuild: baja y descomprime los builds web de los Releases
+.github/workflows/
+  rebuild-semanal.yml      # Llama al Deploy Hook de Cloudflare (secreto CF_DEPLOY_HOOK)
+```
+
+## Formato de src/data/juegos.json
+Array de juegos. Cada juego lleva solo las plataformas que tiene:
+```json
+{
+  "nombre": "Gramonia a Color",
+  "slug": "color",
+  "descripcion": "Texto corto para la tarjeta.",
+  "portada": "/img/juegos/color.webp",
+  "plataformas": {
+    "web": "https://github.com/gramonia/color/releases/latest/download/web.zip",
+    "playStore": "https://play.google.com/store/apps/details?id=...",
+    "apk": [
+      { "etiqueta": "Descargar APK", "url": "https://github.com/gramonia/color/releases/latest/download/gramonia-color.apk" }
+    ]
+  }
+}
+```
+- `slug`: minúsculas, sin espacios. Define la ruta del juego web: `/juegos/<slug>/`.
+- `tipo` (opcional, string): qué clase de juego es, en pocas palabras ("Pintar por números"). Va arriba del nombre en la tarjeta.
+- `requisitos` (opcional, string): requisitos para jugar ("Android 7 o más"). Va al pie de la tarjeta.
+- `estado` (opcional, string): aviso destacado al lado del tipo ("En desarrollo").
+- `plataformas.web` (opcional, string): URL de un zip con el build web. Un solo build por juego.
+- `plataformas.playStore` (opcional, string): link a la ficha de Google Play.
+- `plataformas.apk` (opcional, lista): uno o más APK descargables, cada uno con `etiqueta` (texto del botón) y `url`. Sirve para variantes (versiones, arquitecturas, demo/completo).
+- Dos juegos que salen del mismo Release son dos entradas distintas, cada una apuntando a su archivo.
+- Preferir links `releases/latest/download/<archivo>` con nombre de archivo fijo: así no hay que tocar el JSON en cada versión. Requiere repos públicos.
+- La página de juegos muestra un botón por plataforma presente: "Jugar" (web), "Google Play", y uno por cada APK.
+- No inventar campos sin actualizar este archivo.
+
+## Juegos web: cómo llegan al sitio
+1. En el repo del juego se compila con:
+   ```
+   flutter build web --release --no-web-resources-cdn --base-href /juegos/<slug>/
+   ```
+   El `<slug>` tiene que coincidir con el de `juegos.json`, con barra al principio y al final. Sin esto el juego carga en blanco.
+2. Se comprime el contenido de `build/web/` (los archivos en la raíz del zip, sin carpeta contenedora) como `web.zip` y se sube al Release del juego.
+3. En el build del sitio, `scripts/descargar-juegos.mjs`:
+   - lee `juegos.json`, baja cada `plataformas.web` y lo descomprime en `public/juegos/<slug>/`;
+   - si una descarga falla, avisa por consola y sigue (no rompe el build); ese juego se muestra sin el botón "Jugar";
+   - borra `public/juegos/` antes de empezar para no dejar builds viejos.
+4. Para publicar una versión nueva de un juego: nuevo Release en su repo + redeploy del sitio (Deploy Hook o a mano).
+
+## Cuentos (Substack)
+- Substack es la plataforma principal; el sitio solo lista y enlaza.
+- La página Cuentos lee `https://<substack>.substack.com/feed` en build con `rss-parser`.
+- Hasta la Fase 2, la página Cuentos arma las tarjetas desde `cuentos/*.md` (miniatura de la portada, título, `resumen`, link al post). Un cuento nuevo en Substack no aparece hasta regenerar esa carpeta.
+- Si el feed falla (red, timeout, XML roto), el build NO debe romperse: se muestra un mensaje y un link a Substack.
+- El refresco es por Deploy Hook (GitHub Action semanal o a mano).
+
+## Privacidad de apps
+- La política de gramonia-color vive hoy en `ivanknop.github.io/gramonia-color/privacidad/` (y `/en`) y está cargada en Play Console.
+- Debe publicarse aquí con el mismo contenido antes de cambiar el link en Play Console y mudar el repo.
+- No borrar ni mover URLs de privacidad ya publicadas sin avisar.
+
+## Convenciones
+- Textos del sitio en español rioplatense.
+- Imágenes optimizadas (webp cuando se pueda) y con `alt`.
+- Commits chicos y descriptivos, en español.
+- No agregar dependencias pesadas sin consultar.

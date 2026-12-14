@@ -1,0 +1,55 @@
+---
+import Base from '../layouts/Base.astro';
+import Encabezado from '../components/Encabezado.astro';
+---
+
+<Base titulo="Quiénes somos" descripcion="Gramonia: un universo para antes de dormir. Cómo nació la isla y sus cuentos.">
+	<section class="banda">
+		<div class="contenido texto">
+			<Encabezado titulo="Quiénes somos" personaje="sofia" alt="Sofía, la caperucita aprendiz">
+				<p class="intro">Un universo para antes de dormir.</p>
+			</Encabezado>
+
+			<p>
+				Gramonia es un mundo autocontenido. Encierra criaturas fabulosas como las Hadas o los Lobos Guardianes, y
+				otras más comunes como personas o Animales.
+			</p>
+			<p>
+				Este lugar comenzó como una serie de cuentos para antes de que Regi se durmiese. Porque leer cuentos es
+				fantástico pero, más temprano que tarde, los libros se empiezan a repetir. Un día, sin nada nuevo que leer,
+				inventamos una historia: la de Kiribiki. Al siguiente día conté otra, y así, día tras día, se fueron
+				conectando cuentos diferentes dentro de la Isla de Gramonia, que funcionó como contenedora. Eventualmente
+				tuvimos que contar cómo surgió esa isla, los orígenes de las criaturas y hasta mitología.
+			</p>
+			<p>
+				Los cuentos comenzaron en la época de la pandemia, allá en el 2020, y siguen hasta el día de hoy. Pero con el
+				tiempo me di cuenta de que la memoria de esos cuentos se iba licuando. Nombres que se perdían, momentos
+				borrados. Entonces decidimos escribirlos, para nosotros, para no perderlos.
+			</p>
+			<p>
+				Con varias historias escritas, lo primero que hicimos fue publicarlas en
+				<a href="https://cuentosdegramonia.substack.com/"> cuentosdegramonia.substack.com</a>, que alojó y aloja los
+				cuentos. Pero decidimos ir más allá y convertir algunas de esas historias en juegos. El universo de Gramonia
+				fue creciendo y así seguiremos. La idea ya no es solo que no se pierdan sino que también le sirvan a otros
+				niños como material para tener bellos sueños, a otros padres como elementos de lectura y que, gustosos de
+				leer, se den cuenta de que también pueden crear sus propios universos.
+			</p>
+			<p>Esperamos que quienes lo visiten estén tan encantados como nosotros al crear este mundo.</p>
+
+			<p class="acciones">
+				<a class="boton" href="/cuentos/">Leer los cuentos</a>
+				<a class="boton claro" href="/juegos/">Ver los juegos</a>
+			</p>
+		</div>
+	</section>
+</Base>
+
+<style>
+	.texto {
+		max-width: 68ch;
+	}
+
+	.texto > p:not(.intro):not(.acciones) {
+		margin: 0 0 1em;
+	}
+</style>

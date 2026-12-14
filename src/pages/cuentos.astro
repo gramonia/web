@@ -1,0 +1,260 @@
+---
+import Base from '../layouts/Base.astro';
+import Encabezado from '../components/Encabezado.astro';
+
+// Por ahora los cuentos salen de cuentos/*.md (copia de Substack).
+// En la Fase 2 se van a leer del RSS de Substack.
+interface Cuento {
+	titulo: string;
+	resumen?: string;
+	subtitulo?: string;
+	fecha: string | Date;
+	slug: string;
+	url: string;
+	portada?: string;
+}
+
+const archivos = import.meta.glob<{ frontmatter: Cuento }>('../../cuentos/*.md', { eager: true });
+
+const cuentos = Object.values(archivos)
+	.map(({ frontmatter }) => ({ ...frontmatter, fecha: new Date(frontmatter.fecha) }))
+	.sort((a, b) => b.fecha.getTime() - a.fecha.getTime());
+
+const formatoFecha = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+// Pide a la CDN de Substack una miniatura chica en webp en vez de la imagen original.
+const miniatura = (url: string) => url.replace('f_auto,', 'w_640,c_limit,f_webp,');
+---
+
+<Base titulo="Cuentos" descripcion="Cuentos de Gramonia para antes de dormir, publicados en Substack.">
+	<section class="banda pasto">
+		<div class="contenido">
+			<Encabezado titulo="Cuentos" personaje="cleo" alt="Cleo, la ayudante de sueños que cuenta ovejas">
+				<p class="intro">
+					Cuentos de padre e hija para antes de dormir. Todo Gramonia salió de acá
+				</p>
+			</Encabezado>
+
+			<div class="carrusel" role="region" aria-roledescription="carrusel" aria-label="Cuentos">
+				<div class="controles">
+					<button type="button" class="flecha" data-dir="-1" aria-label="Cuentos anteriores">‹</button>
+					<button type="button" class="flecha" data-dir="1" aria-label="Más cuentos">›</button>
+				</div>
+				<div class="pista" tabindex="0">
+				{
+					cuentos.map((cuento) => (
+						<article class="cuento figurita">
+							<a class="imagen" href={cuento.url} tabindex="-1" aria-hidden="true">
+								{cuento.portada ? (
+									<img src={miniatura(cuento.portada)} alt="" width="640" height="360" loading="lazy" />
+								) : (
+									<img class="sin-portada" src="/img/mapa.webp" alt="" width="640" height="360" loading="lazy" />
+								)}
+							</a>
+							<div class="cuerpo">
+								<p class="fecha">
+									<time datetime={cuento.fecha.toISOString().slice(0, 10)}>{formatoFecha.format(cuento.fecha)}</time>
+								</p>
+								<h2>
+									<a href={cuento.url}>{cuento.titulo}</a>
+								</h2>
+								{(cuento.resumen || cuento.subtitulo) && <p class="resumen">{cuento.resumen || cuento.subtitulo}</p>}
+								<p class="acciones">
+									<a class="boton" href={cuento.url}>
+										Leer el cuento
+									</a>
+								</p>
+							</div>
+						</article>
+					))
+				}
+				</div>
+			</div>
+
+			<p class="acciones suscribir">
+				<a class="boton claro" href="https://cuentosdegramonia.substack.com/">Suscribirse a los cuentos</a>
+			</p>
+		</div>
+	</section>
+</Base>
+
+<script>
+	// Flechas del carrusel: avanzan o retroceden una pantalla y se apagan en los extremos.
+	for (const carrusel of document.querySelectorAll<HTMLElement>('.carrusel')) {
+		const pista = carrusel.querySelector<HTMLElement>('.pista')!;
+		const flechas = carrusel.querySelectorAll<HTMLButtonElement>('.flecha');
+		const actualizar = () => {
+			const max = pista.scrollWidth - pista.clientWidth - 2;
+			flechas.forEach((f) => {
+				f.disabled = f.dataset.dir === '-1' ? pista.scrollLeft <= 2 : pista.scrollLeft >= max;
+			});
+			carrusel.querySelector<HTMLElement>('.controles')!.hidden = max <= 0;
+		};
+		flechas.forEach((f) =>
+			f.addEventListener('click', () => pista.scrollBy({ left: Number(f.dataset.dir) * pista.clientWidth }))
+		);
+		pista.addEventListener('scroll', actualizar, { passive: true });
+		addEventListener('resize', actualizar);
+		actualizar();
+	}
+</script>
+
+<style>
+	/* Carrusel: dos filas en pantallas anchas, una en el celular. Se desliza en horizontal. */
+	.carrusel {
+		position: relative;
+	}
+
+	.controles {
+		display: flex;
+		justify-content: flex-end;
+		gap: 10px;
+		margin-bottom: 12px;
+	}
+
+	.controles[hidden] {
+		display: none;
+	}
+
+	.flecha {
+		width: 46px;
+		height: 46px;
+		border-radius: 50%;
+		border: 3px solid var(--contorno);
+		background: var(--oro);
+		color: var(--contorno);
+		font: 800 28px/1 'Nunito', system-ui, sans-serif;
+		box-shadow: 0 4px 0 var(--contorno);
+		cursor: pointer;
+	}
+
+	.flecha:active {
+		transform: translateY(3px);
+		box-shadow: 0 1px 0 var(--contorno);
+	}
+
+	.flecha:disabled {
+		opacity: 0.4;
+		cursor: default;
+		transform: none;
+		box-shadow: 0 4px 0 var(--contorno);
+	}
+
+	.flecha:focus-visible,
+	.pista:focus-visible {
+		outline: 3px solid var(--oro);
+		outline-offset: 3px;
+	}
+
+	.pista {
+		display: grid;
+		grid-auto-flow: column;
+		grid-template-rows: auto;
+		grid-auto-columns: 85%;
+		gap: 20px;
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scroll-snap-type: x mandatory;
+		scroll-behavior: smooth;
+		/* lugar para la sombra de las tarjetas */
+		padding: 10px 10px 18px;
+		scrollbar-width: thin;
+		scrollbar-color: var(--contorno) transparent;
+	}
+
+	.pista > * {
+		scroll-snap-align: start;
+	}
+
+	@media (min-width: 640px) {
+		.pista {
+			grid-template-rows: repeat(2, auto);
+			grid-auto-columns: calc((100% - 20px) / 2);
+		}
+	}
+
+	@media (min-width: 960px) {
+		.pista {
+			grid-auto-columns: calc((100% - 40px) / 3);
+		}
+	}
+
+	@media (min-width: 1200px) {
+		.pista {
+			grid-auto-columns: calc((100% - 60px) / 4);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.pista {
+			scroll-behavior: auto;
+		}
+	}
+
+	.cuento {
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+		border: 3px solid var(--contorno);
+		border-radius: var(--borde-dibujo);
+		background: var(--tarjeta);
+		box-shadow: 0 6px 0 var(--contorno);
+	}
+
+	.imagen {
+		display: block;
+		border-bottom: 3px solid var(--contorno);
+	}
+
+	.imagen img {
+		width: 100%;
+		aspect-ratio: 16 / 9;
+		object-fit: cover;
+	}
+
+	.imagen img.sin-portada {
+		object-position: center 30%;
+	}
+
+	.cuerpo {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		padding: 16px 20px 20px;
+	}
+
+	.fecha {
+		margin: 0;
+		font-size: 14px;
+		font-weight: 800;
+		color: var(--lila);
+	}
+
+	h2 {
+		margin: 2px 0 4px;
+		font-size: 24px;
+		line-height: 1.1;
+	}
+
+	h2 a {
+		text-decoration: none;
+	}
+
+	h2 a:hover {
+		color: var(--fuego);
+	}
+
+	.resumen {
+		color: var(--suave);
+	}
+
+	/* El botón queda siempre abajo, aunque los resúmenes tengan largos distintos */
+	.cuerpo .acciones {
+		margin-top: auto;
+		padding-top: 12px;
+	}
+
+	.suscribir {
+		margin-top: 32px;
+	}
+</style>
