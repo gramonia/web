@@ -21,7 +21,9 @@
     "4321": { "label": "Astro dev", "onAutoForward": "openBrowser" }
   },
 
-  "postCreateCommand": "sudo chown -R node:node /home/node/.claude && if [ -f package.json ]; then npm install; fi",
+  // La feature de Claude Code se instala como root: le damos el npm global a "node"
+  // para que el auto-update funcione, y actualizamos al crear el contenedor.
+  "postCreateCommand": "sudo chown -R node:node /home/node/.claude && sudo chown -R node:npm /usr/local/share/npm-global && npm install -g @anthropic-ai/claude-code@latest && if [ -f package.json ]; then npm install; fi",
 
   "customizations": {
     "vscode": {
