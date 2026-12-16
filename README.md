@@ -155,7 +155,7 @@ npm run build                                                     # wrangler dev
 npx wrangler dev                                                  # http://localhost:8787/jugar/caperucita/
 ```
 
-Fuera de `gramonia.com.ar` el juego usa la sitekey de prueba de Turnstile (`RANKING.sitekeyPrueba` en `config.js`), así que en local no hace falta configurar nada más. Después de cambiar algo en `public/` hay que volver a correr `npm run build`; los cambios en `src/worker.ts` se recargan solos. Si se cambia `.dev.vars`, reiniciar `wrangler dev`.
+En desarrollo local (localhost, IPs privadas del devcontainer, `*.local`) el juego usa la sitekey de prueba de Turnstile (`RANKING.sitekeyPrueba` en `config.js`), que va con el secreto de prueba de `.dev.vars`: no hace falta configurar nada más. En cualquier otro dominio usa la real. Después de cambiar algo en `public/` hay que volver a correr `npm run build`; los cambios en `src/worker.ts` se recargan solos. Si se cambia `.dev.vars`, reiniciar `wrangler dev`.
 
 ### Moderación: borrar una entrada
 
@@ -179,7 +179,7 @@ Hace falta tener sesión: `npx wrangler login`, o un token en `.env` (ver `.env.
    ```
    npx wrangler d1 migrations apply gramonia-ranking --remote
    ```
-3. **Crear el widget de Turnstile:** en el panel de Cloudflare → Turnstile → *Add widget*. Nombre: "Gramonia ranking". Hostnames: `gramonia.com.ar` y `www.gramonia.com.ar`. Modo: **Managed** (o Invisible). Copiar la **sitekey** a `RANKING.sitekey` en `public/jugar/caperucita/config.js` (es pública, va en el código).
+3. **Crear el widget de Turnstile:** en el panel de Cloudflare → Turnstile → *Add widget*. Nombre: "Gramonia ranking". Hostnames: todos los dominios donde se juega: `gramonia.com.ar`, `www.gramonia.com.ar` y `gramonia.ivan-knopoff.workers.dev`. Si falta uno, ahí el envío falla. Modo: **Managed** (o Invisible). Copiar la **sitekey** a `RANKING.sitekey` en `public/jugar/caperucita/config.js` (es pública, va en el código).
 4. **Cargar el secreto** del widget (no va en el código):
    ```
    npx wrangler secret put TURNSTILE_SECRET

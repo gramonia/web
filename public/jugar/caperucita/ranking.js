@@ -83,7 +83,14 @@ function cargarTurnstile() {
 	return turnstile;
 }
 
-const sitekey = () => (RANKING.dominios.includes(location.hostname) ? RANKING.sitekey : RANKING.sitekeyPrueba);
+// Desarrollo local: localhost, 127.x, ::1, IPs privadas (10.x, 172.16–31.x, 192.168.x) o *.local
+function esLocal(host) {
+	return (
+		host === 'localhost' || host === '[::1]' || host.endsWith('.local') ||
+		/^(127|10)\.\d+\.\d+\.\d+$/.test(host) || /^192\.168\.\d+\.\d+$/.test(host) || /^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(host)
+	);
+}
+const sitekey = () => (esLocal(location.hostname) ? RANKING.sitekeyPrueba : RANKING.sitekey);
 
 // Pide un token nuevo (cada uno sirve una sola vez). Si Turnstile necesita que toquen algo, el widget aparece en `caja`.
 async function pedirToken(caja) {

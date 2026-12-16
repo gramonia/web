@@ -166,13 +166,14 @@ export const MUSICA = {
 
 // ---------- Ranking ----------
 // API del Worker (src/worker.ts) y Cloudflare Turnstile. La sitekey es pública; el secreto vive solo en
-// Cloudflare. Fuera de los dominios de `dominios` (wrangler dev, pruebas) se usa la sitekey de prueba de
-// Turnstile, que siempre aprueba sin mostrar nada.
+// Cloudflare. Solo en desarrollo local (localhost, IPs privadas del devcontainer, *.local) se usa la sitekey
+// de prueba de Turnstile, que siempre aprueba sin mostrar nada (va con el secreto de prueba de .dev.vars).
+// En cualquier otro dominio (gramonia.com.ar, workers.dev) va la real: ese dominio tiene que estar en los
+// hostnames del widget.
 export const RANKING = {
 	api: '/api/puntajes',
 	juego: 'caperucita',
 	sitekey: '0x4AAAAAAGylioSbWdcwkxyk', // widget "Gramonia ranking" (README → "Ranking" → paso 3)
 	sitekeyPrueba: '1x00000000000000000000BB',
-	dominios: ['gramonia.com.ar', 'www.gramonia.com.ar'],
 	espera: 15, // segundos máximos esperando a la red o a Turnstile antes de rendirse
 };
