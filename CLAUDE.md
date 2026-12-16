@@ -8,6 +8,7 @@ Dominio: `gramonia.com.ar` (registrado en NIC Argentina; NIC solo permite delega
 - Astro (template minimal), sin framework de UI salvo que haga falta.
 - `npm run build` corre primero el prebuild (descarga de juegos web) y después Astro → salida en `dist/`.
 - `npm run dev` usa `astro dev --host` (se trabaja dentro de un devcontainer).
+- `npm test` corre los tests del modelo de los juegos (`tests/`, con `node:test`, sin dependencias): reglas, verificación de partidas, generador del mundo, tope de puntaje y apodos. No testean el dibujo ni las imágenes. Corren en cada PR (`.github/workflows/tests.yml`) junto con el build.
 - Sin servidor propio ni secretos en el código. La única base es D1 `gramonia-ranking` (ranking); el único secreto, `TURNSTILE_SECRET`, vive en Cloudflare (`.dev.vars` en local, no se versiona).
 
 ## Estructura
@@ -29,6 +30,7 @@ public/
   img/                     # Imágenes del sitio y portadas
   juegos/<slug>/           # Builds web descargados en el prebuild. NO se versionan (.gitignore)
   jugar/<slug>/            # Juegos web hechos acá (HTML + JS, sin build). Sí se versionan. Ver README.md
+tests/                     # Tests del modelo de los juegos (npm test). jugadores.mjs simula partidas y vuelos
 migrations/                # Esquema de la D1 gramonia-ranking (wrangler d1 migrations): puntajes y partidas
 cuentos/                   # Copia en Markdown de cada cuento de Substack (frontmatter: titulo, subtitulo, resumen, fecha, slug, url, autores, portada)
 scripts/
