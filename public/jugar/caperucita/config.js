@@ -130,8 +130,8 @@ export const TRAMO_FINAL = { distancia: 19000 };
 // Cada `diasPorEscenario` días cambia el escenario, en el orden de `escenarios`; después del último vuelve al
 // primero. Para sumar un escenario: sus tres fondos en img/fondos.json (scripts/sprites-caperucita.mjs) y una
 // entrada en `escenarios`, en el lugar de la fila que le toque.
-//  velocidad, aumento, cada, maxima   la velocidad crece `aumento` cada `cada` unidades recorridas, hasta `maxima`
-//                  (600 ya es un 40 % más rápido que el tramo final: más arriba se vuelve muy difícil)
+//  velocidad, porEscenario, maxima   empieza en `velocidad` y sube `porEscenario` con cada escenario nuevo, hasta
+//                  `maxima`: cada escenario se juega más rápido que el anterior, también al volver a empezar la ronda
 //  subida          velocidad vertical (unidades/s) al tocar arriba o abajo; `aceleracion`, qué tan rápido llega a ella
 //  escala          tamaño del dibujo (el del final es ROCANON.escalaMontada); `ancla`: centro del cuerpo en el cuadro
 //  caja            caja de choque, centrada en el cuerpo (más chica que el dibujo: perdona las alas y la cola)
@@ -139,7 +139,7 @@ export const TRAMO_FINAL = { distancia: 19000 };
 //  cadaPoder       distancia entre flores de fuego
 export const VUELO = {
 	nivel: 9,
-	velocidad: 400, aumento: 20, cada: 12000, maxima: 600,
+	velocidad: 400, porEscenario: 100, maxima: 1200,
 	subida: 300, aceleracion: 2400,
 	escala: 0.55, ancla: [0.6, 0.5],
 	caja: { ancho: 80, alto: 54 },
@@ -161,9 +161,7 @@ export const VUELO = {
 	],
 };
 
-// Velocidad del vuelo a `distancia` unidades del despegue. La usan el juego, el generador y la verificación.
-export const velocidadDeVuelo = (distancia) =>
-	Math.min(VUELO.maxima, VUELO.velocidad + VUELO.aumento * Math.floor(Math.max(0, distancia) / VUELO.cada));
+export const velocidadDeVuelo = (escenariosRecorridos) => Math.min(VUELO.maxima, VUELO.velocidad + VUELO.porEscenario * escenariosRecorridos);
 
 // 0 = tutorial (tela blanca), 1..7 = rojo..violeta.
 //  velocidad      unidades/s del scroll

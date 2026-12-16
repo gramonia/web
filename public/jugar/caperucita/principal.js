@@ -6,7 +6,7 @@ import { crearDibujo } from './dibujo.js';
 import { crearEntrada } from './entrada.js';
 import { activarAudio, alternarSilencio, estaSilenciado, sonidos, tocarMusica, pausarMusica, seguirMusica, pararMusica } from './sonido.js';
 import { leerProgreso, guardarNivel, guardarRecord, guardarCompleto } from './guardado.js';
-import { nuevoEstado, tomarObjeto, perderCorazon, pasarDeNivel, premiosPorPuntos, empezarVuelo, diaDeVuelo, faseDelCielo, escenarioDeVuelo, sumarFlores } from './reglas.js';
+import { nuevoEstado, tomarObjeto, perderCorazon, pasarDeNivel, premiosPorPuntos, empezarVuelo, diaDeVuelo, faseDelCielo, escenarioDeVuelo, velocidadActualDeVuelo, sumarFlores } from './reglas.js';
 import { ofrecerGuardado, mostrarTop, prepararPartida, tomarPartida } from './ranking.js';
 
 const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
@@ -803,7 +803,7 @@ function pasoVuelo(dt) {
 	pasoPoder(dt);
 	const inmortal = c.poder > 0;
 
-	c.x += m.velocidadEn(c.x) * Math.min(1, juego.tVuelo / VUELO.arranque) * dt;
+	c.x += velocidadActualDeVuelo(juego) * Math.min(1, juego.tVuelo / VUELO.arranque) * dt;
 	const objetivo = entrada.direccion * VUELO.subida;
 	const dv = VUELO.aceleracion * dt;
 	c.vy = c.vy < objetivo ? Math.min(objetivo, c.vy + dv) : Math.max(objetivo, c.vy - dv);

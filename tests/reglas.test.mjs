@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
 	nuevoEstado, tomarObjeto, perderCorazon, pasarDeNivel, premiosPorPuntos, empezarVuelo, sumarFlores,
-	diaDeVuelo, faseDelCielo, escenarioDeVuelo, nivelAlcanzado,
+	diaDeVuelo, faseDelCielo, escenarioDeVuelo, nivelAlcanzado, velocidadActualDeVuelo,
 } from '../public/jugar/caperucita/reglas.js';
 import { PUNTOS, BONUS, VIDAS, VUELO } from '../public/jugar/caperucita/config.js';
 
@@ -158,6 +158,22 @@ test('los escenarios cambian cada 2 días, en ronda', () => {
 	}
 	const esperado = Array.from({ length: dias }, (_, i) => Math.floor(i / VUELO.diasPorEscenario) % VUELO.escenarios.length);
 	assert.deepEqual(porDia, esperado);
+});
+
+test('la velocidad del vuelo sube 100 con cada escenario nuevo, también al repetir la ronda, hasta el tope', () => {
+	const e = nuevoEstado(VUELO.nivel);
+	empezarVuelo(e);
+	const floresPorEscenario = VUELO.floresPorFase * VUELO.fases.length * VUELO.diasPorEscenario;
+	const velocidades = [];
+	for (let i = 0; i < 12; i++) {
+		velocidades.push(velocidadActualDeVuelo(e));
+		sumarFlores(e, floresPorEscenario - 1);
+		assert.equal(velocidadActualDeVuelo(e), velocidades.at(-1), 'no cambia en medio del escenario');
+		sumarFlores(e, 1);
+	}
+	const esperado = velocidades.map((_, i) => Math.min(VUELO.maxima, VUELO.velocidad + VUELO.porEscenario * i));
+	assert.deepEqual(velocidades, esperado);
+	assert.equal(velocidades.at(-1), VUELO.maxima);
 });
 
 test('nivel para el ranking: tramo final 8, pluma 9, volando 9 + (día − 1)', () => {

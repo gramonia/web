@@ -5,7 +5,7 @@
 // (semilla + nivel), así lo que se genera de un nivel no depende de cuánto se adelantó a generar el anterior
 // (eso depende del ancho de la pantalla). Lo usa el Worker para verificar las partidas del ranking
 // (verificar-partida.js). Cada objeto tiene un `id` único: nivel · 1 000 000 + orden en que se creó en ese nivel.
-import { MUNDO, DIFICULTAD, COLORES, PERSONAJE, PODER, TRAMO_FINAL, META_TELA, META_FLORES, VUELO, velocidadDeVuelo } from './config.js';
+import { MUNDO, DIFICULTAD, COLORES, PERSONAJE, PODER, PUNTOS, BONUS, TRAMO_FINAL, META_TELA, META_FLORES, VUELO, velocidadDeVuelo } from './config.js';
 import { salto } from './fisica.js';
 
 const ALTO_PINCHO = 22;
@@ -17,6 +17,7 @@ const TECHO = 96; // la superficie más alta de una plataforma (y): deja lugar a
 export const VUELO_Y_MIN = VUELO.caja.alto / 2 + 6;
 export const VUELO_Y_MAX = MUNDO.pisoY - 6 - VUELO.caja.alto / 2;
 const PASILLO = VUELO.caja.alto + 34; // alto mínimo libre para pasar entre obstáculos
+export const FLORES_POR_TRAMO = 60; // más de las que puede crear un tramo del vuelo (lo comprueban los tests)
 
 export class Mundo {
 	constructor({ nivel, debug = false, semilla = null }) {
@@ -28,7 +29,8 @@ export class Mundo {
 		this.plataformas = [];
 		this.objetos = [];
 		this.cursor = 0;
-		this.inicioVuelo = 0; // x donde despegó (la velocidad del vuelo crece desde ahí)
+		this.floresDeVuelo = 0;
+		this.corazonesDeVuelo = 0;
 		this.plumaPuesta = false;
 		this.errores = 0;
 		this.setNivel(nivel);
@@ -62,15 +64,6 @@ export class Mundo {
 		this.creados = 0;
 		this.dif = DIFICULTAD[nivel];
 		this.salto = salto(this.dif.velocidad);
-	}
-
-	velocidadEn(x) {
-		return this.nivel === VUELO.nivel ? velocidadDeVuelo(x - this.inicioVuelo) : this.dif.velocidad;
-	}
-
-	proximoCambioDeVelocidad(x) {
-		if (velocidadDeVuelo(x - this.inicioVuelo) >= VUELO.maxima) return Infinity;
-		return this.inicioVuelo + (Math.floor(Math.max(0, x - this.inicioVuelo) / VUELO.cada) + 1) * VUELO.cada;
 	}
 
 	prepararFinal() {
@@ -253,20 +246,31 @@ export class Mundo {
 	// arriba): se puede pasar por arriba o por abajo; las flores marcan el pasillo garantizado.
 
 	empezarVuelo(x) {
-		this.inicioVuelo = x;
+		this.floresDeVuelo = 0;
+		this.corazonesDeVuelo = 0;
 		this.yLibre = (VUELO_Y_MIN + VUELO_Y_MAX) / 2;
 		this.xLibre = x;
 	}
 
-	distanciaPara(dy, x) {
-		const v = this.velocidadEn(x + 1000);
+	// La velocidad depende de las flores que junta quien juega, y el mundo se genera antes: se planea con la más
+	// alta posible. Cota de flores contadas: cada flor vale doble con la flor de fuego, y cada corazón y cada
+	// PUNTOS.vidaCada puntos pueden dar PUNTOS.bonusCorazon flores. Se suman las del tramo que se está armando.
+	velocidadPrevista() {
+		const flores = this.floresDeVuelo + FLORES_POR_TRAMO;
+		const puntos = flores * (PODER.multiplicador * PUNTOS.objetivo + BONUS.racha / BONUS.cadaFlores) + this.corazonesDeVuelo * PUNTOS.corazon;
+		const contadas = PODER.multiplicador * flores + PUNTOS.bonusCorazon * (this.corazonesDeVuelo + Math.ceil(puntos / PUNTOS.vidaCada) + 1);
+		return velocidadDeVuelo(Math.floor(contadas / (VUELO.floresPorFase * VUELO.fases.length * VUELO.diasPorEscenario)));
+	}
+
+	distanciaPara(dy) {
+		const v = this.velocidadPrevista();
 		return (v * Math.abs(dy)) / (VUELO.subida * MARGEN) + v * 0.25;
 	}
 
 	// Primer x (centro del Rocanón) del próximo obstáculo que pide estar a la altura `y`: el cambio de altura
 	// empieza cuando el cuerpo entero dejó atrás el anterior (xLibre) y termina antes de que la punta llegue al nuevo
 	desdeLibre(y) {
-		return this.xLibre + VUELO.caja.ancho + 40 + this.distanciaPara(y - this.yLibre, this.xLibre);
+		return this.xLibre + VUELO.caja.ancho + 40 + this.distanciaPara(y - this.yLibre);
 	}
 
 	linea(x0, y0, x1, y1, paso = 1000 / this.dif.flores) {
@@ -280,7 +284,7 @@ export class Mundo {
 	tramoVueloLibre() {
 		const largo = this.azar(300, 520);
 		const x0 = this.cursor;
-		const v = this.velocidadEn(x0 + largo);
+		const v = this.velocidadPrevista();
 		const maxDy = ((VUELO.subida * MARGEN * 0.7) / v) * largo;
 		const y1 = Math.min(VUELO_Y_MAX, Math.max(VUELO_Y_MIN, this.yLibre + this.azar(-maxDy, maxDy)));
 		this.linea(x0 + 20, this.yLibre, x0 + largo - 20, y1);
@@ -388,6 +392,10 @@ export class Mundo {
 	agregar(o) {
 		o.id = this.nivel * 1e6 + this.creados++;
 		this.objetos.push(o);
+		if (this.nivel === VUELO.nivel) {
+			if (o.tipo === 'flor') this.floresDeVuelo++;
+			else if (o.tipo === 'corazon') this.corazonesDeVuelo++;
+		}
 		if (this.alCrear) this.alCrear(o);
 	}
 
