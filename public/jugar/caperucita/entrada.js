@@ -34,8 +34,13 @@ export function crearEntrada(zona, { alApretar, alSoltar, alTecla }) {
 
 	const SALTO = new Set(['Space', 'ArrowUp', 'KeyW']);
 	const abajo = new Set();
+	// En los formularios (ranking) las teclas hacen lo de siempre: abrir un selector, apretar un botón…
+	const enControl = () => document.activeElement?.closest?.('select, input, textarea');
+	const enZonaLibre = () => document.activeElement?.closest?.('[data-sin-salto]');
 	window.addEventListener('keydown', (e) => {
+		if (enControl()) return;
 		if (SALTO.has(e.code)) {
+			if (enZonaLibre()) return;
 			e.preventDefault();
 			if (e.repeat || abajo.has(e.code)) return;
 			// Si el foco está en un botón, Espacio lo "toca": eso lo maneja el botón

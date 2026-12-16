@@ -163,3 +163,16 @@ export const MUSICA = {
 	desdeNivel: 5,
 	volumen: 0.45,
 };
+
+// ---------- Ranking ----------
+// API del Worker (src/worker.ts) y Cloudflare Turnstile. La sitekey es pública; el secreto vive solo en
+// Cloudflare. Fuera de los dominios de `dominios` (wrangler dev, pruebas) se usa la sitekey de prueba de
+// Turnstile, que siempre aprueba sin mostrar nada.
+export const RANKING = {
+	api: '/api/puntajes',
+	juego: 'caperucita',
+	sitekey: 'PONER-LA-SITEKEY-DE-TURNSTILE', // ver README → "Ranking" → paso 3
+	sitekeyPrueba: '1x00000000000000000000BB',
+	dominios: ['gramonia.com.ar', 'www.gramonia.com.ar'],
+	espera: 15, // segundos máximos esperando a la red o a Turnstile antes de rendirse
+};

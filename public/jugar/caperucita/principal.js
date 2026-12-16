@@ -7,6 +7,8 @@ import { crearDibujo } from './dibujo.js';
 import { crearEntrada } from './entrada.js';
 import { activarAudio, alternarSilencio, estaSilenciado, sonidos, tocarMusica, pausarMusica, seguirMusica, pararMusica } from './sonido.js';
 import { leerProgreso, guardarNivel, guardarRecord, guardarCompleto } from './guardado.js';
+import { ofrecerGuardado, mostrarTop } from './ranking.js';
+import { NIVEL_TERMINADO } from './puntaje-maximo.js';
 
 const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
 const PASO = 1 / 120; // la física avanza en pasos fijos; el dibujo, una vez por cuadro de pantalla
@@ -38,7 +40,7 @@ redimensionar();
 
 // ---------- Estado ----------
 const juego = {
-	estado: 'cargando', // cargando | inicio | jugando | pausa | festejo | final | llorando | gameover | fin
+	estado: 'cargando', // cargando | inicio | jugando | pausa | festejo | final | llorando | gameover | fin | ranking
 	nivel: 0, // 0 = tela, 1..7 = colores, 8 = tramo final hasta la pluma
 	contador: 0,
 	vidas: VIDAS.inicio,
@@ -412,6 +414,7 @@ function gameOver() {
 			? 'Volvés a correr hasta la pluma desde el principio del tramo, con 3 corazones. Los siete colores ya los tenés.'
 			: `Volvés a buscar flores ${COLORES[juego.nivel - 1].plural} desde 0, con 3 corazones. Los colores que ya tenés no se pierden.`;
 	mostrar('p-gameover');
+	ofrecerGuardado($('gameover-ranking'), { puntaje: juego.puntos, nivel: juego.nivel, alVerRanking: abrirRanking });
 	$('b-reintentar').focus();
 }
 
@@ -608,6 +611,7 @@ function pasoFinal(dt) {
 		$('final-candela').src = cuadroADataUrl(arcoirisPorMatiz(fin, VIOLETA_FINAL), fin, 0, fin.alto);
 		$('final-puntos').textContent = `Hiciste ${juego.puntos} puntos.`;
 		mostrar('p-final');
+		ofrecerGuardado($('final-ranking'), { puntaje: juego.puntos, nivel: NIVEL_TERMINADO, alVerRanking: abrirRanking });
 		$('b-otra-vez').focus();
 	}
 }
@@ -831,6 +835,29 @@ function cuadro(ahora) {
 	requestAnimationFrame(cuadro);
 }
 
+// ---------- Ranking ----------
+// Se abre desde el inicio o después de guardar un puntaje; "Volver" deja todo como estaba.
+let antesDelRanking = null;
+function abrirRanking(resaltar = null) {
+	if (juego.estado === 'ranking') return;
+	const pantalla = [...document.querySelectorAll('.pantalla')].find((p) => !p.hidden);
+	antesDelRanking = { estado: juego.estado, pantalla: pantalla ? pantalla.id : null, foco: document.activeElement };
+	juego.estado = 'ranking';
+	mostrar('p-ranking');
+	$('b-ranking-volver').focus();
+	mostrarTop({ tabla: $('ranking-tabla'), estado: $('ranking-estado') }, resaltar);
+}
+function cerrarRanking() {
+	if (juego.estado !== 'ranking') return;
+	// Con teclado, el foco vuelve a donde estaba; con toque o mouse, a ningún lado (así Espacio sigue siendo saltar)
+	const conTeclado = document.activeElement?.matches?.(':focus-visible');
+	const { estado, pantalla, foco } = antesDelRanking;
+	juego.estado = estado;
+	mostrar(pantalla);
+	if (conTeclado && foco?.isConnected && !foco.hidden) foco.focus();
+	else document.activeElement?.blur?.();
+}
+
 // ---------- Pausa y sonido ----------
 let estadoAntesDePausa = null;
 function pausar() {
@@ -877,7 +904,9 @@ async function iniciar() {
 			if (juego.estado === 'jugando' && candela.vy < 0) cortarSalto(candela);
 		},
 		alTecla(e) {
-			if (e.code === 'KeyP' || e.code === 'Escape') juego.estado === 'pausa' ? seguir() : pausar();
+			if (juego.estado === 'ranking') {
+				if (e.code === 'Escape') cerrarRanking();
+			} else if (e.code === 'KeyP' || e.code === 'Escape') juego.estado === 'pausa' ? seguir() : pausar();
 			else if (e.code === 'KeyM') {
 				alternarSilencio();
 				pintarSonido();
@@ -895,6 +924,12 @@ async function iniciar() {
 	});
 
 	$('b-pausa').addEventListener('click', pausar);
+	$('b-ranking').addEventListener('click', () => {
+		activarAudio();
+		sonidos.boton();
+		abrirRanking();
+	});
+	$('b-ranking-volver').addEventListener('click', cerrarRanking);
 	$('b-seguir').addEventListener('click', seguir);
 	$('b-sonido').addEventListener('click', () => {
 		activarAudio();
