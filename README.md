@@ -168,14 +168,14 @@ Es lo mismo que `npx wrangler d1 execute gramonia-ranking --remote --command "DE
 
 ### Puesta en marcha en Cloudflare (una sola vez)
 
-Hace falta tener sesión: `npx wrangler login`.
+Hace falta tener sesión: `npx wrangler login`, o un token en `.env` (ver `.env.example`) cargado con `set -a; . ./.env; set +a`.
 
 1. **Crear la base D1:**
    ```
    npx wrangler d1 create gramonia-ranking
    ```
-   Copiar el `database_id` que devuelve y reemplazar `00000000-0000-0000-0000-000000000000` en `wrangler.jsonc`. **Sin esto el deploy falla.**
-2. **Aplicar la migración en la base real:**
+   Copiar el `database_id` que devuelve en `wrangler.jsonc`. *(Ya está hecho: la base existe y su id está en `wrangler.jsonc`. Solo hay que repetirlo si se recrea la base.)*
+2. **Aplicar la migración en la base real** *(ya aplicada la `0001`; repetir con cada migración nueva)*:
    ```
    npx wrangler d1 migrations apply gramonia-ranking --remote
    ```

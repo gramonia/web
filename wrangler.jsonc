@@ -13,8 +13,7 @@
     {
       "binding": "DB",
       "database_name": "gramonia-ranking",
-      // Reemplazar por el id que devuelve `npx wrangler d1 create gramonia-ranking` (ver README)
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "5d2e0f37-fef1-44fe-958c-1caffd0760df",
       "migrations_dir": "migrations"
     }
   ],
