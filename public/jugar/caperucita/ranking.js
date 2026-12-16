@@ -1,7 +1,7 @@
 // Ranking: el formulario "¿Guardar en el ranking?" del final de la partida y la tabla del top 20.
 // Si no hay red o algo falla, se avisa con un mensaje amable y el juego sigue igual.
 import { RANKING, COLORES } from './config.js';
-import { PERSONAJES, ADJETIVOS, armarApodo, leerApodo, apodoAlAzar, numeroAlAzar } from './apodos.js';
+import { armarApodo, apodoAlAzar, validarApodo, APODO } from './apodos.js';
 import { leerUltimoApodo, guardarUltimoApodo } from './guardado.js';
 
 const SIN_RED = 'No pudimos conectarnos con el ranking. ¡No pasa nada! Podés seguir jugando y probar más tarde.';
@@ -83,7 +83,14 @@ function cargarTurnstile() {
 	return turnstile;
 }
 
-const sitekey = () => (RANKING.dominios.includes(location.hostname) ? RANKING.sitekey : RANKING.sitekeyPrueba);
+// Desarrollo local: localhost, 127.x, ::1, IPs privadas (10.x, 172.16–31.x, 192.168.x) o *.local
+function esLocal(host) {
+	return (
+		host === 'localhost' || host === '[::1]' || host.endsWith('.local') ||
+		/^(127|10)\.\d+\.\d+\.\d+$/.test(host) || /^192\.168\.\d+\.\d+$/.test(host) || /^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(host)
+	);
+}
+const sitekey = () => (esLocal(location.hostname) ? RANKING.sitekeyPrueba : RANKING.sitekey);
 
 // Pide un token nuevo (cada uno sirve una sola vez). Si Turnstile necesita que toquen algo, el widget aparece en `caja`.
 async function pedirToken(caja) {
@@ -105,6 +112,33 @@ async function pedirToken(caja) {
 	);
 }
 
+// ---------- Partidas ----------
+// Cada partida la abre el servidor (POST /api/partidas): devuelve un id de un solo uso y la semilla del mundo.
+// Se pide por adelantado, cuando se muestra un menú, así empezar a jugar no espera a la red.
+const PARTIDA_FRESCA = 6 * 3600 * 1000; // más vieja que esto, se pide otra (el servidor las acepta hasta 12 h)
+let proxima = null; // { pedida, promesa }
+
+export function prepararPartida() {
+	if (proxima && Date.now() - proxima.pedida < PARTIDA_FRESCA) return;
+	const pedida = Date.now();
+	const promesa = conTiempo(
+		fetch(RANKING.apiPartidas, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ juego: RANKING.juego }) }),
+	)
+		.then((r) => (r.ok ? r.json() : null))
+		.then((d) => (d && typeof d.partida === 'string' && Number.isInteger(d.semilla) ? { partida: d.partida, semilla: d.semilla } : null))
+		.catch(() => null);
+	proxima = { pedida, promesa };
+}
+
+// La partida preparada para empezar a jugar ({ partida, semilla }), o null si no hay red. Espera un poquito
+// si todavía no llegó; cada una se usa una sola vez.
+export async function tomarPartida(segundos = 2) {
+	if (!proxima || Date.now() - proxima.pedida >= PARTIDA_FRESCA) prepararPartida();
+	const { promesa } = proxima;
+	proxima = null;
+	return conTiempo(promesa, segundos).catch(() => null);
+}
+
 async function enviarPuntaje(datos) {
 	const r = await conTiempo(
 		fetch(RANKING.api, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ juego: RANKING.juego, ...datos }) }),
@@ -116,35 +150,48 @@ async function enviarPuntaje(datos) {
 // Mensajes amables para chicos, según lo que contestó el Worker
 function mensajeDeError(res) {
 	if (res.estado === 429) return 'Mandaste muchos puntajes seguidos. Esperá un minutito y probá de nuevo.';
-	if (res.error === 'puntaje_imposible') return 'Este puntaje no se pudo guardar.';
+	if (res.error === 'apodo_invalido') return res.mensaje || 'Ese apodo no se puede usar. ¡Probá con otro!';
+	if (res.error === 'partida_invalida') return 'Esta partida ya se guardó o es muy vieja.';
+	if (res.error === 'partida_rechazada' || res.error === 'puntaje_imposible') return 'Esta partida no se pudo comprobar, así que no va al ranking.';
+	if (res.error === 'sin_puntos') return 'Una partida sin puntos no va al ranking.';
 	if (res.error === 'verificacion_fallida') return 'No pudimos comprobar el envío. Probá de nuevo.';
 	if (res.estado >= 500) return 'El ranking está descansando un ratito. Probá más tarde.';
 	return 'No se pudo guardar el puntaje. Probá de nuevo.';
 }
 
 // ---------- Formulario "¿Guardar en el ranking?" ----------
-function opciones(select, lista, elegida) {
-	select.replaceChildren(...lista.map((v) => new Option(v, v, false, v === elegida)));
-}
+const sugerencia = () => {
+	const a = apodoAlAzar();
+	return armarApodo(a.personaje, a.adjetivo, a.numero);
+};
 
-// Arma el formulario en `contenedor` para el puntaje recién hecho. `alVerRanking(posicion)` abre la tabla.
-export function ofrecerGuardado(contenedor, { puntaje, nivel, alVerRanking }) {
+// Arma el formulario en `contenedor` para la partida recién terminada. `registro` es lo que anotó el juego
+// ({ partida, nivelInicial, eventos, prueba }); el puntaje lo recalcula el servidor. `alVerRanking(posicion)` abre la tabla.
+export function ofrecerGuardado(contenedor, { registro, puntaje, alVerRanking }) {
 	contenedor.replaceChildren();
 	contenedor.hidden = puntaje <= 0;
 	if (puntaje <= 0) return;
+	const nota = (texto) => {
+		const p = document.createElement('p');
+		p.className = 'ayuda nota-ranking';
+		p.textContent = texto;
+		contenedor.append(p);
+	};
+	if (!registro || registro.prueba) return nota('En el modo de prueba los puntajes no van al ranking.');
+	if (!registro.partida) return nota('Esta partida no se puede guardar en el ranking: no había conexión cuando empezó.');
 
-	const ultimo = leerApodo(leerUltimoApodo()) ?? apodoAlAzar();
+	const guardado = leerUltimoApodo();
+	const inicial = guardado && !('error' in validarApodo(guardado)) ? guardado : sugerencia();
 	const form = document.createElement('form');
 	form.className = 'guardar-ranking';
 	form.noValidate = true;
 	form.innerHTML = `
 		<p class="pregunta">¿Guardar en el ranking?</p>
 		<div class="apodo-campos">
-			<label><span>Personaje</span><select name="personaje"></select></label>
-			<label><span>¿Cómo es?</span><select name="adjetivo"></select></label>
-			<span class="apodo-numero-caja"><span>Número</span><button type="button" class="apodo-numero" title="Cambiar el número"></button></span>
+			<label class="apodo-texto"><span>Tu apodo</span><input name="apodo" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="send" minlength="${APODO.min}" maxlength="${APODO.max}" /></label>
+			<button type="button" class="apodo-numero" title="Sugerir un apodo" aria-label="Sugerir un apodo">🎲</button>
 		</div>
-		<p class="apodo-vista" aria-live="polite"></p>
+		<p class="apodo-vista">No pongas tu nombre real.</p>
 		<div class="turnstile"></div>
 		<div class="acciones-ranking">
 			<button type="submit" class="boton">Enviar</button>
@@ -155,45 +202,48 @@ export function ofrecerGuardado(contenedor, { puntaje, nivel, alVerRanking }) {
 	contenedor.append(form);
 
 	const $ = (sel) => form.querySelector(sel);
-	const personaje = $('[name=personaje]');
-	const adjetivo = $('[name=adjetivo]');
-	const botonNumero = $('.apodo-numero');
+	const campo = $('[name=apodo]');
+	const dado = $('.apodo-numero');
 	const vista = $('.apodo-vista');
 	const estado = $('.ranking-estado');
 	const enviar = $('[type=submit]');
 	const ver = $('.ver');
 	const caja = $('.turnstile');
-	let numero = ultimo.numero;
 	let posicion = null;
-
-	opciones(personaje, PERSONAJES, ultimo.personaje);
-	opciones(adjetivo, ADJETIVOS, ultimo.adjetivo);
-	const apodo = () => armarApodo(personaje.value, adjetivo.value, numero);
-	const pintar = () => {
-		botonNumero.textContent = `🎲 ${numero}`;
-		botonNumero.setAttribute('aria-label', `Número ${numero}. Tocá para cambiarlo`);
-		vista.textContent = apodo();
+	campo.value = inicial;
+	const apodo = () => validarApodo(campo.value).apodo;
+	// Aviso mientras escribe (el que decide es el servidor, con las mismas reglas)
+	const revisar = () => {
+		const r = validarApodo(campo.value);
+		const malo = 'error' in r && campo.value.trim().length >= APODO.min;
+		vista.textContent = malo ? r.error : 'No pongas tu nombre real.';
+		vista.classList.toggle('error', malo);
+		campo.setAttribute('aria-invalid', String('error' in r));
+		return !('error' in r);
 	};
-	pintar();
-	personaje.addEventListener('change', pintar);
-	adjetivo.addEventListener('change', pintar);
-	botonNumero.addEventListener('click', () => {
-		let otro = numeroAlAzar();
-		while (otro === numero) otro = numeroAlAzar();
-		numero = otro;
-		pintar();
+	revisar();
+	campo.addEventListener('input', revisar);
+	dado.addEventListener('click', () => {
+		campo.value = sugerencia();
+		revisar();
 	});
 	ver.addEventListener('click', () => alVerRanking(posicion));
 
 	form.addEventListener('submit', async (e) => {
 		e.preventDefault();
 		if (enviar.disabled) return;
+		if (!revisar()) {
+			vista.textContent = validarApodo(campo.value).error;
+			vista.classList.add('error');
+			campo.focus();
+			return;
+		}
 		enviar.disabled = true;
 		estado.textContent = 'Enviando…';
 		estado.className = 'ranking-estado';
 		try {
 			const token = await pedirToken(caja);
-			const res = await enviarPuntaje({ apodo: apodo(), puntaje, nivel, token });
+			const res = await enviarPuntaje({ partida: registro.partida, nivelInicial: registro.nivelInicial, eventos: registro.eventos, apodo: apodo(), token });
 			if (res.ok) {
 				guardarUltimoApodo(apodo());
 				posicion = res.posicion;
@@ -206,6 +256,8 @@ export function ofrecerGuardado(contenedor, { puntaje, nivel, alVerRanking }) {
 				return;
 			}
 			estado.textContent = mensajeDeError(res);
+			// La partida ya se gastó (o no existe): no tiene sentido volver a intentar
+			if (['partida_invalida', 'partida_rechazada', 'puntaje_imposible', 'sin_puntos'].includes(res.error)) enviar.hidden = true;
 			estado.className = 'ranking-estado error';
 		} catch (err) {
 			console.warn('Ranking:', err.message);

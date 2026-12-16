@@ -1,4 +1,4 @@
-// Genera los sprites del juego "Candela y las flores del arcoíris" a partir del arte original.
+// Genera los sprites del juego "Regina y las flores del arcoíris" a partir del arte original.
 //
 //   node scripts/sprites-caperucita.mjs <carpeta arte_general>
 //
@@ -9,10 +9,11 @@
 //  - para las imágenes con caperuza, genera una máscara (png en escala de grises)
 //    con la caperuza sola, que el juego usa para tintarla píxel por píxel.
 //
-// Salida: public/img/personajes/candela/, public/img/personajes/rocanon/ y public/jugar/caperucita/img/.
+// Salida: public/img/personajes/regina/, public/img/personajes/rocanon/ y public/jugar/caperucita/img/.
 
 import sharp from 'sharp';
 import { mkdir, writeFile, readFile, access } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 const arte = process.argv[2];
@@ -21,13 +22,13 @@ if (!arte) {
 	process.exit(1);
 }
 const raiz = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const dirCandela = path.join(raiz, 'public/img/personajes/candela');
+const dirRegina = path.join(raiz, 'public/img/personajes/regina');
 const dirRocanon = path.join(raiz, 'public/img/personajes/rocanon');
 const dirJuego = path.join(raiz, 'public/jugar/caperucita/img');
 const dirPortadas = path.join(raiz, 'public/img/juegos');
 
-// Altura (px) de Candela corriendo en el sheet. En pantalla se dibuja a ~90 px lógicos: sirve hasta DPR 2.
-const ALTO_CANDELA = 180;
+// Altura (px) de Regina corriendo en el sheet. En pantalla se dibuja a ~90 px lógicos: sirve hasta DPR 2.
+const ALTO_REGINA = 180;
 
 // ---------- utilidades de píxeles ----------
 
@@ -271,36 +272,42 @@ async function procesar({ archivos, animado = false, cada = 1, conMascara = fals
 
 // ---------- recetas ----------
 
-await Promise.all([dirCandela, dirRocanon, dirJuego, dirPortadas].map((d) => mkdir(d, { recursive: true })));
-const P = (f) => path.join(arte, 'personajes', f);
+await Promise.all([dirRegina, dirRocanon, dirJuego, dirPortadas].map((d) => mkdir(d, { recursive: true })));
+// Originales de la protagonista: se buscan como regina_*.  Si no están, con el nombre viejo candela_*
+// (así funciona antes y después de renombrar los archivos de arte_general).
+const P = (f) => {
+	const ruta = path.join(arte, 'personajes', f);
+	const vieja = path.join(arte, 'personajes', f.replace(/^regina_/, 'candela_'));
+	return !existsSync(ruta) && existsSync(vieja) ? vieja : ruta;
+};
 const O = (f) => path.join(arte, 'objetos', f);
 
-// 1) Candela corriendo sin caperuza: define la escala de todas las animaciones (mismo tamaño de dibujo).
+// 1) Regina corriendo sin caperuza: define la escala de todas las animaciones (mismo tamaño de dibujo).
 //    Si falta, se usa la escala con la que se generó la última vez.
-const anterior = await leerJson(path.join(dirCandela, 'cuadros.json'));
-const correr = await procesar({ archivos: [P('candela_corriendo.gif')], animado: true, cada: 2, alto: ALTO_CANDELA, salida: dirCandela, nombre: 'correr', fps: 15 });
+const anterior = await leerJson(path.join(dirRegina, 'cuadros.json'));
+const correr = await procesar({ archivos: [P('regina_corriendo.gif')], animado: true, cada: 2, alto: ALTO_REGINA, salida: dirRegina, nombre: 'correr', fps: 15 });
 const escGif = correr?.escala ?? anterior.escalaGif;
 const altoFigura = correr ? Math.round(correr.cajaAlto * escGif * 1.05) : anterior.altoFigura;
-const correrCap = await procesar({ archivos: [P('candela_caperuza_corriendo.gif')], animado: true, cada: 2, escala: escGif, conMascara: true, salida: dirCandela, nombre: 'correr_caperuza', fps: 15 });
-const caminar = await procesar({ archivos: [P('candela_caminando.gif')], animado: true, cada: 2, escala: escGif, salida: dirCandela, nombre: 'caminar', fps: 10 });
+const correrCap = await procesar({ archivos: [P('regina_caperuza_corriendo.gif')], animado: true, cada: 2, escala: escGif, conMascara: true, salida: dirRegina, nombre: 'correr_caperuza', fps: 15 });
+const caminar = await procesar({ archivos: [P('regina_caminando.gif')], animado: true, cada: 2, escala: escGif, salida: dirRegina, nombre: 'caminar', fps: 10 });
 
 // 2) Quietas (2048 px): al mismo alto de figura que las animaciones.
-const frente = await procesar({ archivos: [P('candela_frente.jpeg')], alto: altoFigura, salida: dirCandela, nombre: 'frente' });
-const frenteCap = await procesar({ archivos: [P('candela_caperuza_frente.jpeg')], alto: Math.round(altoFigura * 1.08), conMascara: true, salida: dirCandela, nombre: 'frente_caperuza' });
+const frente = await procesar({ archivos: [P('regina_frente.jpeg')], alto: altoFigura, salida: dirRegina, nombre: 'frente' });
+const frenteCap = await procesar({ archivos: [P('regina_caperuza_frente.jpeg')], alto: Math.round(altoFigura * 1.08), conMascara: true, salida: dirRegina, nombre: 'frente_caperuza' });
 // Triste/llorando (con caperuza blanca, que se tinta como las demás)
 // (la capa sobre los hombros tiene más sombra que en las otras imágenes: umbral más bajo)
-const triste = await procesar({ archivos: [P('candela_triste.jpeg')], alto: Math.round(altoFigura * 1.08), conMascara: true, umbrales: { luzMin: 118, grisMax: 58 }, salida: dirCandela, nombre: 'triste' });
+const triste = await procesar({ archivos: [P('regina_triste.jpeg')], alto: Math.round(altoFigura * 1.08), conMascara: true, umbrales: { luzMin: 118, grisMax: 58 }, salida: dirRegina, nombre: 'triste' });
 
 // Llorando sin caperuza (nivel 0) y la imagen final, con la caperuza violeta
-const llorando = await procesar({ archivos: [P('candela_llorando.jpeg')], alto: altoFigura, salida: dirCandela, nombre: 'llorando' });
-const final = await procesar({ archivos: [P('candela_caperuza_violeta.jpeg')], alto: 300, salida: dirCandela, nombre: 'final' });
+const llorando = await procesar({ archivos: [P('regina_llorando.jpeg')], alto: altoFigura, salida: dirRegina, nombre: 'llorando' });
+const final = await procesar({ archivos: [P('regina_caperuza_violeta.jpeg')], alto: 300, salida: dirRegina, nombre: 'final' });
 
-// 3) Rocanón volando, y Candela montada en el Rocanón (cuando se van volando al final)
+// 3) Rocanón volando, y Regina montada en el Rocanón (cuando se van volando al final)
 const rocanon = await procesar({ archivos: [P('rocanon_animado.gif')], animado: true, cada: 2, alto: 220, calidad: 72, salida: dirRocanon, nombre: 'volando', fps: 12 });
-const montada = await procesar({ archivos: [P('candela_rocanon.gif')], animado: true, cada: 3, alto: 240, calidad: 72, salida: dirRocanon, nombre: 'con_candela', fps: 10 });
-// Final: el Rocanón y Candela abrazados, y Candela subiéndose (un cuadro cada uno, parados en el piso)
+const montada = await procesar({ archivos: [P('regina_rocanon.gif')], animado: true, cada: 3, alto: 240, calidad: 72, salida: dirRocanon, nombre: 'con_regina', fps: 10 });
+// Final: el Rocanón y Regina abrazados, y Regina subiéndose (un cuadro cada uno, parados en el piso)
 const abrazo = await procesar({ archivos: [P('rocanon_abrazo.jpeg')], alto: 320, salida: dirRocanon, nombre: 'abrazo', huecos: true });
-const subiendo = await procesar({ archivos: [P('candela_sube_rocanon.jpeg')], alto: 320, salida: dirRocanon, nombre: 'subiendo', huecos: true });
+const subiendo = await procesar({ archivos: [P('regina_sube_rocanon.jpeg')], alto: 320, salida: dirRocanon, nombre: 'subiendo', huecos: true });
 
 // 4) Objetos
 const flor = await procesar({ archivos: [O('flor_lila.jpeg')], alto: 96, salida: dirJuego, nombre: 'flor' });
@@ -323,14 +330,14 @@ async function actualizarJson(f, nuevos) {
 	for (const [k, v] of Object.entries(nuevos)) if (v) datos[k] = v.info;
 	await writeFile(f, JSON.stringify(datos, null, '\t') + '\n');
 }
-await actualizarJson(path.join(dirCandela, 'cuadros.json'), { correr, correr_caperuza: correrCap, caminar, frente, frente_caperuza: frenteCap, triste, llorando, final });
+await actualizarJson(path.join(dirRegina, 'cuadros.json'), { correr, correr_caperuza: correrCap, caminar, frente, frente_caperuza: frenteCap, triste, llorando, final });
 // Escala usada, para poder regenerar una sola imagen sin el resto
 {
-	const datos = await leerJson(path.join(dirCandela, 'cuadros.json'));
+	const datos = await leerJson(path.join(dirRegina, 'cuadros.json'));
 	if (escGif) Object.assign(datos, { escalaGif: escGif, altoFigura });
-	await writeFile(path.join(dirCandela, 'cuadros.json'), JSON.stringify(datos, null, '\t') + '\n');
+	await writeFile(path.join(dirRegina, 'cuadros.json'), JSON.stringify(datos, null, '\t') + '\n');
 }
-await actualizarJson(path.join(dirRocanon, 'cuadros.json'), { volando: rocanon, con_candela: montada, abrazo, subiendo });
+await actualizarJson(path.join(dirRocanon, 'cuadros.json'), { volando: rocanon, con_regina: montada, abrazo, subiendo });
 await actualizarJson(path.join(dirJuego, 'objetos.json'), { flor, tela, pluma, flor_fuego: florFuego, flor_acuarela: florAcuarela, corazon });
 
 // 5) Fondos (día, tarde, noche). Los gifs son un paneo de cámara que no cierra en loop:
@@ -362,9 +369,9 @@ await actualizarJson(path.join(dirJuego, 'objetos.json'), { flor, tela, pluma, f
 	}
 }
 
-// 6) Portada del juego (256×256): Candela de frente con la caperuza arcoíris, entre flores, sobre celeste
+// 6) Portada del juego (256×256): Regina de frente con la caperuza arcoíris, entre flores, sobre celeste
 //    como las demás portadas. El tintado es el mismo que hace el juego (ver tintarCaperuza en sprites.js).
-const fuentePortada = await procesar({ archivos: [P('candela_caperuza_frente.jpeg')], conMascara: true, crudo: true, nombre: 'portada' });
+const fuentePortada = await procesar({ archivos: [P('regina_caperuza_frente.jpeg')], conMascara: true, crudo: true, nombre: 'portada' });
 if (fuentePortada) {
 	const { rgba, mascaras, cj } = fuentePortada;
 	const px = rgba[0], m = mascaras[0];
@@ -379,7 +386,7 @@ if (fuentePortada) {
 		px[i + 2] = Math.round(px[i + 2] * (1 - a) + Math.min(255, b * luz) * a);
 	}
 	const alto = 226, ancho = Math.round((cj.ancho * alto) / cj.alto);
-	const candela = await sharp(px, { raw: { width: cj.ancho, height: cj.alto, channels: 4 } }).resize(ancho, alto, { kernel: 'lanczos3' }).png().toBuffer();
+	const regina = await sharp(px, { raw: { width: cj.ancho, height: cj.alto, channels: 4 } }).resize(ancho, alto, { kernel: 'lanczos3' }).png().toBuffer();
 	const florImg = await sharp(path.join(dirJuego, 'flor.webp')).resize({ height: 64 }).png().toBuffer();
 	const flor2 = await sharp(florImg).modulate({ hue: 150 }).png().toBuffer();
 	const flor3 = await sharp(florImg).modulate({ hue: 270 }).png().toBuffer();
@@ -388,7 +395,7 @@ if (fuentePortada) {
 			{ input: flor2, left: 12, top: 180 },
 			{ input: flor3, left: 196, top: 172 },
 			{ input: florImg, left: 200, top: 40 },
-			{ input: candela, left: Math.round((256 - ancho) / 2), top: 256 - alto - 8 },
+			{ input: regina, left: Math.round((256 - ancho) / 2), top: 256 - alto - 8 },
 		])
 		.webp({ quality: 85 })
 		.toFile(path.join(dirPortadas, 'caperucita.webp'));

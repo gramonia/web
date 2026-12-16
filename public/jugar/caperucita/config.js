@@ -5,9 +5,9 @@
 // Los sheets y sus cuadros los genera scripts/sprites-caperucita.mjs.
 // `ancla` es el punto del cuadro (en fracción) que va pegado al piso: x = centro del cuerpo, y = pies.
 export const PERSONAJE = {
-	nombre: 'Candela',
-	carpeta: '/img/personajes/candela/',
-	cuadros: '/img/personajes/candela/cuadros.json',
+	nombre: 'Regina',
+	carpeta: '/img/personajes/regina/',
+	cuadros: '/img/personajes/regina/cuadros.json',
 	escala: 0.5, // píxeles del sheet → unidades del mundo (180 px de sheet = 90 de alto en pantalla)
 	animaciones: {
 		// sin caperuza (nivel 0)
@@ -32,9 +32,9 @@ export const PERSONAJE = {
 export const ROCANON = {
 	cuadros: '/img/personajes/rocanon/cuadros.json',
 	carpeta: '/img/personajes/rocanon/',
-	escala: 0.9, // volando solo (llega a buscar a Candela)
-	escalaMontada: 0.85, // con Candela arriba (se van volando)
-	// Abrazo y subida: imágenes paradas en el piso. `ancla` = dónde están los pies de Candela en la imagen
+	escala: 0.9, // volando solo (llega a buscar a Regina)
+	escalaMontada: 0.85, // con Regina arriba (se van volando)
+	// Abrazo y subida: imágenes paradas en el piso. `ancla` = dónde están los pies de Regina en la imagen
 	// (fracción del ancho y del alto), así ella queda donde estaba. La escala la deja del mismo tamaño que en el juego.
 	escena: {
 		escala: 0.73,
@@ -67,10 +67,10 @@ export const COLORES = [
 export const MUNDO = {
 	alto: 360,
 	anchoMin: 560,
-	anchoMinVertical: 430, // celular parado: un poco más de zoom (Candela más grande), a cambio de ver menos adelante
+	anchoMinVertical: 430, // celular parado: un poco más de zoom (Regina más grande), a cambio de ver menos adelante
 	anchoMax: 920,
 	pisoY: 300, // altura de la superficie del piso
-	// Las vigas (plataformas) son sólidas: si se chocan de abajo o de costado, Candela rebota.
+	// Las vigas (plataformas) son sólidas: si se chocan de abajo o de costado, Regina rebota.
 	// Por eso siempre quedan altas, con lugar para pasar corriendo por debajo.
 	libreDebajo: 98, // espacio libre entre el piso y la parte de abajo de una viga
 	rebote: 220, // velocidad hacia abajo al chocar una viga con la cabeza
@@ -109,7 +109,7 @@ export const PODER = { duracion: 8, porNivel: 3, multiplicador: 2 };
 // el centro naranja queda igual. `luzBase` es la luz típica de los pétalos.
 export const FLOR = { imagen: 'flor_acuarela', matizMin: 34, matizMax: 68, luzBase: 0.76, centro: { matizMax: 42, luzMax: 0.6 } };
 
-// Caperuza violeta de las imágenes del final (Candela montada en el Rocanón y "¡Lo lograste!"):
+// Caperuza violeta de las imágenes del final (Regina montada en el Rocanón y "¡Lo lograste!"):
 // rango de tono que se pinta de arcoíris cuando agarra la pluma
 export const VIOLETA_FINAL = { matizMin: 262, matizMax: 332 };
 
@@ -166,13 +166,15 @@ export const MUSICA = {
 
 // ---------- Ranking ----------
 // API del Worker (src/worker.ts) y Cloudflare Turnstile. La sitekey es pública; el secreto vive solo en
-// Cloudflare. Fuera de los dominios de `dominios` (wrangler dev, pruebas) se usa la sitekey de prueba de
-// Turnstile, que siempre aprueba sin mostrar nada.
+// Cloudflare. Solo en desarrollo local (localhost, IPs privadas del devcontainer, *.local) se usa la sitekey
+// de prueba de Turnstile, que siempre aprueba sin mostrar nada (va con el secreto de prueba de .dev.vars).
+// En cualquier otro dominio (gramonia.com.ar, workers.dev) va la real: ese dominio tiene que estar en los
+// hostnames del widget.
 export const RANKING = {
 	api: '/api/puntajes',
+	apiPartidas: '/api/partidas',
 	juego: 'caperucita',
 	sitekey: '0x4AAAAAAGylioSbWdcwkxyk', // widget "Gramonia ranking" (README → "Ranking" → paso 3)
 	sitekeyPrueba: '1x00000000000000000000BB',
-	dominios: ['gramonia.com.ar', 'www.gramonia.com.ar'],
 	espera: 15, // segundos máximos esperando a la red o a Turnstile antes de rendirse
 };

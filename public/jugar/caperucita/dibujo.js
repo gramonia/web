@@ -332,9 +332,9 @@ export function crearDibujo(ctx, recursos) {
 		ctx.restore();
 	}
 
-	function candela(c, camX) {
+	function regina(c, camX) {
 		if (c.poder > 0) {
-			// Flor de fuego: aura de colores alrededor de Candela
+			// Flor de fuego: aura de colores alrededor de Regina
 			const x = c.x - camX, y = c.y - 45;
 			const g = ctx.createRadialGradient(x, y, 10, x, y, 62);
 			g.addColorStop(0, `hsla(${(c.tAnim * 300) % 360}, 95%, 70%, .55)`);
@@ -345,27 +345,27 @@ export function crearDibujo(ctx, recursos) {
 			ctx.fill();
 		}
 		const anim = PERSONAJE.animaciones[c.anim];
-		const sheet = recursos.candela[anim.sheet];
+		const sheet = recursos.regina[anim.sheet];
 		const fuente = c.caperuza == null ? sheet.img : recursos.tinte(sheet, c.caperuza);
 		const esc = PERSONAJE.escala * (c.escala || 1);
 		sprite(fuente, sheet, c.cuadro, anim.ancla, c.x - camX, c.y + (c.saltito || 0), esc);
 	}
 
-	// El Rocanón solo (llega desde la derecha: mira a la izquierda) o con Candela arriba (se van a la derecha)
+	// El Rocanón solo (llega desde la derecha: mira a la izquierda) o con Regina arriba (se van a la derecha)
 	function rocanon(r, camX, t) {
 		const sheet = recursos.rocanon[r.sheet];
 		const cuadro = Math.floor(t * sheet.fps) % sheet.cuadros;
-		// Con Candela (abrazo, subida, volando juntos): con la caperuza ya multicolor (la pluma)
+		// Con Regina (abrazo, subida, volando juntos): con la caperuza ya multicolor (la pluma)
 		const fuente = sheet.tintes.get('arcoiris') || sheet.img;
 		const parados = ROCANON.escena.ancla[r.sheet];
 		if (parados) {
-			// Pies de Candela en (r.x, r.y)
+			// Pies de Regina en (r.x, r.y)
 			ctx.globalAlpha = r.alfa ?? 1;
 			sprite(fuente, sheet, cuadro, parados, r.x - camX, r.y, ROCANON.escena.escala);
 			ctx.globalAlpha = 1;
 			return;
 		}
-		const montada = r.sheet === 'con_candela';
+		const montada = r.sheet === 'con_regina';
 		sprite(fuente, sheet, cuadro, [0.5, 0.6], r.x - camX, r.y, montada ? ROCANON.escalaMontada : ROCANON.escala, !montada);
 	}
 
@@ -406,5 +406,5 @@ export function crearDibujo(ctx, recursos) {
 		ctx.restore();
 	}
 
-	return { fondo, piso, pinchos, plataformas, objetos, candela, rocanon, particulas, cajas };
+	return { fondo, piso, pinchos, plataformas, objetos, regina, rocanon, particulas, cajas };
 }

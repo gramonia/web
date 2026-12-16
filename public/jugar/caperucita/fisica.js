@@ -1,4 +1,4 @@
-// Física de Candela. La usan el juego y el generador del mundo (para saber hasta dónde llega un salto).
+// Física de Regina. La usan el juego y el generador del mundo (para saber hasta dónde llega un salto).
 import { FISICA } from './config.js';
 
 // Avanza la velocidad vertical un paso. `c` tiene vy (negativa = sube) y tSosten (tiempo que lleva sostenido).
@@ -39,20 +39,37 @@ export function salto(velocidad) {
 		if (c.vy > 0) bajada.push([y, x]);
 		else subidaPts.push([y, x]);
 	}
+	// Arreglos planos para buscar rápido (el generador llama a esto miles de veces; el Worker también)
+	const bajH = Float64Array.from(bajada, (p) => p[0]); // decreciente
+	const bajX = Float64Array.from(bajada, (p) => p[1]);
+	const subH = Float64Array.from(subidaPts, (p) => p[0]); // creciente
+	const subX = Float64Array.from(subidaPts, (p) => p[1]);
 	const res = {
 		altura,
 		tiempoAire: x / velocidad,
 		alcance(dy) {
 			if (dy > altura) return -Infinity;
-			for (const [h, bx] of bajada) if (h <= dy) return bx;
-			return x;
+			// primer punto de la bajada con altura <= dy
+			let lo = 0, hi = bajH.length;
+			while (lo < hi) {
+				const m = (lo + hi) >> 1;
+				if (bajH[m] <= dy) hi = m;
+				else lo = m + 1;
+			}
+			return lo < bajH.length ? bajX[lo] : x;
 		},
 		// Distancia horizontal recorrida cuando, subiendo, los pies pasan por la altura dy.
 		// Para subirse a una viga sólida hay que despegar al menos esto antes del borde.
 		subida(dy) {
 			if (dy <= 0) return 0;
-			for (const [h, sx] of subidaPts) if (h >= dy) return sx;
-			return Infinity;
+			// primer punto de la subida con altura >= dy
+			let lo = 0, hi = subH.length;
+			while (lo < hi) {
+				const m = (lo + hi) >> 1;
+				if (subH[m] >= dy) hi = m;
+				else lo = m + 1;
+			}
+			return lo < subH.length ? subX[lo] : Infinity;
 		},
 	};
 	cache.set(clave, res);
