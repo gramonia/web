@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Mundo, FLORES_POR_TRAMO } from '../public/jugar/caperucita/mundo.js';
-import { DIFICULTAD, VUELO } from '../public/jugar/caperucita/config.js';
+import { DIFICULTAD, VUELO, velocidadDeVigas } from '../public/jugar/caperucita/config.js';
 import { volar } from './jugadores.mjs';
 
 const SEMILLAS = [1, 2, 3, 12345, 987654321];
@@ -33,6 +33,31 @@ test('cada objeto tiene un id único que dice su nivel', () => {
 	assert.ok(ids.every((id) => Math.floor(id / 1e6) === 3));
 });
 
+test('las vigas se quedan quietas el primer día y después oscilan cada día más rápido, hasta un tope', () => {
+	const { desdeDia, maxima } = VUELO.vigasMoviles;
+	for (let dia = 1; dia < desdeDia; dia++) assert.equal(velocidadDeVigas(dia), 0);
+	for (let dia = desdeDia + 1; velocidadDeVigas(dia - 1) < maxima; dia++) assert.ok(velocidadDeVigas(dia) > velocidadDeVigas(dia - 1), `día ${dia}`);
+	assert.equal(velocidadDeVigas(100), maxima);
+});
+
+test('una viga nunca sube ni baja más rápido que el Rocanón', () => {
+	const { amplitud, maxima } = VUELO.vigasMoviles;
+	assert.ok(amplitud * maxima < VUELO.subida * 0.6, `${amplitud * maxima} contra ${VUELO.subida}`);
+});
+
+test('al moverse, la viga lleva sus pinchos', () => {
+	const m = new Mundo({ nivel: VUELO.nivel, semilla: 4 });
+	m.generarHasta(20000);
+	const viga = m.plataformas.find((p) => p.yBase !== undefined);
+	const suyos = m.pinchos.filter((p) => p.viga === viga);
+	const separacion = suyos.map((p) => p.y - viga.y);
+	m.moverVigas(Math.PI / 2 - viga.fase, 1);
+	assert.equal(viga.y, viga.yBase + VUELO.vigasMoviles.amplitud);
+	assert.deepEqual(suyos.map((p) => p.y - viga.y), separacion);
+	m.moverVigas(0, 0);
+	assert.equal(viga.y, viga.yBase);
+});
+
 test('un tramo del vuelo no crea más flores que las que el generador suma de antemano', () => {
 	for (const semilla of [1, 2, 3]) {
 		const m = new Mundo({ nivel: VUELO.nivel, semilla });
@@ -52,7 +77,7 @@ test('en el vuelo siempre hay un pasillo libre: siguiendo las flores no se choca
 	}
 });
 
-test('el generador arma cada pedazo del vuelo para una velocidad mayor o igual a la que se vuela ahí', () => {
+test('con las vigas moviéndose y el vuelo acelerando, siguiendo las flores no se choca', () => {
 	const r = volar(2, { distancia: 600000 });
 	assert.ok(r.velocidadMaxima >= VUELO.velocidad + 2 * VUELO.porEscenario, `llegó solo a ${r.velocidadMaxima}`);
 	assert.equal(r.excesos, 0, 'pasos más rápidos que lo previsto');

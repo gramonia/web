@@ -300,12 +300,13 @@ export class Mundo {
 
 	vigaEnVuelo() {
 		const conArriba = this.rng() < this.dif.pinchosArriba;
-		// y = superficie de la viga. Ocupa de y (− pinchos arriba) a y + grosor + pinchos abajo
-		const yMin = 40 + (conArriba ? ALTO_PINCHO : 0);
-		const yMax = MUNDO.pisoY - 6 - PASILLO - GROSOR_PLATAFORMA - ALTO_PINCHO;
+		// y = superficie de la viga. Con lo que sube y baja, ocupa de y − A (− pinchos arriba) a y + A + grosor + pinchos abajo
+		const A = VUELO.vigasMoviles.amplitud;
+		const yMin = 40 + A + (conArriba ? ALTO_PINCHO : 0);
+		const yMax = MUNDO.pisoY - 6 - PASILLO - GROSOR_PLATAFORMA - ALTO_PINCHO - A;
 		const y = this.azar(yMin, yMax);
-		const arriba = y - (conArriba ? ALTO_PINCHO : 0);
-		const abajo = y + GROSOR_PLATAFORMA + ALTO_PINCHO;
+		const arriba = y - A - (conArriba ? ALTO_PINCHO : 0);
+		const abajo = y + A + GROSOR_PLATAFORMA + ALTO_PINCHO;
 		const libreArriba = arriba - 6, libreAbajo = MUNDO.pisoY - 6 - abajo;
 		// Pasillo que marcan las flores: el lado con lugar (si hay en los dos, el más cercano al anterior)
 		const centroArriba = Math.max(VUELO_Y_MIN, Math.min(VUELO_Y_MAX, arriba - PASILLO / 2));
@@ -319,17 +320,25 @@ export class Mundo {
 		if (opciones.length > 1) yc = this.rng() < 0.7 ? (Math.abs(opciones[0] - this.yLibre) < Math.abs(opciones[1] - this.yLibre) ? opciones[0] : opciones[1]) : opciones[this.rng() < 0.5 ? 0 : 1];
 		const x = Math.max(this.cursor + 80, this.desdeLibre(yc));
 		const largo = this.azar(160, 320);
-		this.plataformas.push({ x, y, ancho: largo });
-		this.pinchos.push({ x: x + 6, ancho: largo - 12, y: y + GROSOR_PLATAFORMA - 2, abajo: true });
+		const viga = { x, y, ancho: largo, yBase: y, fase: (x * 0.0137) % (2 * Math.PI) };
+		this.plataformas.push(viga);
+		this.pinchos.push({ x: x + 6, ancho: largo - 12, y: y + GROSOR_PLATAFORMA - 2, abajo: true, viga, dy: GROSOR_PLATAFORMA - 2 });
 		if (conArriba) {
 			const pa = Math.min(largo - 40, ANCHO_PINCHO * (2 + Math.floor(this.rng() * 4)));
-			this.pinchos.push({ x: x + (largo - pa) / 2, ancho: pa, y });
+			this.pinchos.push({ x: x + (largo - pa) / 2, ancho: pa, y, viga, dy: 0 });
 		}
 		this.linea(this.xLibre + VUELO.caja.ancho + 30, this.yLibre, x - 20, yc);
 		this.linea(x + 10, yc, x + largo - 10, yc);
 		this.yLibre = yc;
 		this.xLibre = x + largo;
 		this.cursor = x + largo + this.azar(60, 160);
+	}
+
+	// Vigas del vuelo en el ángulo `angulo` de su vaivén; `fuerza` de 0 (quietas) a 1 (recorrido entero)
+	moverVigas(angulo, fuerza) {
+		const A = VUELO.vigasMoviles.amplitud * fuerza;
+		for (const p of this.plataformas) if (p.yBase !== undefined) p.y = p.yBase + A * Math.sin(angulo + p.fase);
+		for (const p of this.pinchos) if (p.viga) p.y = p.viga.y + p.dy;
 	}
 
 	tramoVueloSuelo() {
