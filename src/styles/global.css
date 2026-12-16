@@ -72,6 +72,8 @@ main p, main figcaption { text-align: justify; hyphens: auto; -webkit-hyphens: a
 .boton:hover { transform: translateY(-2px) rotate(-1.5deg); }
 .boton:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--contorno); }
 .boton.claro { background: #fff; color: var(--contorno); }
+/* <button> con aspecto de botón: misma letra que los links */
+button.boton { font: inherit; font-weight: 800; line-height: inherit; cursor: pointer; }
 
 /* Bandas: cada página es una banda de color con el contenido centrado */
 .banda { flex: 1; padding: clamp(32px, 6vw, 72px) clamp(16px, 5vw, 64px); }

@@ -1053,6 +1053,12 @@ async function iniciar() {
 	});
 
 	$('b-pausa').addEventListener('click', pausar);
+	// En el menú, el toque no arranca la partida (se puede deslizar el cartel): se empieza con este botón o con Espacio
+	$('b-jugar').addEventListener('click', () => {
+		activarAudio();
+		sonidos.boton();
+		empezar(juego.nivel);
+	});
 	$('b-ranking').addEventListener('click', () => {
 		activarAudio();
 		sonidos.boton();

@@ -7,7 +7,8 @@
     "tipo": "Correr y saltar",
     "requisitos": "Se juega en el navegador, en compu o celular",
     "plataformas": {
-      "local": "/jugar/caperucita/"
+      "local": "/jugar/caperucita/",
+      "pwa": "/jugar/caperucita/manifest.webmanifest"
     }
   },
   {

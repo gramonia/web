@@ -12,7 +12,9 @@ El juego (`public/jugar/caperucita/`) es una PWA: se puede instalar y, después 
 
 - `manifest.webmanifest`: nombre, colores, pantalla completa e íconos (`iconos/`).
 - `sw.js`: service worker con scope `/jugar/caperucita/`. Al instalarse guarda todos los archivos del juego (js, css, imágenes, música, fuentes y los sprites de Regina y del Rocanón) y los sirve desde la caché. **Nunca** guarda `/api/` (ranking) ni Turnstile: sin conexión, el ranking dice "Sin conexión, probá más tarde." y el juego sigue.
-- `instalar.js`: registra el service worker y muestra el botón "Instalar el juego" en el menú, solo si el navegador lo ofrece (`beforeinstallprompt`). En iPhone/iPad muestra cómo hacer "Agregar a inicio".
+- `sin-conexion.js`: registra el service worker y, si llegó una versión nueva, recarga cuando se está en el menú.
+- Se instala desde **/juegos/**: en el celular, la tarjeta del juego tiene el botón "Descargar" (`plataformas.pwa` en `juegos.json`). Si el navegador lo ofrece (`beforeinstallprompt`), abre el diálogo de instalación; si no (iPhone, Firefox), explica cómo agregarlo a inicio. Al tocarlo también registra el service worker del juego, así queda disponible sin internet aunque todavía no se haya abierto.
+- En el menú del juego, tocar la pantalla no arranca la partida (así se puede deslizar el cartel en el celu parado): se empieza con "▶ Jugar" o con Espacio.
 
 **Versión de la caché: se genera sola.** No hay que tocar nada a mano. En `npm run build`, la integración `scripts/pwa-caperucita.mjs` completa `dist/jugar/caperucita/sw.js` con la lista de archivos y una versión que es un hash de su contenido. Si cambia cualquier archivo del juego, cambia `sw.js`; en la próxima visita el navegador baja la versión nueva, borra la caché vieja y, si quien juega está en el menú, recarga la página (en medio de una partida no: la versión nueva queda para la siguiente vez).
 
