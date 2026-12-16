@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /api/
+
+Sitemap: https://gramonia.com.ar/sitemap-index.xml
