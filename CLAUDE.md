@@ -28,6 +28,8 @@ src/
   worker.ts                # Worker: /api/* (ranking) y el resto a los assets (binding ASSETS)
 public/
   img/                     # Imágenes del sitio y portadas
+  img/og/                  # Imágenes para compartir (1200×630, JPG). Las genera scripts/imagenes-og.mjs
+  robots.txt               # Todo permitido menos /api/; apunta al sitemap
   juegos/<slug>/           # Builds web descargados en el prebuild. NO se versionan (.gitignore)
   jugar/<slug>/            # Juegos web hechos acá (HTML + JS, sin build). Sí se versionan. Ver README.md
 tests/                     # Tests del modelo de los juegos (npm test). jugadores.mjs simula partidas y vuelos
@@ -36,6 +38,8 @@ cuentos/                   # Copia en Markdown de cada cuento de Substack (front
 scripts/
   descargar-juegos.mjs     # Prebuild: baja y descomprime los builds web de los Releases
   sprites-caperucita.mjs   # Genera los sprites del juego Caperucita a partir del arte original
+  imagenes-og.mjs          # Genera las imágenes de public/img/og/ y los íconos del juego instalable (a mano)
+  pwa-caperucita.mjs       # Integración de Astro: completa versión y archivos de sw.js del juego en el build
   ranking.mjs              # Moderación del ranking: listar y borrar entradas (wrangler d1 execute)
 .github/workflows/
   rebuild-semanal.yml      # Llama al Deploy Hook de Cloudflare (secreto CF_DEPLOY_HOOK)
@@ -112,6 +116,11 @@ Array de juegos. Cada juego lleva solo las plataformas que tiene:
 - El pie de página va siempre al fondo: en las páginas cortas queda pegado abajo de la pantalla (body en columna con `min-height: 100dvh` y `main` que crece), y en las largas, después de todo el contenido.
 - El pie nunca tapa ni recorta nada del contenido: nada de `position: fixed`/`absolute` sobre el contenido ni imágenes cortadas por el pie. Entre el último elemento y el pie queda aire.
 - Sin scroll horizontal: lo decorativo que sobresale (personajes que asoman) se recorta con `overflow-x: clip` en su contenedor.
+
+## Vista previa, buscadores y juego instalable
+- `site` está en `astro.config.mjs`; `Base.astro` arma canonical, Open Graph y Twitter con URLs absolutas.
+- Cada página pasa su imagen con la prop `imagen` (`{ ruta, alt }`) de `Base.astro`: JPG o PNG de 1200×630 en `public/img/og/` (no webp: WhatsApp no siempre lo muestra).
+- El juego Caperucita es PWA (`manifest.webmanifest`, `sw.js`, `instalar.js`). El service worker nunca guarda `/api/` ni Turnstile. La versión de la caché la pone el build: no se toca a mano. Ver README.
 
 ## Convenciones
 - Textos del sitio en español rioplatense.

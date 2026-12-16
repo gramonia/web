@@ -32,9 +32,16 @@ const secciones = [
 	{ titulo: 'Juegos Web', juegos: juegos.filter(esWeb) },
 	{ titulo: 'Juegos Android', juegos: juegos.filter((j) => !esWeb(j)) },
 ].filter((s) => s.juegos.length > 0);
+
+const nombres = (lista: Juego[]) => new Intl.ListFormat('es', { type: 'conjunction' }).format(lista.map((j) => j.nombre));
+const descripcion = `Juegos gratis de Gramonia para chicas y chicos: ${nombres(juegos.filter(esWeb))} en el navegador, y ${nombres(juegos.filter((j) => !esWeb(j)))} para Android.`;
 ---
 
-<Base titulo="Juegos" descripcion="Juegos gratis de Gramonia, para el navegador y para Android.">
+<Base
+	titulo="Juegos gratis"
+	descripcion={descripcion}
+	imagen={{ ruta: '/img/og/juegos.jpg', alt: 'Las portadas de los juegos de Gramonia: Regina, una paleta de colores, una caperuza con una pluma y el Rocanón con una torta' }}
+>
 	<section class="banda">
 		<div class="contenido">
 			<Encabezado titulo="Juegos" personaje="gobi" alt="Gobi, el más chiquito de los Lobos guardianes, con su lupa" ancho={320} alto={557}>

@@ -26,7 +26,11 @@ const formatoFecha = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: '
 const miniatura = (url: string) => url.replace('f_auto,', 'w_640,c_limit,f_webp,');
 ---
 
-<Base titulo="Cuentos" descripcion="Cuentos de Gramonia para antes de dormir, publicados en Substack.">
+<Base
+	titulo="Cuentos para antes de dormir"
+	descripcion="Cuentos de padre e hija para antes de dormir, todos en la isla de Gramonia: Sofía, el Rocanón, Cleo, Kiribiki y más. Se leen gratis en Substack."
+	imagen={{ ruta: '/img/og/cuentos.jpg', alt: 'Ilustración de uno de los Cuentos de Gramonia' }}
+>
 	<section class="banda pasto">
 		<div class="contenido">
 			<Encabezado titulo="Cuentos" personaje="cleo" alt="Cleo, la ayudante de sueños que cuenta ovejas">

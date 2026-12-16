@@ -1,14 +1,22 @@
 ---
 import '../styles/global.css';
 
+// Imagen para compartir: JPG o PNG de 1200×630 en public/img/og/ (las genera scripts/imagenes-og.mjs)
+interface Imagen {
+	ruta: string;
+	alt: string;
+}
+
 interface Props {
 	titulo: string;
 	descripcion?: string;
+	imagen?: Imagen;
 }
 
 const {
 	titulo,
 	descripcion = 'Juegos gratis y cuentos de Gramonia, la isla del Árbol Mágico. Para chicas y chicos de primaria.',
+	imagen = { ruta: '/img/og/inicio.jpg', alt: 'El Árbol Mágico en el centro del mapa de la isla de Gramonia, con el Rocanón volando' },
 } = Astro.props;
 
 const enlaces = [
@@ -22,6 +30,8 @@ const enlaces = [
 const normalizar = (ruta: string) => (ruta.endsWith('/') ? ruta : `${ruta}/`);
 const actual = normalizar(Astro.url.pathname);
 const tituloCompleto = titulo === 'Inicio' ? 'Gramonia: juegos y cuentos' : `${titulo} · Gramonia`;
+const canonica = new URL(actual, Astro.site).href;
+const imagenAbsoluta = new URL(imagen.ruta, Astro.site).href;
 ---
 
 <!doctype html>
@@ -31,9 +41,19 @@ const tituloCompleto = titulo === 'Inicio' ? 'Gramonia: juegos y cuentos' : `${t
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>{tituloCompleto}</title>
 		<meta name="description" content={descripcion} />
+		<link rel="canonical" href={canonica} />
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="Gramonia" />
+		<meta property="og:locale" content="es_AR" />
+		<meta property="og:url" content={canonica} />
 		<meta property="og:title" content={tituloCompleto} />
 		<meta property="og:description" content={descripcion} />
-		<meta property="og:image" content="/img/mapa.webp" />
+		<meta property="og:image" content={imagenAbsoluta} />
+		<meta property="og:image:type" content={imagen.ruta.endsWith('.png') ? 'image/png' : 'image/jpeg'} />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content={imagen.alt} />
+		<meta name="twitter:card" content="summary_large_image" />
 		<link rel="icon" href="/img/personajes/rocanon.webp" />
 		<link rel="preload" href="/fuentes/LuckiestGuy-Regular.ttf" as="font" type="font/ttf" crossorigin />
 		<meta name="generator" content={Astro.generator} />

@@ -303,3 +303,20 @@ h2 { font-size: clamp(26px, 5vw, 40px); }
 @media (prefers-reduced-motion: reduce) {
 	*, *::before, *::after { animation: none !important; }
 }
+
+/* Botón "Instalar" del menú: discreto, como un link */
+.instalar {
+	display: block;
+	margin: 12px auto 0;
+	padding: 6px 10px;
+	border: 0;
+	background: none;
+	color: var(--lila);
+	font: 800 15px/1.2 "Nunito", system-ui, sans-serif;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+.instalar[hidden] { display: none; }
+.instalar:focus-visible { outline: 3px solid var(--lila); outline-offset: 2px; border-radius: 6px; }
+#ayuda-ios { max-width: 34ch; margin-inline: auto; }
