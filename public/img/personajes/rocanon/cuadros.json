@@ -1,0 +1,10 @@
+{
+	"volando": {
+		"imagen": "volando.webp",
+		"mascara": null,
+		"ancho": 260,
+		"alto": 220,
+		"cuadros": 15,
+		"fps": 12
+	}
+}

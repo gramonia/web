@@ -18,6 +18,7 @@ interface Juego {
 	estado?: string;
 	plataformas: {
 		web?: string;
+		local?: string;
 		playStore?: string;
 		apk?: Apk[];
 	};
@@ -35,10 +36,11 @@ const juegos: Juego[] = juegosData;
 			<div class="grilla">
 				{
 					juegos.map((juego) => {
-						const { web, playStore, apk = [] } = juego.plataformas;
+						const { web, local, playStore, apk = [] } = juego.plataformas;
 						// El primer botón va naranja; los demás, claros.
 						const botones = [
 							...(web ? [{ texto: 'Jugar', href: `/juegos/${juego.slug}/`, externo: false }] : []),
+							...(local ? [{ texto: 'Jugar', href: local, externo: false }] : []),
 							...(playStore ? [{ texto: 'Google Play', href: playStore, externo: true }] : []),
 							...apk.map((a) => ({ texto: a.etiqueta, href: a.url, externo: true })),
 						];

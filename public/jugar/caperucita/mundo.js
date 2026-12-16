@@ -1,0 +1,245 @@
+// Generador procedural del mundo: piso con pinchos y pozos, plataformas flotantes y objetos.
+// Se genera por tramos a medida que avanza la cámara y se descarta lo que quedó atrás.
+//
+// Regla de oro: todo lo que se genera se puede pasar o alcanzar con el salto máximo.
+// Se valida con la misma física del juego (fisica.js → salto(velocidad)).
+import { MUNDO, DIFICULTAD, COLORES, PERSONAJE } from './config.js';
+import { salto } from './fisica.js';
+
+const ALTO_PINCHO = 22;
+const ANCHO_PINCHO = 26;
+export const GROSOR_PLATAFORMA = 18;
+const MARGEN = 0.85; // nunca usar más del 85 % del alcance teórico
+const TECHO = 96; // la superficie más alta de una plataforma (y): deja lugar arriba para Candela
+
+export class Mundo {
+	constructor({ nivel, debug = false, final = false }) {
+		this.debug = debug;
+		this.pozos = []; // {x0, x1}
+		this.pinchos = []; // {x, ancho}
+		this.plataformas = []; // {x, y, ancho, nube?}
+		this.objetos = []; // {x, y, tipo: 'flor'|'tela'|'corazon'|'pluma', color, tomado}
+		this.cursor = 0;
+		this.final = final;
+		this.plumaPuesta = false;
+		this.setNivel(nivel);
+		// Arranque tranquilo: un tramo largo sin nada
+		this.cursor = 700;
+		this.errores = 0;
+	}
+
+	setNivel(nivel) {
+		this.nivel = nivel;
+		this.dif = DIFICULTAD[nivel];
+		this.salto = salto(this.dif.velocidad);
+	}
+
+	// ¿Hay piso en x?
+	hayPiso(x) {
+		for (const p of this.pozos) if (x > p.x0 && x < p.x1) return false;
+		return true;
+	}
+
+	pozoEn(x) {
+		for (const p of this.pozos) if (x > p.x0 && x < p.x1) return p;
+		return null;
+	}
+
+	// Distancia de llano que hace falta entre dos obstáculos para aterrizar y reaccionar
+	get llanoMin() {
+		return this.dif.velocidad * 0.5 + PERSONAJE.caja.ancho + 20;
+	}
+
+	generarHasta(xMax) {
+		while (this.cursor < xMax) this.tramo();
+	}
+
+	descartarAntes(x) {
+		const filtro = (fin) => (o) => fin(o) > x;
+		this.pozos = this.pozos.filter(filtro((p) => p.x1));
+		this.pinchos = this.pinchos.filter(filtro((p) => p.x + p.ancho));
+		this.plataformas = this.plataformas.filter(filtro((p) => p.x + p.ancho));
+		this.objetos = this.objetos.filter((o) => o.x > x && !o.borrar);
+	}
+
+	// Al pasar de nivel: borra lo que viene adelante (salvo lo que está pisando) y regenera
+	// con la dificultad nueva, después de un tramo tranquilo.
+	reiniciarDesde(x, { final = false } = {}) {
+		this.pozos = this.pozos.filter((p) => p.x1 < x || p.x0 < x);
+		this.pinchos = this.pinchos.filter((p) => p.x + p.ancho < x);
+		this.plataformas = this.plataformas.filter((p) => p.x <= x);
+		this.objetos = this.objetos.filter((o) => o.x < x);
+		// Si estaba sobre un pozo (en una plataforma), el tramo tranquilo arranca después
+		const pozo = this.pozos.find((p) => p.x1 >= x);
+		this.cursor = Math.max(x, pozo ? pozo.x1 : x) + 500;
+		this.final = final;
+	}
+
+	// ---------- tramos ----------
+
+	tramo() {
+		if (this.final) return this.tramoFinal();
+		const d = this.dif;
+		const r = Math.random();
+		let t = 'tramoLlano';
+		if (r < d.pinchos) t = 'tramoPinchos';
+		else if (r < d.pinchos + d.pozos) t = 'tramoPozo';
+		else if (r < d.pinchos + d.pozos + d.plataformas) t = 'tramoPlataformas';
+		this[t]();
+		if (Math.random() < d.corazon) this.corazon();
+	}
+
+	tramoLlano() {
+		const largo = azar(220, 420);
+		const x0 = this.cursor;
+		// Fila de flores en el piso o en arco en el aire
+		const n = this.cantidad(largo);
+		if (Math.random() < 0.55) this.fila(x0 + 40, MUNDO.pisoY - 28, n, 46);
+		else this.arco(x0 + 40, MUNDO.pisoY - 28, n, 44, Math.min(90, this.salto.altura * 0.7));
+		this.cursor += largo;
+	}
+
+	tramoPinchos() {
+		const maxAncho = Math.max(ANCHO_PINCHO, this.salto.alcance(ALTO_PINCHO + 6) * this.dif.separacion * 0.7);
+		const unidades = Math.max(1, Math.min(4, Math.floor(azar(ANCHO_PINCHO, maxAncho) / ANCHO_PINCHO)));
+		const ancho = unidades * ANCHO_PINCHO;
+		const x = this.cursor + this.llanoMin * 0.6;
+		this.validar(ancho + PERSONAJE.caja.ancho <= this.salto.alcance(ALTO_PINCHO + 4), `pinchos de ${ancho} no se pueden saltar`);
+		this.pinchos.push({ x, ancho });
+		// Premio arriba de los pinchos, a la altura del salto
+		const n = Math.min(4, unidades + 1);
+		this.arco(x + ancho / 2 - ((n - 1) * 36) / 2, MUNDO.pisoY - 40, n, 36, Math.min(70, this.salto.altura * 0.5));
+		this.cursor = x + ancho + this.llanoMin;
+	}
+
+	tramoPozo() {
+		const max = this.salto.alcance(0) * this.dif.separacion;
+		const ancho = Math.round(azar(Math.min(70, max), Math.max(70, max)));
+		const x0 = this.cursor + this.llanoMin * 0.6;
+		this.validar(ancho <= this.salto.alcance(0) * MARGEN, `pozo de ${ancho} demasiado ancho`);
+		this.pozos.push({ x0, x1: x0 + ancho });
+		// Flores sobre el pozo, en arco
+		const n = Math.max(2, Math.round(ancho / 50));
+		this.arco(x0 + ancho / 2 - ((n - 1) * 40) / 2, MUNDO.pisoY - 45, n, 40, Math.min(80, this.salto.altura * 0.6));
+		this.cursor = x0 + ancho + this.llanoMin;
+	}
+
+	tramoPlataformas() {
+		const s = this.salto;
+		const cuantas = 1 + Math.floor(Math.random() * (this.nivel === 0 ? 2 : 3));
+		// Las vigas son sólidas: van siempre por encima de BAJA para que se pueda pasar corriendo por debajo
+		const BAJA = MUNDO.pisoY - MUNDO.libreDebajo - GROSOR_PLATAFORMA;
+		const maxPrimera = s.altura * MARGEN;
+		this.validar(MUNDO.pisoY - BAJA <= maxPrimera, `el salto (${s.altura | 0}) no alcanza la altura mínima de una viga`);
+		// Primera: desde el piso. Hay que despegar antes del borde y llegar con los pies por encima.
+		const h = azar(MUNDO.pisoY - BAJA, Math.max(MUNDO.pisoY - BAJA, maxPrimera));
+		let y = MUNDO.pisoY - h;
+		let x = this.cursor + Math.max(80, s.subida(h) * 1.15);
+		this.validar(s.subida(h) <= x - this.cursor, `no hay piso suficiente para subir a la viga en ${x | 0}`);
+		this.validar(h <= maxPrimera, `viga a ${h | 0} de altura, más alta que el salto`);
+		let previa = null;
+		for (let i = 0; i < cuantas; i++) {
+			const ancho = azar(130, 230);
+			if (previa) {
+				// Siguiente: altura relativa a la anterior y hueco dentro del alcance del salto
+				const sube = Math.random() < 0.5;
+				let dy = sube ? azar(20, s.altura * 0.6) : -azar(20, 90);
+				y = Math.min(BAJA, Math.max(TECHO, previa.y - dy));
+				dy = previa.y - y;
+				const max = s.alcance(dy) * MARGEN;
+				// Mínimo 60: si choca el costado de la viga siguiente, cae sin volver a la anterior
+				const hueco = Math.max(60, max * azar(0.4, 1) * this.dif.separacion * 1.3);
+				x = previa.x + previa.ancho + Math.min(hueco, max);
+				this.validar(alcanzable(previa, { x, y }, s), `viga en ${x | 0},${y | 0} inalcanzable`);
+			}
+			const p = { x, y, ancho };
+			this.plataformas.push(p);
+			// Flores sobre la viga
+			const n = Math.max(2, Math.floor((ancho - 30) / 40));
+			this.fila(x + 20, y - 26, Math.min(n, this.cantidad(ancho) + 1), 40);
+			previa = p;
+		}
+		this.cursor = previa.x + previa.ancho + this.llanoMin * 0.5;
+	}
+
+	corazon() {
+		const x = this.cursor - azar(60, 160);
+		let y = MUNDO.pisoY - azar(70, this.salto.altura * 0.7);
+		// Que no quede metido adentro (o justo debajo) de una viga: en ese caso, va arriba de la viga
+		const viga = this.plataformas.find((p) => x > p.x - 20 && x < p.x + p.ancho + 20);
+		if (viga && y > viga.y - 30) y = viga.y - 34;
+		this.objetos.push({ x, y, tipo: 'corazon', fase: Math.random() * 6 });
+	}
+
+	// Después del violeta: piso llano y la pluma del Rocanón.
+	tramoFinal() {
+		if (!this.plumaPuesta) {
+			this.objetos.push({ x: this.cursor + 400, y: MUNDO.pisoY - 60, tipo: 'pluma', fase: 0 });
+			this.plumaPuesta = true;
+		}
+		this.cursor += 600;
+	}
+
+	// ---------- objetos ----------
+
+	// Cuántas flores le tocan a un tramo de cierto largo según la densidad del nivel
+	cantidad(largo) {
+		const esperadas = (largo / 1000) * this.dif.flores;
+		let n = Math.floor(esperadas);
+		if (Math.random() < esperadas - n) n++;
+		return n;
+	}
+
+	nuevoObjeto(x, y) {
+		if (this.nivel === 0) return { x, y, tipo: 'tela', fase: Math.random() * 6 };
+		const objetivo = this.nivel - 1;
+		let color = objetivo;
+		if (Math.random() > this.dif.objetivo) {
+			color = Math.floor(Math.random() * (COLORES.length - 1));
+			if (color >= objetivo) color++;
+		}
+		return { x, y, tipo: 'flor', color, fase: Math.random() * 6 };
+	}
+
+	fila(x, y, n, paso) {
+		for (let i = 0; i < n; i++) this.objetos.push(this.nuevoObjeto(x + i * paso, y));
+	}
+
+	arco(x, y, n, paso, alto) {
+		for (let i = 0; i < n; i++) {
+			const t = n === 1 ? 0.5 : i / (n - 1);
+			this.objetos.push(this.nuevoObjeto(x + i * paso, y - Math.sin(t * Math.PI) * alto));
+		}
+	}
+
+	validar(ok, mensaje) {
+		if (ok) return;
+		this.errores++;
+		if (this.debug) console.warn(`[generador] ${mensaje}`);
+	}
+}
+
+// ¿Se llega de la plataforma `a` a la `b` saltando desde el borde de `a`?
+export function alcanzable(a, b, s) {
+	const dy = a.y - b.y; // positivo: b está más arriba
+	if (dy > s.altura * MARGEN) return false;
+	const hueco = b.x - (a.x + a.ancho);
+	return hueco <= s.alcance(dy) * MARGEN + 1;
+}
+
+function azar(a, b) {
+	return a + Math.random() * (b - a);
+}
+
+// Para pruebas: genera mucho mundo en cada nivel y cuenta las validaciones fallidas.
+export function probarGenerador(largo = 50000) {
+	const res = [];
+	for (let n = 0; n < DIFICULTAD.length; n++) {
+		const m = new Mundo({ nivel: n });
+		m.generarHasta(largo);
+		res.push({ nivel: n, errores: m.errores, pozos: m.pozos.length, pinchos: m.pinchos.length, plataformas: m.plataformas.length, objetos: m.objetos.length });
+	}
+	return res;
+}
+
+export { ALTO_PINCHO, ANCHO_PINCHO };
