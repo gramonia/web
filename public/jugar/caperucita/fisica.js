@@ -1,4 +1,4 @@
-// Física de Candela. La usan el juego y el generador del mundo (para saber hasta dónde llega un salto).
+// Física de Regina. La usan el juego y el generador del mundo (para saber hasta dónde llega un salto).
 import { FISICA } from './config.js';
 
 // Avanza la velocidad vertical un paso. `c` tiene vy (negativa = sube) y tSosten (tiempo que lleva sostenido).

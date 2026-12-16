@@ -10,7 +10,7 @@ import { tienePalabraFea } from './palabras-prohibidas.js';
 
 export const PERSONAJES = [
 	// De Gramonia
-	'Candela', 'Rocanón', 'Kiribiki', 'Hada', 'Dragón', 'Sirenhada', 'Lobo', 'Hormiga',
+	'Regina', 'Rocanón', 'Kiribiki', 'Hada', 'Dragón', 'Sirenhada', 'Lobo', 'Hormiga',
 	// Animales
 	'Zorro', 'Búho', 'Tortuga', 'Conejo', 'Gato', 'Panda', 'Pingüino', 'Delfín',
 	'Ardilla', 'Mariposa', 'Colibrí', 'Koala', 'Jirafa', 'Ballena', 'Erizo', 'Carpincho',

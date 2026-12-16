@@ -4,15 +4,15 @@
 	<meta charset="utf-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 	<meta name="theme-color" content="#8a5cb5" />
-	<title>Candela y las flores del arcoíris · Gramonia</title>
-	<meta name="description" content="Corré y saltá con Candela para juntar las flores de los siete colores y teñir su caperuza. Un juego de Gramonia para el navegador." />
+	<title>Regina y las flores del arcoíris · Gramonia</title>
+	<meta name="description" content="Corré y saltá con Regina para juntar las flores de los siete colores y teñir su caperuza. Un juego de Gramonia para el navegador." />
 	<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 	<link rel="preload" href="/fuentes/LuckiestGuy-Regular.ttf" as="font" type="font/ttf" crossorigin />
 	<link rel="stylesheet" href="estilos.css" />
 	<script type="module" src="principal.js"></script>
 </head>
 <body>
-	<main id="juego" aria-label="Juego: Candela y las flores del arcoíris">
+	<main id="juego" aria-label="Juego: Regina y las flores del arcoíris">
 		<canvas id="lienzo"></canvas>
 
 		<!-- HUD -->
@@ -42,9 +42,9 @@
 
 		<section id="p-inicio" class="pantalla" hidden>
 			<div class="cartel">
-				<h1>Candela y las flores del arcoíris</h1>
-				<img id="inicio-candela" alt="Candela" width="110" height="190" />
-				<p id="inicio-texto" class="bajada">Juntá las flores de los siete colores para teñir la caperuza de Candela.</p>
+				<h1>Regina y las flores del arcoíris</h1>
+				<img id="inicio-regina" alt="Regina" width="110" height="190" />
+				<p id="inicio-texto" class="bajada">Juntá las flores de los siete colores para teñir la caperuza de Regina.</p>
 				<p class="empezar">Tocá o apretá Espacio para empezar</p>
 				<p class="ayuda">Mantené apretado para saltar más alto.</p>
 				<p class="ayuda girar">Con el celu acostado se ve mejor.</p>
@@ -70,7 +70,7 @@
 		<section id="p-gameover" class="pantalla" hidden>
 			<div class="cartel">
 				<h2>¡Uy! Te quedaste sin corazones</h2>
-				<img id="gameover-candela" alt="Candela llorando" width="110" height="204" />
+				<img id="gameover-regina" alt="Regina llorando" width="110" height="204" />
 				<p id="gameover-texto" class="bajada"></p>
 				<div id="gameover-ranking" data-sin-salto hidden></div>
 				<div class="acciones-pantalla">
@@ -83,8 +83,8 @@
 		<section id="p-final" class="pantalla" hidden>
 			<div class="cartel">
 				<h2>¡Lo lograste!</h2>
-				<img id="final-candela" src="/img/personajes/candela/final.webp" alt="Candela con su caperuza de todos los colores" width="162" height="300" />
-				<p class="bajada">Candela juntó las flores de los siete colores, encontró la pluma, su caperuza se volvió de todos los colores y se fue volando con el Rocanón.</p>
+				<img id="final-regina" src="/img/personajes/regina/final.webp" alt="Regina con su caperuza de todos los colores" width="162" height="300" />
+				<p class="bajada">Regina juntó las flores de los siete colores, encontró la pluma, su caperuza se volvió de todos los colores y se fue volando con el Rocanón.</p>
 				<p id="final-puntos" class="ayuda"></p>
 				<div id="final-ranking" data-sin-salto hidden></div>
 				<div class="acciones-pantalla">

@@ -1,4 +1,4 @@
-// Candela y las flores del arcoíris: estados del juego, bucle principal y reglas.
+// Regina y las flores del arcoíris: estados del juego, bucle principal y reglas.
 import { PERSONAJE, ROCANON, OBJETOS, COLORES, MUNDO, FISICA, VIDAS, META_TELA, META_FLORES, PUNTOS, PODER, MUSICA, FLOR, FONDOS, VIOLETA_FINAL } from './config.js';
 import { pasoVertical, cortarSalto } from './fisica.js';
 import { Mundo, ALTO_PINCHO, GROSOR_PLATAFORMA, probarGenerador } from './mundo.js';
@@ -56,7 +56,7 @@ const juego = {
 	rocanon: null,
 };
 
-const candela = {
+const regina = {
 	x: 0, y: MUNDO.pisoY, vy: 0, tSosten: 0,
 	enPiso: true, superficie: null, coyote: 0, memoria: 0, invul: 0,
 	caperuza: null, anim: 'correr', cuadro: 0, tAnim: 0, saltito: 0, triste: 0, poder: 0,
@@ -66,7 +66,7 @@ const candela = {
 	},
 };
 
-// caperuza que lleva Candela mientras busca el color del nivel n (en el 8, la violeta)
+// caperuza que lleva Regina mientras busca el color del nivel n (en el 8, la violeta)
 const caperuzaDeNivel = (n) => (n === 0 ? null : n === 1 ? 'blanca' : n - 2);
 const enTramoFinal = () => juego.nivel === 8;
 const meta = () => (juego.nivel === 0 ? META_TELA : enTramoFinal() ? Infinity : META_FLORES);
@@ -78,14 +78,14 @@ let entrada = null;
 
 // ---------- Carga ----------
 async function cargar() {
-	const [candelaSheets, rocanon, objetos] = await Promise.all([
+	const [reginaSheets, rocanon, objetos] = await Promise.all([
 		cargarSheets(PERSONAJE.cuadros, PERSONAJE.carpeta),
 		cargarSheets(ROCANON.cuadros, ROCANON.carpeta),
 		cargarSheets(OBJETOS.cuadros, OBJETOS.carpeta),
 	]);
 	const flores = COLORES.map((_, i) => tintarFlor((objetos[FLOR.imagen] || objetos.flor).img, i));
 	recursos = {
-		candela: candelaSheets,
+		regina: reginaSheets,
 		rocanon,
 		objetos,
 		flores,
@@ -147,7 +147,7 @@ function vidaPorPuntos() {
 	if (juego.vidas >= VIDAS.max || juego.estado !== 'jugando') return;
 	juego.vidas++;
 	sonidos.corazon();
-	brillos(candela.x, candela.y - 60, '#e5383b', 8, 'corazon');
+	brillos(regina.x, regina.y - 60, '#e5383b', 8, 'corazon');
 	aviso('¡Una vida más!', `Llegaste a ${tramos * PUNTOS.vidaCada} puntos.`, 1.8);
 }
 
@@ -168,7 +168,7 @@ function actualizarHud() {
 		hud.icono.src = recursos.iconoFlor[juego.nivel - 1];
 		hud.icono.alt = `Flor ${COLORES[juego.nivel - 1].nombre}`;
 	}
-	hud.cuenta.textContent = enTramoFinal() ? `${Math.round(juego.mundo.avanceFinal(candela.x) * 100)}%` : `${Math.min(juego.contador, meta())}/${meta()}`;
+	hud.cuenta.textContent = enTramoFinal() ? `${Math.round(juego.mundo.avanceFinal(regina.x) * 100)}%` : `${Math.min(juego.contador, meta())}/${meta()}`;
 	const completos = Math.max(0, juego.nivel - 1);
 	[...hud.arcoiris.children].forEach((el, i) => {
 		el.style.background = i < completos ? COLORES[i].css : '';
@@ -203,9 +203,9 @@ function aviso(texto, detalle = '', segundos = 2.6) {
 	avisoHasta = juego.t + segundos;
 }
 
-// Imagen de Candela para las pantallas (de frente o, si `triste`, llorando), con la caperuza que tenga.
-function imagenCandela(caperuza, { triste = false } = {}) {
-	const c = recursos.candela;
+// Imagen de Regina para las pantallas (de frente o, si `triste`, llorando), con la caperuza que tenga.
+function imagenRegina(caperuza, { triste = false } = {}) {
+	const c = recursos.regina;
 	const sheet = caperuza == null ? (triste ? c.llorando : c.frente) : triste ? c.triste : c.frente_caperuza;
 	const fuente = caperuza == null ? sheet.img : tintarCaperuza(sheet, caperuza);
 	return cuadroADataUrl(fuente, sheet, 0, 200);
@@ -220,18 +220,18 @@ function pantallaInicio() {
 	juego.rocanon = null;
 	juego.particulas = [];
 	pararMusica();
-	$('inicio-candela').src = imagenCandela(caperuzaDeNivel(prog.nivel));
+	$('inicio-regina').src = imagenRegina(caperuzaDeNivel(prog.nivel));
 	$('inicio-texto').textContent =
 		prog.nivel === 8
 			? 'Seguís donde quedaste: ya tenés los siete colores. ¡Falta llegar a la pluma del Rocanón!'
 			: prog.nivel > 0
 			? `Seguís donde quedaste: ahora toca juntar flores ${COLORES[prog.nivel - 1].plural}.`
-			: 'Juntá las flores de los siete colores para teñir la caperuza de Candela.';
+			: 'Juntá las flores de los siete colores para teñir la caperuza de Regina.';
 	$('b-de-cero').hidden = prog.nivel === 0;
 	$('inicio-record').textContent = [prog.completo ? '¡Ya completaste el arcoíris!' : '', prog.record ? `Récord: ${prog.record} puntos.` : ''].filter(Boolean).join(' ');
 	// Mundo de fondo, quieto
 	juego.mundo = new Mundo({ nivel: prog.nivel, debug: DEBUG });
-	reiniciarCandela(caperuzaDeNivel(prog.nivel));
+	reiniciarRegina(caperuzaDeNivel(prog.nivel));
 	mostrar('p-inicio');
 	prepararPartida();
 }
@@ -243,10 +243,10 @@ function anotar(...evento) {
 }
 
 // ---------- Partida ----------
-function reiniciarCandela(caperuza) {
-	Object.assign(candela, { x: 0, y: MUNDO.pisoY, vy: 0, tSosten: 0, enPiso: true, superficie: null, coyote: 0, memoria: 0, invul: 0, caperuza, saltito: 0, triste: 0, poder: 0, oculta: false });
+function reiniciarRegina(caperuza) {
+	Object.assign(regina, { x: 0, y: MUNDO.pisoY, vy: 0, tSosten: 0, enPiso: true, superficie: null, coyote: 0, memoria: 0, invul: 0, caperuza, saltito: 0, triste: 0, poder: 0, oculta: false });
 	hud.poder.hidden = true;
-	candela.anim = caperuza == null ? 'correr' : 'correrCaperuza';
+	regina.anim = caperuza == null ? 'correr' : 'correrCaperuza';
 }
 
 // Empieza una partida. La semilla del mundo la da el servidor (pedida de antemano); sin red, se juega igual
@@ -273,7 +273,7 @@ function empezarNivel(nivel) {
 	juego.nivel = nivel;
 	juego.contador = 0;
 	juego.mundo = new Mundo({ nivel, debug: DEBUG, semilla: juego.semilla });
-	reiniciarCandela(caperuzaDeNivel(nivel));
+	reiniciarRegina(caperuzaDeNivel(nivel));
 	juego.estado = 'jugando';
 	mostrar(null);
 	actualizarHud();
@@ -284,14 +284,14 @@ function empezarNivel(nivel) {
 }
 
 function saltar() {
-	candela.vy = -FISICA.impulso;
-	candela.tSosten = 0;
-	candela.enPiso = false;
-	candela.superficie = null;
-	candela.coyote = 0;
-	candela.memoria = 0;
+	regina.vy = -FISICA.impulso;
+	regina.tSosten = 0;
+	regina.enPiso = false;
+	regina.superficie = null;
+	regina.coyote = 0;
+	regina.memoria = 0;
 	// Si ya soltó (salto "guardado" de antes de aterrizar), sale un salto corto
-	if (!entrada.apretado) cortarSalto(candela);
+	if (!entrada.apretado) cortarSalto(regina);
 	sonidos.salto();
 }
 
@@ -300,7 +300,7 @@ const medioAncho = () => (PERSONAJE.caja.ancho / 2) * 0.8;
 
 // De costado: no la deja atravesar, la empuja un poco para atrás y cae pegada a la viga
 function choqueLateral(prevX) {
-	const c = candela, m = medioAncho();
+	const c = regina, m = medioAncho();
 	for (const p of juego.mundo.plataformas) {
 		if (p.nube) continue;
 		const verticalmente = c.y > p.y + 1 && c.y - PERSONAJE.caja.alto < p.y + GROSOR_PLATAFORMA;
@@ -317,7 +317,7 @@ function choqueLateral(prevX) {
 
 // De abajo: la cabeza rebota y vuelve a caer
 function choqueCabeza(prevY) {
-	const c = candela, m = medioAncho();
+	const c = regina, m = medioAncho();
 	for (const p of juego.mundo.plataformas) {
 		if (p.nube) continue;
 		const abajo = p.y + GROSOR_PLATAFORMA;
@@ -341,42 +341,42 @@ function rebotar(x, y) {
 }
 
 function soltarPiso() {
-	candela.enPiso = false;
-	candela.superficie = null;
-	candela.coyote = FISICA.coyote;
-	candela.vy = 0;
-	candela.tSosten = FISICA.sostenMax; // caer de un borde no da "impulso extra"
+	regina.enPiso = false;
+	regina.superficie = null;
+	regina.coyote = FISICA.coyote;
+	regina.vy = 0;
+	regina.tSosten = FISICA.sostenMax; // caer de un borde no da "impulso extra"
 }
 
 function aterrizar(prevY) {
 	const m = medioAncho();
 	for (const p of juego.mundo.plataformas) {
-		if (candela.x + m > p.x && candela.x - m < p.x + p.ancho && prevY <= p.y + 1 && candela.y >= p.y) {
+		if (regina.x + m > p.x && regina.x - m < p.x + p.ancho && prevY <= p.y + 1 && regina.y >= p.y) {
 			return posar(p.y, p);
 		}
 	}
-	if (prevY <= MUNDO.pisoY + 1 && candela.y >= MUNDO.pisoY && hayPisoPara(candela.x)) posar(MUNDO.pisoY, null);
+	if (prevY <= MUNDO.pisoY + 1 && regina.y >= MUNDO.pisoY && hayPisoPara(regina.x)) posar(MUNDO.pisoY, null);
 }
 
 function posar(y, superficie) {
-	candela.y = y;
-	candela.vy = 0;
-	candela.enPiso = true;
-	candela.superficie = superficie;
-	polvo(candela.x, y, 5);
+	regina.y = y;
+	regina.vy = 0;
+	regina.enPiso = true;
+	regina.superficie = superficie;
+	polvo(regina.x, y, 5);
 }
 
 function sigueApoyada() {
-	const s = candela.superficie;
+	const s = regina.superficie;
 	if (s) {
 		const m = medioAncho();
-		return candela.x - m < s.x + s.ancho && candela.x + m > s.x;
+		return regina.x - m < s.x + s.ancho && regina.x + m > s.x;
 	}
-	return hayPisoPara(candela.x);
+	return hayPisoPara(regina.x);
 }
 
-// Con la flor de fuego, Candela corre por encima de los pozos
-const hayPisoPara = (x) => candela.poder > 0 || juego.mundo.hayPiso(x);
+// Con la flor de fuego, Regina corre por encima de los pozos
+const hayPisoPara = (x) => regina.poder > 0 || juego.mundo.hayPiso(x);
 
 function perderVida(motivo) {
 	anotar('d', juego.pasos);
@@ -387,24 +387,24 @@ function perderVida(motivo) {
 	if (motivo === 'pozo') reaparecer();
 	if (juego.vidas <= 0) return llorar();
 	// Se frena un momento, triste; después sigue, parpadeando mientras es invulnerable
-	candela.triste = PERSONAJE.tristeza;
-	candela.invul = PERSONAJE.tristeza + FISICA.invulnerable;
+	regina.triste = PERSONAJE.tristeza;
+	regina.invul = PERSONAJE.tristeza + FISICA.invulnerable;
 }
 
 // Pose triste: la imagen llorando, con la caperuza del color que tenga (o sin caperuza en el nivel 0)
 function poseTriste() {
-	candela.anim = candela.caperuza == null ? 'llorando' : 'triste';
-	candela.cuadro = 0;
+	regina.anim = regina.caperuza == null ? 'llorando' : 'triste';
+	regina.cuadro = 0;
 }
 
-// Sin corazones: Candela se queda llorando un ratito y después aparece la pantalla de game over
+// Sin corazones: Regina se queda llorando un ratito y después aparece la pantalla de game over
 function llorar() {
 	juego.estado = 'llorando';
 	juego.llanto = 0;
-	candela.invul = 0;
-	candela.triste = 0;
-	candela.poder = 0;
-	candela.vy = 0;
+	regina.invul = 0;
+	regina.triste = 0;
+	regina.poder = 0;
+	regina.vy = 0;
 	poseTriste();
 	pararMusica();
 	sonidos.llanto();
@@ -414,19 +414,19 @@ function llorar() {
 function reaparecer() {
 	const m = juego.mundo;
 	const v = m.dif.velocidad;
-	let x0 = candela.x - 60;
-	let x1 = candela.x + Math.max(220, v * 1.3);
+	let x0 = regina.x - 60;
+	let x1 = regina.x + Math.max(220, v * 1.3);
 	for (const p of m.pozos) if (p.x1 > x0 && p.x0 < x1 + 40) x1 = Math.max(x1, p.x1 + 80);
 	const nube = { x: x0, y: MUNDO.pisoY - 110, ancho: x1 - x0, nube: true };
 	m.plataformas.push(nube);
-	Object.assign(candela, { y: nube.y, vy: 0, enPiso: true, superficie: nube, coyote: 0 });
-	brillos(candela.x, nube.y - 40, '#fff', 12);
+	Object.assign(regina, { y: nube.y, vy: 0, enPiso: true, superficie: nube, coyote: 0 });
+	brillos(regina.x, nube.y - 40, '#fff', 12);
 }
 
 function gameOver() {
 	juego.estado = 'gameover';
 	guardarRecord(juego.puntos);
-	$('gameover-candela').src = imagenCandela(candela.caperuza, { triste: true });
+	$('gameover-regina').src = imagenRegina(regina.caperuza, { triste: true });
 	$('gameover-texto').textContent =
 		juego.nivel === 0
 			? 'Volvés a empezar a juntar tela, con 3 corazones.'
@@ -442,7 +442,7 @@ function gameOver() {
 function tomar(o) {
 	o.tomado = true;
 	o.borrar = true;
-	const x = candela.poder > 0 ? PODER.multiplicador : 1; // con la flor de fuego, todo vale doble
+	const x = regina.poder > 0 ? PODER.multiplicador : 1; // con la flor de fuego, todo vale doble
 	if (x > 1) anotar('o', juego.pasos, o.id, x);
 	else anotar('o', juego.pasos, o.id);
 	if (o.tipo === 'tela') {
@@ -475,7 +475,7 @@ function tomar(o) {
 		sonidos.corazon();
 		brillos(o.x, o.y, '#e5383b', 8, 'corazon');
 	} else if (o.tipo === 'poder') {
-		candela.poder = PODER.duracion;
+		regina.poder = PODER.duracion;
 		sonidos.poder();
 		COLORES.forEach((c) => brillos(o.x, o.y, c.css, 3));
 		aviso('¡Flor de fuego!', `${PODER.duracion} segundos sin pincharte ni caerte, atravesando todo. ¡Las flores valen doble!`, 2.6);
@@ -497,14 +497,14 @@ function empezarFestejo() {
 	const n = juego.nivel;
 	const nueva = n === 0 ? 'blanca' : n - 1;
 	// Cambio de color píxel por píxel: se tintan ahora los sheets que se van a usar
-	tintarCaperuza(recursos.candela.correr_caperuza, nueva);
-	tintarCaperuza(recursos.candela.frente_caperuza, nueva);
+	tintarCaperuza(recursos.regina.correr_caperuza, nueva);
+	tintarCaperuza(recursos.regina.frente_caperuza, nueva);
 	juego.estado = 'festejo';
 	juego.festejo = { t: 0, dur: 3.2, nueva, cambiada: false };
-	candela.anim = n === 0 ? 'quieta' : 'quietaCaperuza';
-	candela.cuadro = 0;
+	regina.anim = n === 0 ? 'quieta' : 'quietaCaperuza';
+	regina.cuadro = 0;
 	sonidos.festejo();
-	if (n === 0) aviso('¡Candela tiene su caperuza!', 'Ahora, a buscar los colores del arcoíris.', 3.2);
+	if (n === 0) aviso('¡Regina tiene su caperuza!', 'Ahora, a buscar los colores del arcoíris.', 3.2);
 	else if (n < 7) aviso(`¡Caperuza ${COLORES[n - 1].nombre}!`, `Ahora tocan las flores ${COLORES[n].plural}.`, 3.2);
 	else aviso('¡Completaste el arcoíris!', 'Ahora corré hasta la pluma del Rocanón. ¡Ojo, que se pone difícil!', 3.2);
 }
@@ -512,29 +512,29 @@ function empezarFestejo() {
 function pasoFestejo(dt) {
 	const f = juego.festejo;
 	f.t += dt;
-	candela.saltito = -Math.abs(Math.sin(f.t * 7)) * 16 * Math.max(0, 1 - f.t / f.dur);
+	regina.saltito = -Math.abs(Math.sin(f.t * 7)) * 16 * Math.max(0, 1 - f.t / f.dur);
 	if (!f.cambiada && f.t > 0.7) {
 		f.cambiada = true;
-		candela.caperuza = f.nueva;
-		candela.anim = 'quietaCaperuza';
-		brillos(candela.x, candela.y - 60, f.nueva === 'blanca' ? '#fff' : COLORES[f.nueva].css, 24);
-		brillos(candela.x, candela.y - 60, '#f6b73c', 10);
+		regina.caperuza = f.nueva;
+		regina.anim = 'quietaCaperuza';
+		brillos(regina.x, regina.y - 60, f.nueva === 'blanca' ? '#fff' : COLORES[f.nueva].css, 24);
+		brillos(regina.x, regina.y - 60, '#f6b73c', 10);
 	}
 	if (f.t >= f.dur) terminarFestejo();
 }
 
 function terminarFestejo() {
 	const n = juego.nivel;
-	candela.saltito = 0;
-	candela.anim = 'correrCaperuza';
+	regina.saltito = 0;
+	regina.anim = 'correrCaperuza';
 	juego.estado = 'jugando';
 	// Del violeta (7) pasa al tramo final (8)
 	juego.nivel = n + 1;
 	juego.contador = 0;
 	guardarNivel(juego.nivel);
-	anotar('n', juego.pasos, candela.x);
+	anotar('n', juego.pasos, regina.x);
 	juego.mundo.setNivel(juego.nivel);
-	juego.mundo.reiniciarDesde(candela.x);
+	juego.mundo.reiniciarDesde(regina.x);
 	if (juego.nivel === MUSICA.desdeNivel) tocarMusica(musicaDeNivel(juego.nivel), MUSICA.volumen);
 	actualizarHud();
 }
@@ -549,36 +549,36 @@ function empezarFinal() {
 	juego.estado = 'final';
 	juego.final = { t: 0, mostrado: false, juntos: false };
 	// La pluma vuelve multicolor la caperuza (también en las imágenes de los dos volando y del final)
-	candela.caperuza = 'arcoiris';
-	tintarCaperuza(recursos.candela.frente_caperuza, 'arcoiris');
-	for (const k of ['con_candela', 'abrazo', 'subiendo']) if (recursos.rocanon[k]) arcoirisPorMatiz(recursos.rocanon[k], VIOLETA_FINAL);
-	candela.anim = 'quietaCaperuza';
-	candela.cuadro = 0;
-	candela.saltito = 0;
-	candela.poder = 0;
-	candela.invul = 0;
+	regina.caperuza = 'arcoiris';
+	tintarCaperuza(recursos.regina.frente_caperuza, 'arcoiris');
+	for (const k of ['con_regina', 'abrazo', 'subiendo']) if (recursos.rocanon[k]) arcoirisPorMatiz(recursos.rocanon[k], VIOLETA_FINAL);
+	regina.anim = 'quietaCaperuza';
+	regina.cuadro = 0;
+	regina.saltito = 0;
+	regina.poder = 0;
+	regina.invul = 0;
 	// Por si la agarró saltando: baja al piso
-	candela.y = MUNDO.pisoY;
-	candela.enPiso = true;
+	regina.y = MUNDO.pisoY;
+	regina.enPiso = true;
 	sonidos.pluma();
 	tocarMusica(MUSICA.carpeta + MUSICA.final, MUSICA.volumen);
-	brillos(candela.x, candela.y - 60, '#f6b73c', 30);
-	brillos(candela.x, candela.y - 60, '#e8572a', 12);
+	brillos(regina.x, regina.y - 60, '#f6b73c', 30);
+	brillos(regina.x, regina.y - 60, '#e8572a', 12);
 	const x0 = juego.camX + vista.ancho + 200;
 	juego.rocanon = { sheet: 'volando', x: x0, y: -120, x0, y0: -120 };
 	aviso('¡La pluma del Rocanón!', '', 2.4);
 	actualizarHud();
 }
 
-// Final: el Rocanón baja volando, se abrazan, Candela se sube y se van volando juntos.
+// Final: el Rocanón baja volando, se abrazan, Regina se sube y se van volando juntos.
 function pasoFinal(dt) {
 	const f = juego.final;
 	const r = juego.rocanon;
 	const T = ROCANON.tiempos;
 	const conEscena = recursos.rocanon.abrazo && recursos.rocanon.subiendo;
 	f.t += dt;
-	// 1) Baja volando desde arriba a la derecha y se posa al lado de Candela
-	const tx = candela.x + 75, ty = MUNDO.pisoY - 125;
+	// 1) Baja volando desde arriba a la derecha y se posa al lado de Regina
+	const tx = regina.x + 75, ty = MUNDO.pisoY - 125;
 	if (f.t < T.baja) {
 		const p = 1 - (1 - f.t / T.baja) ** 3;
 		r.x = r.x0 + (tx - r.x0) * p;
@@ -590,21 +590,21 @@ function pasoFinal(dt) {
 		// 2) Se abrazan
 		if (k < T.abrazo) {
 			if (r.sheet !== 'abrazo') {
-				Object.assign(r, { sheet: 'abrazo', x: candela.x, y: MUNDO.pisoY });
-				candela.oculta = true;
+				Object.assign(r, { sheet: 'abrazo', x: regina.x, y: MUNDO.pisoY });
+				regina.oculta = true;
 				sonidos.corazon();
-				brillos(candela.x + 60, MUNDO.pisoY - 110, '#f6b73c', 18);
+				brillos(regina.x + 60, MUNDO.pisoY - 110, '#f6b73c', 18);
 			}
-			if (Math.random() < dt * 4) brillos(candela.x + 20 + Math.random() * 60, MUNDO.pisoY - 110 - Math.random() * 40, '#e5383b', 1, 'corazon');
+			if (Math.random() < dt * 4) brillos(regina.x + 20 + Math.random() * 60, MUNDO.pisoY - 110 - Math.random() * 40, '#e5383b', 1, 'corazon');
 			return;
 		}
 		k -= T.abrazo;
-		// 3) Candela se sube
+		// 3) Regina se sube
 		if (k < T.subida) {
 			if (r.sheet !== 'subiendo') {
-				Object.assign(r, { sheet: 'subiendo', x: candela.x, y: MUNDO.pisoY });
+				Object.assign(r, { sheet: 'subiendo', x: regina.x, y: MUNDO.pisoY });
 				sonidos.salto();
-				brillos(candela.x + 40, MUNDO.pisoY - 60, '#f6b73c', 8);
+				brillos(regina.x + 40, MUNDO.pisoY - 60, '#f6b73c', 8);
 			}
 			return;
 		}
@@ -614,8 +614,8 @@ function pasoFinal(dt) {
 	if (!f.juntos) {
 		f.juntos = true;
 		sonidos.final();
-		Object.assign(r, { sheet: 'con_candela', x: candela.x + 55, y: MUNDO.pisoY - 115, vx: 0 });
-		candela.oculta = true;
+		Object.assign(r, { sheet: 'con_regina', x: regina.x + 55, y: MUNDO.pisoY - 115, vx: 0 });
+		regina.oculta = true;
 		brillos(r.x, r.y, '#f6b73c', 20);
 	}
 	if (k > 0.4) {
@@ -631,8 +631,8 @@ function pasoFinal(dt) {
 		juego.estado = 'fin';
 		guardarRecord(juego.puntos);
 		guardarCompleto();
-		const fin = recursos.candela.final;
-		$('final-candela').src = cuadroADataUrl(arcoirisPorMatiz(fin, VIOLETA_FINAL), fin, 0, fin.alto);
+		const fin = recursos.regina.final;
+		$('final-regina').src = cuadroADataUrl(arcoirisPorMatiz(fin, VIOLETA_FINAL), fin, 0, fin.alto);
 		$('final-puntos').textContent = `Hiciste ${juego.puntos} puntos.`;
 		mostrar('p-final');
 		ofrecerGuardado($('final-ranking'), { registro: juego.registro, puntaje: juego.puntos, alVerRanking: abrirRanking });
@@ -681,7 +681,7 @@ function pasoParticulas(dt) {
 // ---------- Paso de juego ----------
 function pasoJugando(dt) {
 	const m = juego.mundo;
-	const c = candela;
+	const c = regina;
 	const v = m.dif.velocidad;
 	const triste = c.triste > 0;
 	c.triste -= dt;
@@ -745,7 +745,7 @@ function pasoJugando(dt) {
 		poseTriste();
 	} else if (c.enPiso) {
 		c.anim = con ? 'correrCaperuza' : 'correr';
-		const sheet = recursos.candela[PERSONAJE.animaciones[c.anim].sheet];
+		const sheet = recursos.regina[PERSONAJE.animaciones[c.anim].sheet];
 		c.cuadro = Math.floor(c.tAnim * sheet.fps * (v / 240)) % sheet.cuadros;
 	} else {
 		c.anim = con ? 'saltarCaperuza' : 'saltar';
@@ -764,7 +764,7 @@ function pasoJugando(dt) {
 
 // Flor de fuego: cuenta regresiva, brillitos de colores y el contador en el HUD
 function pasoPoder(dt) {
-	const c = candela;
+	const c = regina;
 	if (c.poder <= 0) return;
 	c.poder -= dt;
 	// Si se termina justo cuando corre sobre un pozo, aguanta hasta pisar tierra
@@ -777,7 +777,7 @@ function pasoPoder(dt) {
 
 let ultimoDescarte = -Infinity;
 function seguirCamara() {
-	juego.camX = candela.x - vista.ancho * vista.pos;
+	juego.camX = regina.x - vista.ancho * vista.pos;
 	juego.mundo.generarHasta(juego.camX + vista.ancho + 600);
 	// Descartar lo que quedó atrás cada tanto (no en cada paso: evita crear arrays nuevos 120 veces por segundo)
 	if (Math.abs(juego.camX - ultimoDescarte) > 200) {
@@ -794,10 +794,10 @@ function paso(dt) {
 	else if (juego.estado === 'festejo') pasoFestejo(dt);
 	else if (juego.estado === 'final') pasoFinal(dt);
 	else if (juego.estado === 'llorando') {
-		candela.tAnim += dt;
+		regina.tAnim += dt;
 		juego.llanto += dt;
 		if (juego.llanto > 2) gameOver();
-	} else if (juego.estado === 'gameover') candela.tAnim += dt;
+	} else if (juego.estado === 'gameover') regina.tAnim += dt;
 	if (juego.mundo) seguirCamara();
 	pasoParticulas(dt);
 	if (avisoHasta && juego.t > avisoHasta) {
@@ -824,16 +824,16 @@ function dibujar() {
 	dibujo.piso(juego.mundo, camX, ancho);
 	dibujo.pinchos(juego.mundo, camX, ancho);
 	dibujo.objetos(juego.mundo, camX, ancho, juego.t);
-	const parpadea = candela.invul > 0 && candela.triste <= 0 && Math.floor(candela.invul * 12) % 2 === 0;
-	if (!parpadea && !candela.oculta) dibujo.candela(candela, camX);
+	const parpadea = regina.invul > 0 && regina.triste <= 0 && Math.floor(regina.invul * 12) % 2 === 0;
+	if (!parpadea && !regina.oculta) dibujo.regina(regina, camX);
 	if (juego.rocanon) dibujo.rocanon(juego.rocanon, camX, juego.t);
 	dibujo.particulas(juego.particulas, camX);
 	if (DEBUG) {
-		dibujo.cajas(juego.mundo, candela, camX);
+		dibujo.cajas(juego.mundo, regina, camX);
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		ctx.fillStyle = '#000';
 		ctx.font = '12px monospace';
-		ctx.fillText(`${fps} fps · nivel ${juego.nivel} · x ${candela.x | 0} · objetos ${juego.mundo.objetos.length} · F: +10`, 10, cssH - 10);
+		ctx.fillText(`${fps} fps · nivel ${juego.nivel} · x ${regina.x | 0} · objetos ${juego.mundo.objetos.length} · F: +10`, 10, cssH - 10);
 	}
 }
 
@@ -924,10 +924,10 @@ async function iniciar() {
 		alApretar() {
 			activarAudio();
 			if (juego.estado === 'inicio') empezar(juego.nivel);
-			else if (juego.estado === 'jugando') candela.memoria = FISICA.memoria;
+			else if (juego.estado === 'jugando') regina.memoria = FISICA.memoria;
 		},
 		alSoltar() {
-			if (juego.estado === 'jugando' && candela.vy < 0) cortarSalto(candela);
+			if (juego.estado === 'jugando' && regina.vy < 0) cortarSalto(regina);
 		},
 		alTecla(e) {
 			if (juego.estado === 'ranking') {
@@ -937,7 +937,7 @@ async function iniciar() {
 				alternarSilencio();
 				pintarSonido();
 			} else if (DEBUG && e.code === 'KeyK' && juego.estado === 'jugando') {
-				candela.poder = PODER.duracion;
+				regina.poder = PODER.duracion;
 			} else if (DEBUG && e.code === 'KeyF' && juego.estado === 'jugando' && enTramoFinal()) {
 				// Saltear el tramo final: la pluma aparece enseguida
 				juego.mundo.metaFinal = Math.min(juego.mundo.metaFinal, juego.mundo.cursor);
@@ -984,7 +984,7 @@ async function iniciar() {
 
 	if (DEBUG) {
 		window.juego = juego;
-		window.candela = candela;
+		window.regina = regina;
 		console.table(probarGenerador(20000));
 	}
 }

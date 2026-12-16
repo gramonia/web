@@ -8,12 +8,12 @@
 //     ['o', paso, id]     agarró el objeto `id` (flor, tela, corazón, flor de fuego o pluma)
 //     ['o', paso, id, 2]  lo mismo, con la flor de fuego activa (vale doble)
 //     ['d', paso]      perdió un corazón (pincho o pozo)
-//     ['n', paso, x]   terminó el festejo y empezó el nivel siguiente con Candela en `x`
+//     ['n', paso, x]   terminó el festejo y empezó el nivel siguiente con Regina en `x`
 //   `paso` cuenta los pasos de física desde que empezó la partida (120 por segundo; en pausa no avanza).
 // - Acá se regenera el mundo y se repasa la lista con las mismas reglas que principal.js (tomar(),
 //   perderVida(), vidaPorPuntos(), terminarFestejo()). Se rechaza si:
 //     · un objeto no existe en ese mundo, o se agarra dos veces;
-//     · Candela no pudo haber llegado a él a tiempo (no corre más rápido que DIFICULTAD[nivel].velocidad);
+//     · Regina no pudo haber llegado a él a tiempo (no corre más rápido que DIFICULTAD[nivel].velocidad);
 //     · se pasa de nivel sin haber juntado la meta, o hay eventos después de quedarse sin corazones;
 //     · la partida dice durar más que el tiempo real que pasó desde que el servidor la abrió.
 // No verifica los saltos uno por uno: el puntaje más alto que se puede inventar es el de una partida perfecta,
@@ -49,7 +49,7 @@ export function verificarPartida({ semilla, nivelInicial, eventos, segundosReale
 	let puntos = 0, contador = 0, vidas = VIDAS.inicio, vidasPorPuntos = 0;
 	let poderDesde = -Infinity;
 	let terminado = false;
-	// Candela arranca en x = 0; después de cada cambio de nivel, en la x del evento 'n'
+	// Regina arranca en x = 0; después de cada cambio de nivel, en la x del evento 'n'
 	let xRef = 0, pasoRef = 0, xMinima = -Infinity, ultimoPaso = 0;
 	let tramos = 0;
 	const xMaxima = (paso) => xRef + (DIFICULTAD[nivel].velocidad * (paso - pasoRef)) / PASOS_POR_SEGUNDO + TOLERANCIA_X;
@@ -73,18 +73,18 @@ export function verificarPartida({ semilla, nivelInicial, eventos, segundosReale
 		if (tipo === 'o') {
 			const id = ev[2];
 			if (!Number.isInteger(id) || tomados.has(id)) return { error: `evento ${i}: objeto inválido o repetido` };
-			// Si es del nivel actual, generar el mundo hasta que aparezca (o hasta donde Candela pudo llegar)
+			// Si es del nivel actual, generar el mundo hasta que aparezca (o hasta donde Regina pudo llegar)
 			const hasta = xMaxima(paso) + ALCANCE + 600;
 			if (!buscar(id) && Math.floor(id / 1e6) === nivel) {
 				while (!buscar(id) && mundo.cursor < hasta) {
 					mundo.tramo();
-					// Lo que quedó atrás de Candela ya no hace falta para generar (los objetos siguen en el mapa)
+					// Lo que quedó atrás de Regina ya no hace falta para generar (los objetos siguen en el mapa)
 					if (++tramos % 32 === 0) mundo.descartarAntes(Math.max(xRef, xMinima) - 1000);
 				}
 			}
 			const o = buscar(id);
 			if (!o) return { error: `evento ${i}: el objeto ${id} no existe` };
-			if (o.x - ALCANCE > xMaxima(paso)) return { error: `evento ${i}: Candela no llegaba al objeto ${id} a tiempo` };
+			if (o.x - ALCANCE > xMaxima(paso)) return { error: `evento ${i}: Regina no llegaba al objeto ${id} a tiempo` };
 			tomados.add(id);
 			xMinima = Math.max(xMinima, o.x - ALCANCE);
 			// Mismas reglas que tomar() en principal.js

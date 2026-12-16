@@ -7,8 +7,8 @@
 		"cuadros": 15,
 		"fps": 12
 	},
-	"con_candela": {
-		"imagen": "con_candela.webp",
+	"con_regina": {
+		"imagen": "con_regina.webp",
 		"mascara": null,
 		"ancho": 358,
 		"alto": 240,

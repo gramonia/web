@@ -2,9 +2,9 @@
 
 Sitio oficial de Gramonia: cuentos, juegos y más
 
-## Juego web: Candela y las flores del arcoíris
+## Juego web: Regina y las flores del arcoíris
 
-Juego de plataformas con scroll automático. Candela corre sola; el único control es **saltar**. Si se mantiene apretado, el salto es más alto.
+Juego de plataformas con scroll automático. Regina corre sola; el único control es **saltar**. Si se mantiene apretado, el salto es más alto.
 
 ## Juegos Android
 

@@ -15,7 +15,7 @@ const ALTO_PINCHO = 22;
 const ANCHO_PINCHO = 26;
 export const GROSOR_PLATAFORMA = 18;
 const MARGEN = 0.85; // nunca usar más del 85 % del alcance teórico
-const TECHO = 96; // la superficie más alta de una plataforma (y): deja lugar arriba para Candela
+const TECHO = 96; // la superficie más alta de una plataforma (y): deja lugar arriba para Regina
 
 export class Mundo {
 	constructor({ nivel, debug = false, semilla = null }) {
