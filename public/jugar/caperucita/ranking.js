@@ -1,7 +1,7 @@
 // Ranking: el formulario "¿Guardar en el ranking?" del final de la partida y la tabla del top 20.
 // Si no hay red o algo falla, se avisa con un mensaje amable y el juego sigue igual.
 import { RANKING, COLORES } from './config.js';
-import { armarApodo, apodoAlAzar, validarApodo, APODO } from './apodos.js';
+import { apodoAlAzar, validarApodo, APODO } from './apodos.js';
 import { leerUltimoApodo, guardarUltimoApodo } from './guardado.js';
 
 const SIN_RED = 'No pudimos conectarnos con el ranking. ¡No pasa nada! Podés seguir jugando y probar más tarde.';
@@ -160,10 +160,7 @@ function mensajeDeError(res) {
 }
 
 // ---------- Formulario "¿Guardar en el ranking?" ----------
-const sugerencia = () => {
-	const a = apodoAlAzar();
-	return armarApodo(a.personaje, a.adjetivo, a.numero);
-};
+const sugerencia = apodoAlAzar;
 
 // Arma el formulario en `contenedor` para la partida recién terminada. `registro` es lo que anotó el juego
 // ({ partida, nivelInicial, eventos, prueba }); el puntaje lo recalcula el servidor. `alVerRanking(posicion)` abre la tabla.
@@ -187,6 +184,7 @@ export function ofrecerGuardado(contenedor, { registro, puntaje, alVerRanking })
 	form.noValidate = true;
 	form.innerHTML = `
 		<p class="pregunta">¿Guardar en el ranking?</p>
+		<p class="puntos-partida">Tus puntos: <strong></strong></p>
 		<div class="apodo-campos">
 			<label class="apodo-texto"><span>Tu apodo</span><input name="apodo" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="send" minlength="${APODO.min}" maxlength="${APODO.max}" /></label>
 			<button type="button" class="apodo-numero" title="Sugerir un apodo" aria-label="Sugerir un apodo">🎲</button>
@@ -211,6 +209,8 @@ export function ofrecerGuardado(contenedor, { registro, puntaje, alVerRanking })
 	const caja = $('.turnstile');
 	let posicion = null;
 	campo.value = inicial;
+	// El puntaje no se edita: es el de la partida (y el servidor lo vuelve a calcular)
+	$('.puntos-partida strong').textContent = puntaje;
 	const apodo = () => validarApodo(campo.value).apodo;
 	// Aviso mientras escribe (el que decide es el servidor, con las mismas reglas)
 	const revisar = () => {
@@ -249,7 +249,7 @@ export function ofrecerGuardado(contenedor, { registro, puntaje, alVerRanking })
 				posicion = res.posicion;
 				form.classList.add('guardado');
 				$('.pregunta').textContent = `¡Listo, ${apodo()}!`;
-				estado.textContent = posicion ? `Quedaste en el puesto ${posicion}.` : 'Tu puntaje ya está en el ranking.';
+				estado.textContent = posicion ? `Quedaste en el puesto ${posicion} con ${res.puntaje ?? puntaje} puntos.` : 'Tu puntaje ya está en el ranking.';
 				enviar.hidden = true;
 				ver.hidden = false;
 				ver.focus();
