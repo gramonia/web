@@ -52,5 +52,23 @@
 		"ancho": 1280,
 		"alto": 360,
 		"cielo": "rgb(51,63,106)"
+	},
+	"playa_dia": {
+		"imagen": "playa_dia.webp",
+		"ancho": 1280,
+		"alto": 360,
+		"cielo": "rgb(211,220,209)"
+	},
+	"playa_tarde": {
+		"imagen": "playa_tarde.webp",
+		"ancho": 1280,
+		"alto": 360,
+		"cielo": "rgb(206,220,214)"
+	},
+	"playa_noche": {
+		"imagen": "playa_noche.webp",
+		"ancho": 1280,
+		"alto": 360,
+		"cielo": "rgb(37,61,114)"
 	}
 }

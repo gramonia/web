@@ -340,12 +340,12 @@ await actualizarJson(path.join(dirRegina, 'cuadros.json'), { correr, correr_cape
 await actualizarJson(path.join(dirRocanon, 'cuadros.json'), { volando: rocanon, con_regina: montada, abrazo, subiendo });
 await actualizarJson(path.join(dirJuego, 'objetos.json'), { flor, tela, pluma, flor_fuego: florFuego, flor_acuarela: florAcuarela, corazon });
 
-// 5) Fondos (día, tarde, noche) de cada escenario: el de base, el desierto y la montaña. Los gifs son un paneo de cámara que no cierra en loop:
+// 5) Fondos (día, tarde, noche) de cada escenario: el de base, el desierto, la montaña y la playa. Los gifs son un paneo de cámara que no cierra en loop:
 //    se usa el primer cuadro, y al lado el mismo dado vuelta, así se repite sin que se note la unión.
 //    También se guarda el color de arriba del cielo, para rellenar en pantallas verticales.
 {
 	const fondos = {};
-	for (const nombre of ['fondo_dia', 'fondo_tarde', 'fondo_noche', 'desierto_dia', 'desierto_tarde', 'desierto_noche', 'montania_dia', 'montania_tarde', 'montania_noche']) {
+	for (const nombre of ['fondo_dia', 'fondo_tarde', 'fondo_noche', 'desierto_dia', 'desierto_tarde', 'desierto_noche', 'montania_dia', 'montania_tarde', 'montania_noche', 'playa_dia', 'playa_tarde', 'playa_noche']) {
 		const archivo = path.join(arte, 'fondos', `${nombre}.gif`);
 		if (!(await existe(archivo))) {
 			console.warn(`${nombre}: falta fondos/${nombre}.gif, se saltea`);

@@ -141,6 +141,7 @@ export const TRAMO_FINAL = { distancia: 19000 };
 // primero. Para sumar un escenario: sus tres fondos en img/fondos.json (scripts/sprites-caperucita.mjs) y una
 // entrada en `escenarios`, en el lugar de la fila que le toque.
 //  velocidad, aumento, cada, maxima   la velocidad crece `aumento` cada `cada` unidades recorridas, hasta `maxima`
+//                  (600 ya es un 40 % más rápido que el tramo final: más arriba se vuelve muy difícil)
 //  subida          velocidad vertical (unidades/s) al tocar arriba o abajo; `aceleracion`, qué tan rápido llega a ella
 //  escala          tamaño del dibujo (el del final es ROCANON.escalaMontada); `ancla`: centro del cuerpo en el cuadro
 //  caja            caja de choque, centrada en el cuerpo (más chica que el dibujo: perdona las alas y la cola)
@@ -165,6 +166,7 @@ export const VUELO = {
 	escenarios: [
 		{ aviso: '¡Llegaron al desierto!', fondos: ['desierto_dia', 'desierto_tarde', 'desierto_noche'] },
 		{ aviso: '¡Llegaron a las montañas!', fondos: ['montania_dia', 'montania_tarde', 'montania_noche'] },
+		{ aviso: '¡Llegaron a la playa!', fondos: ['playa_dia', 'playa_tarde', 'playa_noche'] },
 		{ aviso: '¡De vuelta a la pradera!', fondos: ['fondo_dia', 'fondo_tarde', 'fondo_noche'] },
 	],
 };
