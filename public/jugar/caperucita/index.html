@@ -50,6 +50,7 @@
 				<p class="ayuda girar">Con el celu acostado se ve mejor.</p>
 				<p id="inicio-record" class="ayuda"></p>
 				<div class="acciones-pantalla">
+					<button id="b-ranking" class="boton" type="button">🏆 Ranking</button>
 					<button id="b-de-cero" class="boton claro" type="button" hidden>Empezar de cero</button>
 					<a class="boton claro" href="/juegos/">Volver a Gramonia</a>
 				</div>
@@ -71,6 +72,7 @@
 				<h2>¡Uy! Te quedaste sin corazones</h2>
 				<img id="gameover-candela" alt="Candela llorando" width="110" height="204" />
 				<p id="gameover-texto" class="bajada"></p>
+				<div id="gameover-ranking" data-sin-salto hidden></div>
 				<div class="acciones-pantalla">
 					<button id="b-reintentar" class="boton" type="button">Reintentar</button>
 					<a class="boton claro" href="/juegos/">Volver a Gramonia</a>
@@ -84,9 +86,27 @@
 				<img id="final-candela" src="/img/personajes/candela/final.webp" alt="Candela con su caperuza de todos los colores" width="162" height="300" />
 				<p class="bajada">Candela juntó las flores de los siete colores, encontró la pluma, su caperuza se volvió de todos los colores y se fue volando con el Rocanón.</p>
 				<p id="final-puntos" class="ayuda"></p>
+				<div id="final-ranking" data-sin-salto hidden></div>
 				<div class="acciones-pantalla">
 					<button id="b-otra-vez" class="boton" type="button">Volver a jugar</button>
 					<a class="boton claro" href="/juegos/">Volver a Gramonia</a>
+				</div>
+			</div>
+		</section>
+
+		<section id="p-ranking" class="pantalla" hidden>
+			<div class="cartel" data-sin-salto role="dialog" aria-modal="true" aria-labelledby="ranking-titulo">
+				<h2 id="ranking-titulo">Ranking</h2>
+				<p id="ranking-intro" class="ayuda">Los 20 mejores puntajes. La caperuza muestra hasta dónde llegó cada uno.</p>
+				<p id="ranking-estado" class="ayuda" role="status"></p>
+				<div class="ranking-caja">
+					<table id="ranking-tabla" class="ranking-tabla" hidden>
+						<thead><tr><th scope="col">#</th><th scope="col">Apodo</th><th scope="col">Caperuza</th><th scope="col">Puntos</th></tr></thead>
+						<tbody></tbody>
+					</table>
+				</div>
+				<div class="acciones-pantalla">
+					<button id="b-ranking-volver" class="boton" type="button">Volver</button>
 				</div>
 			</div>
 		</section>

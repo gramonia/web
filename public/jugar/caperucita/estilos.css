@@ -221,6 +221,76 @@ h2 { font-size: clamp(26px, 5vw, 40px); }
 	.girar { display: block; }
 }
 
+/* ---------- Ranking ---------- */
+.solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[data-sin-salto] { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+
+.guardar-ranking {
+	margin: 14px auto 0;
+	padding: 10px 12px 8px;
+	max-width: 440px;
+	background: #fff;
+	border: 3px dashed var(--lila);
+	border-radius: var(--borde-dibujo);
+}
+.guardar-ranking .pregunta { margin: 0 0 8px; font-family: "Luckiest Guy", system-ui, sans-serif; font-size: 22px; color: var(--lila); }
+.apodo-campos { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.apodo-campos label, .apodo-numero-caja { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font-size: 13px; color: #6b5a44; }
+.apodo-campos select, .apodo-numero {
+	min-height: 44px;
+	padding: 6px 10px;
+	border: 3px solid var(--contorno);
+	border-radius: 14px;
+	background: var(--papel);
+	color: var(--contorno);
+	font: 800 17px/1.1 "Nunito", system-ui, sans-serif;
+	cursor: pointer;
+}
+.apodo-numero { background: var(--oro); box-shadow: 0 3px 0 var(--contorno); }
+.apodo-numero:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--contorno); }
+.apodo-campos select:focus-visible, .apodo-numero:focus-visible { outline: 3px solid var(--lila); outline-offset: 2px; }
+.apodo-vista { margin: 8px 0 0; font-family: "Luckiest Guy", system-ui, sans-serif; font-size: 20px; color: var(--fuego); }
+.guardar-ranking.guardado .apodo-campos, .guardar-ranking.guardado .apodo-vista { display: none; }
+.turnstile:not(:empty) { margin-top: 8px; display: flex; justify-content: center; }
+.acciones-ranking { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 10px; }
+.acciones-ranking .boton[disabled] { opacity: .6; cursor: wait; }
+.ranking-estado { margin: 8px 0 0; font-weight: 800; }
+.ranking-estado:empty { margin: 0; }
+.error { color: #a3341f; }
+.guardar-ranking .privacidad { font-size: 13px; }
+
+.ranking-caja {
+	margin-top: 10px;
+	max-height: min(52vh, 460px);
+	overflow: auto;
+	touch-action: pan-y;
+	border: 3px solid var(--contorno);
+	border-radius: 14px;
+	background: #fff;
+}
+.ranking-tabla { width: 100%; border-collapse: collapse; font-size: 16px; }
+.ranking-tabla th { position: sticky; top: 0; background: var(--oro); padding: 6px 8px; font-size: 14px; text-align: left; }
+.ranking-tabla td { padding: 4px 8px; border-top: 1.5px solid #eadff3; text-align: left; vertical-align: middle; }
+.ranking-tabla td:first-child, .ranking-tabla th:first-child { width: 2.5em; text-align: center; font-family: "Luckiest Guy", system-ui, sans-serif; }
+.ranking-tabla td:last-child, .ranking-tabla th:last-child { text-align: right; font-family: "Luckiest Guy", system-ui, sans-serif; font-size: 18px; }
+.ranking-tabla tr:nth-child(1) td:first-child { color: #c8960c; }
+.ranking-tabla tr.resaltada td { background: #fff3c4; }
+.caperuza-icono { display: inline-flex; vertical-align: middle; }
+.caperuza-icono svg { display: block; }
+
+/* Pantallas bajas con el formulario: sin la imagen, para que entre todo */
+@media (max-height: 430px) {
+	.cartel:has(.guardar-ranking) img { display: none; }
+	.guardar-ranking { margin-top: 8px; padding: 6px 10px; }
+	.guardar-ranking .pregunta { font-size: 18px; margin-bottom: 4px; }
+	.guardar-ranking .apodo-vista, .guardar-ranking .privacidad, .cartel:has(.guardar-ranking) h2 + img + .bajada { display: none; }
+	.cartel:has(.guardar-ranking) h2 { font-size: 24px; }
+	.apodo-campos { align-items: flex-end; }
+	.acciones-ranking { margin-top: 6px; }
+	.ranking-caja { max-height: 52vh; }
+	#ranking-intro { display: none; }
+}
+
 @keyframes latido { 50% { transform: scale(1.08); } }
 @keyframes entra { from { transform: translateX(var(--tx, 0)) scale(.6); opacity: 0; } }
 .aviso { --tx: -50%; }

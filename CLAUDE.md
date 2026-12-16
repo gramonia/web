@@ -1,14 +1,14 @@
 # Gramonia — sitio web (gramonia/web)
 
 Sitio oficial de Gramonia: cuentos, juegos (web y Android), galería y quiénes somos.
-100% estático. Hosting en Cloudflare Pages (plan gratis).
+Estático, publicado como Cloudflare Worker con assets (plan gratis): `wrangler.jsonc` sirve `./dist`. Un Worker chico (`src/worker.ts`) atiende solo `/api/*` (ranking de los juegos).
 Dominio: `gramonia.com.ar` (registrado en NIC Argentina; NIC solo permite delegar DNS, así que los DNS están delegados a Cloudflare).
 
 ## Stack
 - Astro (template minimal), sin framework de UI salvo que haga falta.
 - `npm run build` corre primero el prebuild (descarga de juegos web) y después Astro → salida en `dist/`.
 - `npm run dev` usa `astro dev --host` (se trabaja dentro de un devcontainer).
-- Sin servidor, sin base de datos, sin secretos en el código.
+- Sin servidor propio ni secretos en el código. La única base es D1 `gramonia-ranking` (ranking); el único secreto, `TURNSTILE_SECRET`, vive en Cloudflare (`.dev.vars` en local, no se versiona).
 
 ## Estructura
 ```
@@ -24,14 +24,17 @@ src/
     juegos.json            # Catálogo de juegos (fuente única de verdad)
   layouts/
   components/
+  worker.ts                # Worker: /api/* (ranking) y el resto a los assets (binding ASSETS)
 public/
   img/                     # Imágenes del sitio y portadas
   juegos/<slug>/           # Builds web descargados en el prebuild. NO se versionan (.gitignore)
   jugar/<slug>/            # Juegos web hechos acá (HTML + JS, sin build). Sí se versionan. Ver README.md
+migrations/                # Esquema de la D1 gramonia-ranking (wrangler d1 migrations)
 cuentos/                   # Copia en Markdown de cada cuento de Substack (frontmatter: titulo, subtitulo, resumen, fecha, slug, url, autores, portada)
 scripts/
   descargar-juegos.mjs     # Prebuild: baja y descomprime los builds web de los Releases
   sprites-caperucita.mjs   # Genera los sprites del juego Caperucita a partir del arte original
+  ranking.mjs              # Moderación del ranking: listar y borrar entradas (wrangler d1 execute)
 .github/workflows/
   rebuild-semanal.yml      # Llama al Deploy Hook de Cloudflare (secreto CF_DEPLOY_HOOK)
 ```
@@ -90,6 +93,14 @@ Array de juegos. Cada juego lleva solo las plataformas que tiene:
 - La política de gramonia-color vive hoy en `ivanknop.github.io/gramonia-color/privacidad/` (y `/en`) y está cargada en Play Console.
 - Debe publicarse aquí con el mismo contenido antes de cambiar el link en Play Console y mudar el repo.
 - No borrar ni mover URLs de privacidad ya publicadas sin avisar.
+
+## Privacidad del ranking (juegos web)
+- Lo usan chicos: sin login, sin texto libre, sin datos personales.
+- Se guarda solo: juego, apodo, puntaje, nivel y fecha (tabla `puntajes`). Nada más: ni IP, ni navegador, ni identificadores.
+- El apodo se arma con las listas de `public/jugar/caperucita/apodos.js` (personaje + adjetivo + número de 10 a 99); el Worker rechaza cualquier otro. Si se agregan palabras, que sean amables e invariables en género.
+- El límite de envíos usa un hash de la IP con la fecha del día, solo en memoria del rate limiter de Cloudflare.
+- Turnstile se carga recién cuando alguien aprieta "Enviar", no antes.
+- Para borrar una entrada: `node scripts/ranking.mjs listar --remote` y `node scripts/ranking.mjs borrar <id> --remote` (ver README).
 
 ## Convenciones
 - Textos del sitio en español rioplatense.
