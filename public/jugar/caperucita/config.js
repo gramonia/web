@@ -172,6 +172,7 @@ export const MUSICA = {
 // hostnames del widget.
 export const RANKING = {
 	api: '/api/puntajes',
+	apiPartidas: '/api/partidas',
 	juego: 'caperucita',
 	sitekey: '0x4AAAAAAGylioSbWdcwkxyk', // widget "Gramonia ranking" (README → "Ranking" → paso 3)
 	sitekeyPrueba: '1x00000000000000000000BB',

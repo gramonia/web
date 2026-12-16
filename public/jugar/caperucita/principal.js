@@ -7,8 +7,7 @@ import { crearDibujo } from './dibujo.js';
 import { crearEntrada } from './entrada.js';
 import { activarAudio, alternarSilencio, estaSilenciado, sonidos, tocarMusica, pausarMusica, seguirMusica, pararMusica } from './sonido.js';
 import { leerProgreso, guardarNivel, guardarRecord, guardarCompleto } from './guardado.js';
-import { ofrecerGuardado, mostrarTop } from './ranking.js';
-import { NIVEL_TERMINADO } from './puntaje-maximo.js';
+import { ofrecerGuardado, mostrarTop, prepararPartida, tomarPartida } from './ranking.js';
 
 const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
 const PASO = 1 / 120; // la física avanza en pasos fijos; el dibujo, una vez por cuadro de pantalla
@@ -40,7 +39,9 @@ redimensionar();
 
 // ---------- Estado ----------
 const juego = {
-	estado: 'cargando', // cargando | inicio | jugando | pausa | festejo | final | llorando | gameover | fin | ranking
+	estado: 'cargando', // cargando | inicio | empezando | jugando | pausa | festejo | final | llorando | gameover | fin | ranking
+	pasos: 0, // pasos de física desde que empezó la partida (los cuenta el registro del ranking)
+	registro: null, // { partida, nivelInicial, eventos, prueba }: lo que se manda al ranking (ver verificar-partida.js)
 	nivel: 0, // 0 = tela, 1..7 = colores, 8 = tramo final hasta la pluma
 	contador: 0,
 	vidas: VIDAS.inicio,
@@ -232,6 +233,13 @@ function pantallaInicio() {
 	juego.mundo = new Mundo({ nivel: prog.nivel, debug: DEBUG });
 	reiniciarCandela(caperuzaDeNivel(prog.nivel));
 	mostrar('p-inicio');
+	prepararPartida();
+}
+
+// ---------- Registro para el ranking ----------
+// El servidor repite la partida con estos eventos para calcular el puntaje (verificar-partida.js).
+function anotar(...evento) {
+	if (juego.registro) juego.registro.eventos.push(evento);
 }
 
 // ---------- Partida ----------
@@ -241,7 +249,18 @@ function reiniciarCandela(caperuza) {
 	candela.anim = caperuza == null ? 'correr' : 'correrCaperuza';
 }
 
-function empezar(nivel) {
+// Empieza una partida. La semilla del mundo la da el servidor (pedida de antemano); sin red, se juega igual
+// con una semilla cualquiera, pero esa partida no va al ranking.
+async function empezar(nivel) {
+	if (juego.estado === 'empezando') return;
+	const antes = juego.estado;
+	juego.estado = 'empezando';
+	const p = await tomarPartida();
+	if (juego.estado !== 'empezando') return;
+	juego.estado = antes;
+	juego.pasos = 0;
+	juego.registro = { partida: p ? p.partida : null, nivelInicial: nivel, eventos: [], prueba: DEBUG };
+	juego.semilla = p ? p.semilla : null;
 	juego.puntos = 0;
 	juego.vidasPorPuntos = 0; // cuántas veces se pasó de PUNTOS.vidaCada
 	juego.vidas = VIDAS.inicio;
@@ -253,7 +272,7 @@ function empezar(nivel) {
 function empezarNivel(nivel) {
 	juego.nivel = nivel;
 	juego.contador = 0;
-	juego.mundo = new Mundo({ nivel, debug: DEBUG });
+	juego.mundo = new Mundo({ nivel, debug: DEBUG, semilla: juego.semilla });
 	reiniciarCandela(caperuzaDeNivel(nivel));
 	juego.estado = 'jugando';
 	mostrar(null);
@@ -360,6 +379,7 @@ function sigueApoyada() {
 const hayPisoPara = (x) => candela.poder > 0 || juego.mundo.hayPiso(x);
 
 function perderVida(motivo) {
+	anotar('d', juego.pasos);
 	juego.vidas--;
 	juego.temblor = 0.3;
 	sonidos.dano();
@@ -414,7 +434,8 @@ function gameOver() {
 			? 'Volvés a correr hasta la pluma desde el principio del tramo, con 3 corazones. Los siete colores ya los tenés.'
 			: `Volvés a buscar flores ${COLORES[juego.nivel - 1].plural} desde 0, con 3 corazones. Los colores que ya tenés no se pierden.`;
 	mostrar('p-gameover');
-	ofrecerGuardado($('gameover-ranking'), { puntaje: juego.puntos, nivel: juego.nivel, alVerRanking: abrirRanking });
+	ofrecerGuardado($('gameover-ranking'), { registro: juego.registro, puntaje: juego.puntos, alVerRanking: abrirRanking });
+	prepararPartida();
 	$('b-reintentar').focus();
 }
 
@@ -422,6 +443,8 @@ function tomar(o) {
 	o.tomado = true;
 	o.borrar = true;
 	const x = candela.poder > 0 ? PODER.multiplicador : 1; // con la flor de fuego, todo vale doble
+	if (x > 1) anotar('o', juego.pasos, o.id, x);
+	else anotar('o', juego.pasos, o.id);
 	if (o.tipo === 'tela') {
 		juego.contador += x;
 		juego.puntos += PUNTOS.tela * x;
@@ -509,6 +532,7 @@ function terminarFestejo() {
 	juego.nivel = n + 1;
 	juego.contador = 0;
 	guardarNivel(juego.nivel);
+	anotar('n', juego.pasos, candela.x);
 	juego.mundo.setNivel(juego.nivel);
 	juego.mundo.reiniciarDesde(candela.x);
 	if (juego.nivel === MUSICA.desdeNivel) tocarMusica(musicaDeNivel(juego.nivel), MUSICA.volumen);
@@ -611,7 +635,8 @@ function pasoFinal(dt) {
 		$('final-candela').src = cuadroADataUrl(arcoirisPorMatiz(fin, VIOLETA_FINAL), fin, 0, fin.alto);
 		$('final-puntos').textContent = `Hiciste ${juego.puntos} puntos.`;
 		mostrar('p-final');
-		ofrecerGuardado($('final-ranking'), { puntaje: juego.puntos, nivel: NIVEL_TERMINADO, alVerRanking: abrirRanking });
+		ofrecerGuardado($('final-ranking'), { registro: juego.registro, puntaje: juego.puntos, alVerRanking: abrirRanking });
+		prepararPartida();
 		$('b-otra-vez').focus();
 	}
 }
@@ -763,6 +788,7 @@ function seguirCamara() {
 
 function paso(dt) {
 	juego.t += dt;
+	juego.pasos++;
 	juego.temblor = Math.max(0, juego.temblor - dt);
 	if (juego.estado === 'jugando') pasoJugando(dt);
 	else if (juego.estado === 'festejo') pasoFestejo(dt);
