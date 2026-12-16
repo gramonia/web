@@ -97,7 +97,7 @@ Array de juegos. Cada juego lleva solo las plataformas que tiene:
 ## Privacidad del ranking (juegos web)
 - Lo usan chicos: sin login ni datos personales.
 - Se guarda solo: juego, apodo, puntaje, nivel y fecha (tabla `puntajes`). Ni IP, ni navegador, ni identificadores.
-- Apodo libre con reglas (`public/jugar/caperucita/apodos.js` → `validarApodo`): 3 a 16 caracteres, solo letras latinas, números y espacios, como mucho 3 números (nada de teléfonos ni años de nacimiento), y filtro de palabras feas y de redes/contacto (`palabras-prohibidas.js`). El juego avisa mientras se escribe; el Worker decide. El formulario pide no poner el nombre real. Si se escapa una palabra, agregarla a las listas y borrar la entrada.
+- Apodo libre con reglas (`public/jugar/caperucita/apodos.js` → `validarApodo`): 3 a 20 caracteres, solo letras latinas y espacios, sin números (así no se confunde con el puntaje ni entran teléfonos o años), y filtro de palabras feas y de redes/contacto (`palabras-prohibidas.js`). El juego avisa mientras se escribe; el Worker decide. El formulario pide no poner el nombre real. Si se escapa una palabra, agregarla a las listas y borrar la entrada.
 - Partidas (tabla `partidas`): id al azar, semilla, hora de inicio y si se usó. Nada de quien juega. Se borran al día siguiente.
 - El puntaje no lo manda el juego: el Worker repite la partida con la semilla y los eventos anotados (`verificar-partida.js`) y guarda el que calcula él.
 - El límite de envíos usa un hash de la IP con la fecha del día, solo en memoria del rate limiter de Cloudflare.

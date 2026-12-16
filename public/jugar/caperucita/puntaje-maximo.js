@@ -15,9 +15,13 @@
 //                  = recorrido · d.flores / 1000 · PUNTOS.otraFlor · x2     en el tramo final
 //   corazones(k)   = recorrido · d.corazon / TRAMO_MIN · (PUNTOS.corazon + bonus)
 //                    (bonus = PUNTOS.bonusCorazon · 10 solo en el tramo final, donde un corazón de más da puntos)
-//   máximo(k)      = objetivo + otras + corazones
+//   rachas(k)      = objetos juntados / BONUS.cadaFlores · BONUS.racha  (objetos = meta + otras flores)
+//   máximo(k)      = objetivo + otras + corazones + rachas + BONUS.nivelSinDano
 //
-//   máximo(N) = Σ máximo(k) para k = 0..min(N, 8)  +  PUNTOS.pluma si N = 9 (terminado)
+//   máximo(N) = Σ máximo(k) para k = 0..min(N, 8)
+//               + PUNTOS.pluma + BONUS.partidaPerfecta si N = 9 (terminado)
+//               + 10 % del total: cada PUNTOS.vidaCada puntos con todos los corazones, en el tramo final, da
+//                 PUNTOS.bonusCorazon · 10 puntos (holgado: es como mucho eso)
 //
 // Supuestos (holgados a propósito: es mejor dejar pasar un puntaje raro que rechazar uno real):
 // - Se juntan como mucho todas las flores objetivo que pide la meta, y se ve como mucho H veces el
@@ -26,7 +30,7 @@
 // - Un tramo del generador mide al menos TRAMO_MIN unidades, y en cada uno puede aparecer un corazón.
 // Quien evite a propósito las flores objetivo para quedarse juntando otras puede pasarse del límite:
 // ese puntaje se rechaza.
-import { DIFICULTAD, PUNTOS, PODER, META_TELA, META_FLORES, TRAMO_FINAL } from './config.js';
+import { DIFICULTAD, PUNTOS, BONUS, PODER, META_TELA, META_FLORES, TRAMO_FINAL } from './config.js';
 
 export const HOLGURA = 4;
 const TRAMO_MIN = 220; // el tramo más corto del generador (tramoLlano: 220 a 420)
@@ -36,29 +40,34 @@ export const NIVEL_TERMINADO = 9;
 export function maximoDelNivel(k) {
 	const d = DIFICULTAD[k];
 	const x2 = PODER.multiplicador;
-	let recorrido, objetivo, otras, bonus = 0;
+	let recorrido, objetivo, otras, objetos, bonus = 0;
 	if (k === ULTIMO_NIVEL_JUGABLE) {
 		recorrido = TRAMO_FINAL.distancia * 1.1;
 		objetivo = 0;
-		otras = (recorrido * d.flores) / 1000 * PUNTOS.otraFlor * x2;
+		objetos = (recorrido * d.flores) / 1000;
+		otras = objetos * PUNTOS.otraFlor * x2;
 		bonus = PUNTOS.bonusCorazon * 10;
 	} else if (k === 0) {
 		recorrido = (HOLGURA * META_TELA * 1000) / d.flores;
 		objetivo = META_TELA * PUNTOS.tela * x2;
 		otras = 0;
+		objetos = META_TELA;
 	} else {
 		recorrido = (HOLGURA * META_FLORES * 1000) / (d.flores * d.objetivo);
 		objetivo = META_FLORES * PUNTOS.objetivo * x2;
-		otras = (HOLGURA * META_FLORES * (1 - d.objetivo)) / d.objetivo * PUNTOS.otraFlor * x2;
+		const otrasFlores = (HOLGURA * META_FLORES * (1 - d.objetivo)) / d.objetivo;
+		otras = otrasFlores * PUNTOS.otraFlor * x2;
+		objetos = META_FLORES + otrasFlores;
 	}
 	const corazones = (recorrido * d.corazon) / TRAMO_MIN * (PUNTOS.corazon + bonus);
-	return Math.ceil(objetivo + otras + corazones);
+	const rachas = (objetos / BONUS.cadaFlores) * BONUS.racha;
+	return Math.ceil(objetivo + otras + corazones + rachas + BONUS.nivelSinDano);
 }
 
 // nivel: 0 = tutorial, 1..7 = colores, 8 = tramo final, 9 = terminado
 export function puntajeMaximo(nivel) {
 	let total = 0;
 	for (let k = 0; k <= Math.min(nivel, ULTIMO_NIVEL_JUGABLE); k++) total += maximoDelNivel(k);
-	if (nivel === NIVEL_TERMINADO) total += PUNTOS.pluma;
-	return total;
+	if (nivel === NIVEL_TERMINADO) total += PUNTOS.pluma + BONUS.partidaPerfecta;
+	return Math.ceil(total * 1.1);
 }
