@@ -84,12 +84,12 @@ function puntajeDelJuego(semilla, eventos, distancia) {
 	return { puntaje: e.puntos, nivel: nivelAlcanzado(e) };
 }
 
-test('un vuelo largo da en el servidor el mismo puntaje y día que en el juego', () => {
-	const distancia = 150000;
-	const r = volar(8, { distancia });
-	const v = verificar(8, VUELO.nivel, r.eventos, r.paso);
-	assert.deepEqual(v, puntajeDelJuego(8, r.eventos, distancia));
-	assert.ok(v.nivel > VUELO.nivel, 'tendría que pasar del primer día');
+test('un vuelo largo, que cambia de velocidad, da en el servidor el mismo puntaje y día que en el juego', () => {
+	const distancia = 300000;
+	const r = volar(1, { distancia });
+	assert.ok(r.velocidadMaxima > VUELO.velocidad, 'tendría que llegar a otro escenario');
+	const v = verificar(1, VUELO.nivel, r.eventos, r.paso);
+	assert.deepEqual(v, puntajeDelJuego(1, r.eventos, distancia));
 });
 
 test('trampas en el vuelo', async (t) => {

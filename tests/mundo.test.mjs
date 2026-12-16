@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Mundo } from '../public/jugar/caperucita/mundo.js';
+import { Mundo, FLORES_POR_TRAMO } from '../public/jugar/caperucita/mundo.js';
 import { DIFICULTAD, VUELO } from '../public/jugar/caperucita/config.js';
 import { volar } from './jugadores.mjs';
 
@@ -33,11 +33,15 @@ test('cada objeto tiene un id único que dice su nivel', () => {
 	assert.ok(ids.every((id) => Math.floor(id / 1e6) === 3));
 });
 
-test('la velocidad del vuelo sube con la distancia y tiene tope', () => {
-	const m = new Mundo({ nivel: VUELO.nivel, semilla: 1 });
-	assert.equal(m.velocidadEn(0), VUELO.velocidad);
-	assert.equal(m.velocidadEn(VUELO.cada), VUELO.velocidad + VUELO.aumento);
-	assert.equal(m.velocidadEn(VUELO.cada * 1000), VUELO.maxima);
+test('un tramo del vuelo no crea más flores que las que el generador suma de antemano', () => {
+	for (const semilla of [1, 2, 3]) {
+		const m = new Mundo({ nivel: VUELO.nivel, semilla });
+		while (m.cursor < 200000) {
+			const antes = m.floresDeVuelo;
+			m.tramo();
+			assert.ok(m.floresDeVuelo - antes <= FLORES_POR_TRAMO, `semilla ${semilla}: ${m.floresDeVuelo - antes} flores en un tramo`);
+		}
+	}
 });
 
 test('en el vuelo siempre hay un pasillo libre: siguiendo las flores no se choca', () => {
@@ -46,4 +50,12 @@ test('en el vuelo siempre hay un pasillo libre: siguiendo las flores no se choca
 		assert.equal(r.errores, 0, `semilla ${semilla}: errores del generador`);
 		assert.equal(r.choques, 0, `semilla ${semilla}: choques`);
 	}
+});
+
+test('el generador arma cada pedazo del vuelo para una velocidad mayor o igual a la que se vuela ahí', () => {
+	const r = volar(2, { distancia: 600000 });
+	assert.ok(r.velocidadMaxima >= VUELO.velocidad + 2 * VUELO.porEscenario, `llegó solo a ${r.velocidadMaxima}`);
+	assert.equal(r.excesos, 0, 'pasos más rápidos que lo previsto');
+	assert.equal(r.errores, 0);
+	assert.equal(r.choques, 0);
 });

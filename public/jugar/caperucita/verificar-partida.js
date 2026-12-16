@@ -23,7 +23,7 @@
 // En el vuelo es más estricto: el Rocanón nunca se frena, así que su x en cada paso sale exacta (la misma cuenta
 // que pasoVuelo() en principal.js) y cada objeto tiene que estar al alcance justo en el paso en que se agarró.
 import { DIFICULTAD, META_TELA, META_FLORES, PODER, PERSONAJE, VUELO } from './config.js';
-import { nuevoEstado, tomarObjeto, perderCorazon, pasarDeNivel, premiosPorPuntos, empezarVuelo, nivelAlcanzado } from './reglas.js';
+import { nuevoEstado, tomarObjeto, perderCorazon, pasarDeNivel, premiosPorPuntos, empezarVuelo, nivelAlcanzado, velocidadActualDeVuelo } from './reglas.js';
 import { Mundo } from './mundo.js';
 
 export const PASOS_POR_SEGUNDO = 120;
@@ -59,23 +59,20 @@ export function verificarPartida({ semilla, nivelInicial, eventos, segundosReale
 	let xRef = 0, pasoRef = 0, xMinima = -Infinity, ultimoPaso = 0;
 	let tramos = 0;
 	// Vuelo: x del Rocanón en el paso `pv` (tv = segundos desde el despegue). Los eventos vienen en orden, así que
-	// se avanza una sola vez. Mientras toma velocidad, paso a paso (la misma cuenta que el juego); después, de un
-	// cambio de velocidad al siguiente de un saque (la diferencia de redondeo con el juego es de milésimas).
+	// se avanza una sola vez. La velocidad cambia con el escenario, que solo cambia al agarrar algo: entre dos
+	// eventos es fija y se avanza de un saque (la diferencia de redondeo con el juego es de milésimas). Mientras
+	// toma velocidad al despegar, paso a paso, con la misma cuenta que el juego.
 	let xv = 0, pv = 0, tv = 0;
 	const DT = 1 / PASOS_POR_SEGUNDO;
 	const xDeVuelo = (paso) => {
-		while (pv < paso) {
-			if (tv < VUELO.arranque) {
-				tv += DT;
-				xv += mundo.velocidadEn(xv) * Math.min(1, tv / VUELO.arranque) * DT;
-				pv++;
-				continue;
-			}
-			const v = mundo.velocidadEn(xv) * DT;
-			// Pasos con esta velocidad: mientras arranque cada paso antes del próximo cambio
-			const k = Math.min(paso - pv, Math.max(1, Math.ceil((mundo.proximoCambioDeVelocidad(xv) - xv) / v)));
-			xv += k * v;
-			pv += k;
+		const v = velocidadActualDeVuelo(e) * DT;
+		for (; pv < paso && tv < VUELO.arranque; pv++) {
+			tv += DT;
+			xv += v * Math.min(1, tv / VUELO.arranque);
+		}
+		if (pv < paso) {
+			xv += (paso - pv) * v;
+			pv = paso;
 		}
 		return xv;
 	};

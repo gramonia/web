@@ -2,6 +2,7 @@
 import { Mundo, VUELO_Y_MIN, VUELO_Y_MAX, ALTO_PINCHO, GROSOR_PLATAFORMA } from '../public/jugar/caperucita/mundo.js';
 import { DIFICULTAD, META_TELA, META_FLORES, PERSONAJE, PODER, VUELO } from '../public/jugar/caperucita/config.js';
 import { PASOS_POR_SEGUNDO } from '../public/jugar/caperucita/verificar-partida.js';
+import { nuevoEstado, empezarVuelo, tomarObjeto, premiosPorPuntos, perderCorazon, velocidadActualDeVuelo } from '../public/jugar/caperucita/reglas.js';
 
 const DT = 1 / PASOS_POR_SEGUNDO;
 const FESTEJO = Math.round(3.2 * PASOS_POR_SEGUNDO);
@@ -45,16 +46,29 @@ export function correr(semilla, { nivelInicial = 0, ancho = 800, hastaNivel = 8 
 }
 
 // Vuela con la física del juego (pasoVuelo) siguiendo la próxima flor que tiene adelante. Anota choques y objetos.
+// `excesos`: pasos en los que vuela más rápido que la velocidad con la que el generador armó ese pedazo de mundo.
 export function volar(semilla, { distancia = 60000 } = {}) {
 	const m = new Mundo({ nivel: VUELO.nivel, semilla });
+	const planes = [];
+	m.tramo = function () {
+		planes.push({ desde: this.cursor, velocidad: this.velocidadPrevista() });
+		return Mundo.prototype.tramo.call(this);
+	};
+	const e = nuevoEstado(VUELO.nivel);
+	empezarVuelo(e);
+	let velocidadMaxima = 0, excesos = 0, plan = 0;
 	const h = VUELO.caja.alto / 2, w = VUELO.caja.ancho / 2;
 	const eventos = [];
 	let x = 0, tv = 0, y = (VUELO_Y_MIN + VUELO_Y_MAX) / 2, vy = 0, paso = 0, choques = 0, invul = 0;
 	while (x < distancia) {
 		paso++;
 		tv += DT;
-		x += m.velocidadEn(x) * Math.min(1, tv / VUELO.arranque) * DT;
+		const v = velocidadActualDeVuelo(e);
+		velocidadMaxima = Math.max(velocidadMaxima, v);
+		x += v * Math.min(1, tv / VUELO.arranque) * DT;
 		m.generarHasta(x + 1200);
+		while (plan + 1 < planes.length && planes[plan + 1].desde <= x + VUELO.caja.ancho) plan++;
+		if (planes.length && v > planes[plan].velocidad) excesos++;
 		if (paso % PASOS_POR_SEGUNDO === 0) m.descartarAntes(x - 400);
 
 		let meta = null;
@@ -83,15 +97,18 @@ export function volar(semilla, { distancia = 60000 } = {}) {
 			choques++;
 			invul = 2;
 			eventos.push(['d', paso]);
+			perderCorazon(e);
 		}
 		for (const o of m.objetos) {
 			if (o.tomado || Math.abs(o.x - x) > w + 16 || Math.abs(o.y - y) >= h + 18) continue;
 			o.tomado = true;
 			o.borrar = true;
 			eventos.push(['o', paso, o.id]);
+			tomarObjeto(e, o);
+			premiosPorPuntos(e, true);
 		}
 	}
-	return { eventos, paso, choques, errores: m.errores };
+	return { eventos, paso, choques, errores: m.errores, velocidadMaxima, excesos, estado: e };
 }
 
 export const segundos = (paso) => paso / PASOS_POR_SEGUNDO;
