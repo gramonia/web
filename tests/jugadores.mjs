@@ -1,8 +1,8 @@
 // Jugadores simulados: generan las mismas listas de eventos que anota el juego (principal.js → anotar()).
 import { Mundo, VUELO_Y_MIN, VUELO_Y_MAX, ALTO_PINCHO, GROSOR_PLATAFORMA } from '../public/jugar/caperucita/mundo.js';
-import { DIFICULTAD, META_TELA, META_FLORES, PERSONAJE, PODER, VUELO } from '../public/jugar/caperucita/config.js';
+import { DIFICULTAD, META_TELA, META_FLORES, PERSONAJE, PODER, VUELO, velocidadDeVigas } from '../public/jugar/caperucita/config.js';
 import { PASOS_POR_SEGUNDO } from '../public/jugar/caperucita/verificar-partida.js';
-import { nuevoEstado, empezarVuelo, tomarObjeto, premiosPorPuntos, perderCorazon, velocidadActualDeVuelo } from '../public/jugar/caperucita/reglas.js';
+import { nuevoEstado, empezarVuelo, tomarObjeto, premiosPorPuntos, perderCorazon, velocidadActualDeVuelo, diaDeVuelo } from '../public/jugar/caperucita/reglas.js';
 
 const DT = 1 / PASOS_POR_SEGUNDO;
 const FESTEJO = Math.round(3.2 * PASOS_POR_SEGUNDO);
@@ -56,7 +56,7 @@ export function volar(semilla, { distancia = 60000 } = {}) {
 	};
 	const e = nuevoEstado(VUELO.nivel);
 	empezarVuelo(e);
-	let velocidadMaxima = 0, excesos = 0, plan = 0;
+	let velocidadMaxima = 0, excesos = 0, plan = 0, anguloVigas = 0, fuerzaVigas = 0;
 	const h = VUELO.caja.alto / 2, w = VUELO.caja.ancho / 2;
 	const eventos = [];
 	let x = 0, tv = 0, y = (VUELO_Y_MIN + VUELO_Y_MAX) / 2, vy = 0, paso = 0, choques = 0, invul = 0;
@@ -67,6 +67,10 @@ export function volar(semilla, { distancia = 60000 } = {}) {
 		velocidadMaxima = Math.max(velocidadMaxima, v);
 		x += v * Math.min(1, tv / VUELO.arranque) * DT;
 		m.generarHasta(x + 1200);
+		const vaiven = velocidadDeVigas(diaDeVuelo(e));
+		fuerzaVigas = vaiven ? Math.min(1, fuerzaVigas + DT / VUELO.vigasMoviles.entrada) : 0;
+		anguloVigas += vaiven * DT;
+		m.moverVigas(anguloVigas, fuerzaVigas);
 		while (plan + 1 < planes.length && planes[plan + 1].desde <= x + VUELO.caja.ancho) plan++;
 		if (planes.length && v > planes[plan].velocidad) excesos++;
 		if (paso % PASOS_POR_SEGUNDO === 0) m.descartarAntes(x - 400);

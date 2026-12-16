@@ -137,6 +137,10 @@ export const TRAMO_FINAL = { distancia: 19000 };
 //  caja            caja de choque, centrada en el cuerpo (más chica que el dibujo: perdona las alas y la cola)
 //  arranque        segundos que tarda en tomar velocidad al despegar
 //  cadaPoder       distancia entre flores de fuego
+//  vigasMoviles    desde el día `desdeDia`, las vigas suben y bajan `amplitud` (ida y vuelta) y oscilan más rápido
+//                  cada día: `velocidad` + `aumento` por día (radianes/s), hasta `maxima`. Tarda `entrada` s en arrancar.
+//                  El pasillo de las flores deja lugar para todo el recorrido de la viga, y la viga nunca se mueve
+//                  más rápido que el Rocanón (amplitud · maxima < subida): siempre se puede esquivar.
 export const VUELO = {
 	nivel: 9,
 	velocidad: 400, porEscenario: 100, maxima: 1200,
@@ -145,6 +149,7 @@ export const VUELO = {
 	caja: { ancho: 80, alto: 54 },
 	arranque: 1.2,
 	cadaPoder: 9000,
+	vigasMoviles: { desdeDia: 2, amplitud: 32, velocidad: 1.5, aumento: 0.35, maxima: 4.5, entrada: 1.5 },
 	floresPorFase: 250,
 	fases: [
 		{ icono: '☀️', aviso: '¡Amaneció!' },
@@ -159,6 +164,11 @@ export const VUELO = {
 		{ aviso: '¡Llegaron a la playa!', fondos: ['playa_dia', 'playa_tarde', 'playa_noche'] },
 		{ aviso: '¡De vuelta a la pradera!', fondos: ['fondo_dia', 'fondo_tarde', 'fondo_noche'] },
 	],
+};
+
+export const velocidadDeVigas = (dia) => {
+	const m = VUELO.vigasMoviles;
+	return dia < m.desdeDia ? 0 : Math.min(m.maxima, m.velocidad + m.aumento * (dia - m.desdeDia));
 };
 
 export const velocidadDeVuelo = (escenariosRecorridos) => Math.min(VUELO.maxima, VUELO.velocidad + VUELO.porEscenario * escenariosRecorridos);

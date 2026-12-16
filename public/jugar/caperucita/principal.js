@@ -1,4 +1,4 @@
-import { PERSONAJE, ROCANON, OBJETOS, COLORES, MUNDO, FISICA, VIDAS, META_TELA, META_FLORES, PUNTOS, BONUS, PODER, MUSICA, FLOR, FONDOS, VIOLETA_FINAL, VUELO } from './config.js';
+import { PERSONAJE, ROCANON, OBJETOS, COLORES, MUNDO, FISICA, VIDAS, META_TELA, META_FLORES, PUNTOS, BONUS, PODER, MUSICA, FLOR, FONDOS, VIOLETA_FINAL, VUELO, velocidadDeVigas } from './config.js';
 import { pasoVertical, cortarSalto } from './fisica.js';
 import { Mundo, ALTO_PINCHO, GROSOR_PLATAFORMA, VUELO_Y_MIN, VUELO_Y_MAX, probarGenerador } from './mundo.js';
 import { cargarSheets, cargarImagen, tintarCaperuza, tintarFlor, arcoirisPorMatiz, cuadroADataUrl } from './sprites.js';
@@ -200,7 +200,11 @@ function avisarFase() {
 	const dia = diaDeVuelo(juego);
 	const nuevoEscenario = faseDelCielo(juego) === 0 && (dia - 1) % VUELO.diasPorEscenario === 0;
 	if (nuevoEscenario) aviso(`${f.icono} ${VUELO.escenarios[escenarioDeVuelo(juego)].aviso}`, `Día ${dia}: ¡ya van ${dia} días volando con el Rocanón!`, 3);
-	else if (faseDelCielo(juego) === 0) aviso(`${f.icono} ${f.aviso} Día ${dia}`, `¡Ya van ${dia} días volando con el Rocanón!`, 2.6);
+	else if (faseDelCielo(juego) === 0 && dia === VUELO.vigasMoviles.desdeDia) aviso(`${f.icono} ${f.aviso} Día ${dia}`, '¡Cuidado: ahora las vigas suben y bajan!', 3);
+	else if (faseDelCielo(juego) === 0) {
+		const masRapido = velocidadDeVigas(dia) > velocidadDeVigas(dia - 1) ? ' Las vigas se mueven más rápido.' : '';
+		aviso(`${f.icono} ${f.aviso} Día ${dia}`, `¡Ya van ${dia} días volando con el Rocanón!${masRapido}`, 2.6);
+	}
 	else aviso(`${f.icono} ${f.aviso}`, `${VUELO.floresPorFase} flores más y cambia el cielo.`, 2.2);
 	sonidos.festejo();
 	brillos(regina.x, regina.y, '#f6b73c', 18);
@@ -303,7 +307,7 @@ function empezarNivel(nivel) {
 	if (nivel === VUELO.nivel) {
 		arcoirisPorMatiz(recursos.rocanon.con_regina, VIOLETA_FINAL);
 		Object.assign(regina, { caperuza: 'arcoiris', vuelo: true, enPiso: false, y: (VUELO_Y_MIN + VUELO_Y_MAX) / 2 });
-		Object.assign(juego, { tVuelo: 0, escalaVuelo: VUELO.escala, faseVista: 0 });
+		Object.assign(juego, { tVuelo: 0, escalaVuelo: VUELO.escala, faseVista: 0, anguloVigas: 0, fuerzaVigas: 0 });
 	}
 	juego.estado = 'jugando';
 	mostrar(null);
@@ -614,7 +618,7 @@ function despegar() {
 	Object.assign(regina, { vuelo: true, oculta: false, vy: 0, invul: 0, poder: 0, enPiso: false, superficie: null });
 	juego.rocanon = null;
 	const camAntes = juego.camX;
-	Object.assign(juego, { tVuelo: 0, escalaVuelo: esc, faseVista: 0, estado: 'jugando' });
+	Object.assign(juego, { tVuelo: 0, escalaVuelo: esc, faseVista: 0, anguloVigas: 0, fuerzaVigas: 0, estado: 'jugando' });
 	empezarVuelo(juego);
 	anotar('n', juego.pasos, regina.x);
 	juego.mundo.setNivel(VUELO.nivel);
@@ -804,6 +808,10 @@ function pasoVuelo(dt) {
 	const inmortal = c.poder > 0;
 
 	c.x += velocidadActualDeVuelo(juego) * Math.min(1, juego.tVuelo / VUELO.arranque) * dt;
+	const vaiven = velocidadDeVigas(diaDeVuelo(juego));
+	juego.fuerzaVigas = vaiven ? Math.min(1, juego.fuerzaVigas + dt / VUELO.vigasMoviles.entrada) : 0;
+	juego.anguloVigas += vaiven * dt;
+	m.moverVigas(juego.anguloVigas, juego.fuerzaVigas);
 	const objetivo = entrada.direccion * VUELO.subida;
 	const dv = VUELO.aceleracion * dt;
 	c.vy = c.vy < objetivo ? Math.min(objetivo, c.vy + dv) : Math.max(objetivo, c.vy - dv);
