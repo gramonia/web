@@ -1,7 +1,30 @@
 {
   "name": "gramonia",
   "compatibility_date": "2026-12-01",
+  // Worker: atiende /api/* (ranking) y deja el resto a los archivos estáticos de ./dist
+  "main": "src/worker.ts",
   "assets": {
-    "directory": "./dist"
-  }
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // Solo /api/* pasa por el Worker; el resto se sirve igual que antes, directo desde los assets
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gramonia-ranking",
+      // Reemplazar por el id que devuelve `npx wrangler d1 create gramonia-ranking` (ver README)
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Límite de envíos al ranking: 5 por minuto por IP (la clave es un hash temporal de la IP)
+  "ratelimits": [
+    {
+      "name": "LIMITE_ENVIOS",
+      "namespace_id": "1001",
+      "simple": { "limit": 5, "period": 60 }
+    }
+  ]
+  // Secreto (no va acá): TURNSTILE_SECRET → `npx wrangler secret put TURNSTILE_SECRET`; en local, en .dev.vars
 }

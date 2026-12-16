@@ -1,0 +1,3 @@
+# Copiar a .dev.vars para `wrangler dev`. Es el secreto de PRUEBA de Turnstile: siempre aprueba.
+# El secreto real va solo en Cloudflare (npx wrangler secret put TURNSTILE_SECRET).
+TURNSTILE_SECRET=1x0000000000000000000000000000000AA
