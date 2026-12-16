@@ -79,7 +79,6 @@ const miniatura = (url: string) => url.replace('f_auto,', 'w_640,c_limit,f_webp,
 </Base>
 
 <script>
-	// Flechas del carrusel: avanzan o retroceden una pantalla y se apagan en los extremos.
 	for (const carrusel of document.querySelectorAll<HTMLElement>('.carrusel')) {
 		const pista = carrusel.querySelector<HTMLElement>('.pista')!;
 		const flechas = carrusel.querySelectorAll<HTMLButtonElement>('.flecha');

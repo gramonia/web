@@ -6,7 +6,6 @@ import { leerUltimoApodo, guardarUltimoApodo } from './guardado.js';
 
 const SIN_RED = 'No pudimos conectarnos con el ranking. ¡No pasa nada! Podés seguir jugando y probar más tarde.';
 
-// ---------- Caperuza según el nivel alcanzado ----------
 // nivel: 0 = tutorial (sin caperuza), 1 = buscando el rojo (caperuza blanca), 2..8 = caperuza del color
 // anterior (8 = violeta, tramo final), 9 en adelante = caperuza arcoíris, volando con el Rocanón (día nivel − 8)
 export const diaDelNivel = (nivel) => (nivel >= 9 ? nivel - 8 : 0);
@@ -33,7 +32,6 @@ function prepararDegrade() {
 	document.body.append(svg);
 }
 
-// Caperuza dibujada: capucha con la cara adentro
 function iconoCaperuza(nivel) {
 	const { nombre, color } = caperuzaDeNivel(nivel);
 	const span = document.createElement('span');
@@ -50,7 +48,6 @@ function iconoCaperuza(nivel) {
 	return span;
 }
 
-// ---------- Red ----------
 function conTiempo(promesa, segundos = RANKING.espera) {
 	let t;
 	return Promise.race([promesa, new Promise((_, mal) => (t = setTimeout(() => mal(new Error('tiempo')), segundos * 1000)))]).finally(() => clearTimeout(t));
@@ -113,11 +110,10 @@ async function pedirToken(caja) {
 	);
 }
 
-// ---------- Partidas ----------
 // Cada partida la abre el servidor (POST /api/partidas): devuelve un id de un solo uso y la semilla del mundo.
 // Se pide por adelantado, cuando se muestra un menú, así empezar a jugar no espera a la red.
 const PARTIDA_FRESCA = 6 * 3600 * 1000; // más vieja que esto, se pide otra (el servidor las acepta hasta 12 h)
-let proxima = null; // { pedida, promesa }
+let proxima = null;
 
 export function prepararPartida() {
 	if (proxima && Date.now() - proxima.pedida < PARTIDA_FRESCA) return;
@@ -148,7 +144,6 @@ async function enviarPuntaje(datos) {
 	return { ok: r.ok, estado: r.status, ...respuesta };
 }
 
-// Mensajes amables para chicos, según lo que contestó el Worker
 function mensajeDeError(res) {
 	if (res.estado === 429) return 'Mandaste muchos puntajes seguidos. Esperá un minutito y probá de nuevo.';
 	if (res.error === 'apodo_invalido') return res.mensaje || 'Ese apodo no se puede usar. ¡Probá con otro!';
@@ -160,7 +155,6 @@ function mensajeDeError(res) {
 	return 'No se pudo guardar el puntaje. Probá de nuevo.';
 }
 
-// ---------- Formulario "¿Guardar en el ranking?" ----------
 const sugerencia = apodoAlAzar;
 
 // Arma el formulario en `contenedor` para la partida recién terminada. `registro` es lo que anotó el juego
@@ -274,7 +268,6 @@ export function ofrecerGuardado(contenedor, { registro, puntaje, alVerRanking })
 	});
 }
 
-// ---------- Tabla del top 20 ----------
 // Llena la pantalla del ranking. `resaltar`: posición recién guardada (para marcarla).
 export async function mostrarTop({ tabla, estado }, resaltar = null) {
 	prepararDegrade();
@@ -304,7 +297,6 @@ export async function mostrarTop({ tabla, estado }, resaltar = null) {
 		tr.insertCell().textContent = fila.apodo;
 		const celda = tr.insertCell();
 		celda.append(iconoCaperuza(fila.nivel));
-		// Volando: el día al que llegó
 		if (fila.nivel >= 9) {
 			const dia = document.createElement('span');
 			dia.className = 'dia-ranking';

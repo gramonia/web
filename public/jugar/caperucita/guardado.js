@@ -29,6 +29,6 @@ export const guardarRecord = (puntos) => {
 export const guardarCompleto = () => escribir({ completo: true, nivel: 0 });
 export const leerSilencio = () => !!leer().silencio;
 export const guardarSilencio = (silencio) => escribir({ silencio });
-// Último apodo elegido para el ranking (texto, por ejemplo "Dragón Veloz 42")
+// Último apodo elegido para el ranking
 export const leerUltimoApodo = () => (typeof leer().apodo === 'string' ? leer().apodo : null);
 export const guardarUltimoApodo = (apodo) => escribir({ apodo });

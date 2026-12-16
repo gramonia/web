@@ -30,8 +30,6 @@ const dirPortadas = path.join(raiz, 'public/img/juegos');
 // Altura (px) de Regina corriendo en el sheet. En pantalla se dibuja a ~90 px lógicos: sirve hasta DPR 2.
 const ALTO_REGINA = 180;
 
-// ---------- utilidades de píxeles ----------
-
 async function cargar(archivo, { animado = false } = {}) {
 	const img = sharp(archivo, { animated: animado });
 	const meta = await img.metadata();
@@ -222,7 +220,6 @@ function recortar(c, cj, canales = 4, datos = c.px) {
 	return salida;
 }
 
-// Escala y pega los cuadros en un sheet horizontal. Devuelve los buffers y el JSON.
 async function armarSheet(cuadrosRGBA, mascaras, cj, escala, calidad = 88) {
 	const w = Math.round(cj.ancho * escala), h = Math.round(cj.alto * escala);
 	const partes = [], partesM = [];
@@ -270,8 +267,6 @@ async function procesar({ archivos, animado = false, cada = 1, conMascara = fals
 	return { info, escala: esc, cajaAlto: cj.alto };
 }
 
-// ---------- recetas ----------
-
 await Promise.all([dirRegina, dirRocanon, dirJuego, dirPortadas].map((d) => mkdir(d, { recursive: true })));
 // Originales de la protagonista: se buscan como regina_*.  Si no están, con el nombre viejo candela_*
 // (así funciona antes y después de renombrar los archivos de arte_general).
@@ -309,14 +304,12 @@ const montada = await procesar({ archivos: [P('regina_rocanon.gif')], animado: t
 const abrazo = await procesar({ archivos: [P('rocanon_abrazo.jpeg')], alto: 320, salida: dirRocanon, nombre: 'abrazo', huecos: true });
 const subiendo = await procesar({ archivos: [P('regina_sube_rocanon.jpeg')], alto: 320, salida: dirRocanon, nombre: 'subiendo', huecos: true });
 
-// 4) Objetos
 const flor = await procesar({ archivos: [O('flor_lila.jpeg')], alto: 96, salida: dirJuego, nombre: 'flor' });
 const tela = await procesar({ archivos: [O('tela_blanca.jpeg')], alto: 80, salida: dirJuego, nombre: 'tela' });
-// La pluma del final es la de fuego (antes era pluma_rocanon.jpeg)
+// La pluma del final es la de fuego
 const pluma = await procesar({ archivos: [O('pluma_fuego.png')], alto: 140, salida: dirJuego, nombre: 'pluma' });
 // Flor en acuarela (amarilla): el juego le cambia el color a los pétalos para los siete colores
 const florAcuarela = await procesar({ archivos: [O('flor_acuarela.jpeg')], alto: 110, salida: dirJuego, nombre: 'flor_acuarela' });
-// Corazón en acuarela
 const corazon = await procesar({ archivos: [O('corazon.jpeg')], alto: 72, salida: dirJuego, nombre: 'corazon' });
 // Flor de fuego multicolor: da unos segundos de inmortalidad
 const florFuego = await procesar({ archivos: [O('flor_fuego.png')], alto: 120, salida: dirJuego, nombre: 'flor_fuego' });
@@ -340,7 +333,7 @@ await actualizarJson(path.join(dirRegina, 'cuadros.json'), { correr, correr_cape
 await actualizarJson(path.join(dirRocanon, 'cuadros.json'), { volando: rocanon, con_regina: montada, abrazo, subiendo });
 await actualizarJson(path.join(dirJuego, 'objetos.json'), { flor, tela, pluma, flor_fuego: florFuego, flor_acuarela: florAcuarela, corazon });
 
-// 5) Fondos (día, tarde, noche) de cada escenario: el de base, el desierto, la montaña y la playa. Los gifs son un paneo de cámara que no cierra en loop:
+// 5) Fondos (día, tarde, noche) de cada escenario. Los gifs son un paneo de cámara que no cierra en loop:
 //    se usa el primer cuadro, y al lado el mismo dado vuelta, así se repite sin que se note la unión.
 //    También se guarda el color de arriba del cielo, para rellenar en pantallas verticales.
 {

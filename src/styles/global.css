@@ -52,7 +52,6 @@ p { margin: 8px 0; }
 /* Textos justificados; el corte en sílabas (lang="es") evita huecos grandes en pantallas angostas */
 main p, main figcaption { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
 
-/* Botones */
 .acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .boton {
 	white-space: nowrap;

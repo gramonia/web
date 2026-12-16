@@ -14,7 +14,6 @@ export function pasoVertical(c, sosteniendo, dt) {
 	return c.vy * dt;
 }
 
-// Al soltar el botón en plena subida, el salto se corta.
 export function cortarSalto(c) {
 	if (c.vy < -FISICA.corte) c.vy = -FISICA.corte;
 }

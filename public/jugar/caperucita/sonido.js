@@ -30,7 +30,6 @@ export function alternarSilencio() {
 	return silencio;
 }
 
-// ---------- Música (archivos mp3, en un <audio> por tema) ----------
 const temas = new Map();
 let actual = null;
 
@@ -68,7 +67,6 @@ export function pararMusica() {
 	actual = null;
 }
 
-// Un tono: frecuencia inicial, final, duración, forma de onda y volumen.
 function tono(f0, f1, dur, tipo = 'sine', vol = 0.3, demora = 0) {
 	if (!ctx || silencio) return;
 	const t = ctx.currentTime + demora;

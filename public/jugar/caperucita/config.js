@@ -1,7 +1,3 @@
-// Configuración del juego: personaje, colores, física y dificultad.
-// Todo lo que se quiera ajustar sin tocar la lógica está acá.
-
-// ---------- Personaje ----------
 // Los sheets y sus cuadros los genera scripts/sprites-caperucita.mjs.
 // `ancla` es el punto del cuadro (en fracción) que va pegado al piso: x = centro del cuerpo, y = pies.
 export const PERSONAJE = {
@@ -10,12 +6,10 @@ export const PERSONAJE = {
 	cuadros: '/img/personajes/regina/cuadros.json',
 	escala: 0.5, // píxeles del sheet → unidades del mundo (180 px de sheet = 90 de alto en pantalla)
 	animaciones: {
-		// sin caperuza (nivel 0)
 		correr: { sheet: 'correr', ancla: [0.5, 0.985] },
 		saltar: { sheet: 'correr', cuadros: [3, 10], ancla: [0.5, 0.985] }, // [subiendo, cayendo]
 		quieta: { sheet: 'frente', ancla: [0.5, 0.99] },
 		caminar: { sheet: 'caminar', ancla: [0.5, 0.985] },
-		// con caperuza (se tinta con la máscara)
 		correrCaperuza: { sheet: 'correr_caperuza', ancla: [0.56, 0.985] },
 		saltarCaperuza: { sheet: 'correr_caperuza', cuadros: [3, 10], ancla: [0.56, 0.985] },
 		quietaCaperuza: { sheet: 'frente_caperuza', ancla: [0.5, 0.99] },
@@ -50,7 +44,6 @@ export const OBJETOS = {
 	carpeta: 'img/',
 };
 
-// ---------- Colores ----------
 // `nombre` y `plural` concuerdan con "caperuza"/"flores" (femenino).
 // `matiz` (0–360) es el que se aplica a los pétalos de la flor base (lila) y a la caperuza.
 export const COLORES = [
@@ -63,7 +56,6 @@ export const COLORES = [
 	{ id: 'violeta', nombre: 'violeta', plural: 'violetas', titulo: 'Violeta', css: '#a347c9', matiz: 285, sat: 0.65, luz: 0.52 },
 ];
 
-// ---------- Mundo y física ----------
 // Unidades del mundo: el alto visible es siempre 360; el ancho depende de la pantalla.
 export const MUNDO = {
 	alto: 360,
@@ -92,7 +84,6 @@ export const FISICA = {
 	invulnerable: 1.5,
 };
 
-// ---------- Vidas y metas ----------
 export const VIDAS = { inicio: 3, max: 5 };
 export const META_TELA = 10;
 export const META_FLORES = 100;
@@ -134,7 +125,6 @@ export const FONDOS = {
 // hasta que aparece la pluma del Rocanón (~45 s a la velocidad del tramo).
 export const TRAMO_FINAL = { distancia: 19000 };
 
-// ---------- Vuelo con el Rocanón (nivel 9) ----------
 // Después de la pluma, Regina sigue volando abrazada al Rocanón. No termina: solo se acaba sin corazones.
 // Cada `floresPorFase` flores cambia el cielo (día → tarde → noche) y al amanecer suma un día.
 // Cada `diasPorEscenario` días cambia el escenario, en el orden de `escenarios`; después del último vuelve al
@@ -175,7 +165,6 @@ export const VUELO = {
 export const velocidadDeVuelo = (distancia) =>
 	Math.min(VUELO.maxima, VUELO.velocidad + VUELO.aumento * Math.floor(Math.max(0, distancia) / VUELO.cada));
 
-// ---------- Dificultad por nivel ----------
 // 0 = tutorial (tela blanca), 1..7 = rojo..violeta.
 //  velocidad      unidades/s del scroll
 //  pinchos        probabilidad de que un tramo sea de pinchos
@@ -205,18 +194,16 @@ export const DIFICULTAD = [
 	{ velocidad: 400, pinchos: 0, pozos: 0, plataformas: 0, separacion: 0.7, corazon: 0.05, objetivo: 1, flores: 8, pinchosEnVigas: 0, vigas: 0.5, suelo: 0.18, pinchosArriba: 0.3 },
 ];
 
-// ---------- Música ----------
 // Temas de arte_general/musica, comprimidos a 64 kbps. `rapido` suena desde el nivel `desdeNivel` (celeste).
 export const MUSICA = {
 	carpeta: 'musica/',
-	juego: 'juego.mp3', // campo_de_flores
-	rapido: 'rapido.mp3', // paso_valiente
-	final: 'final.mp3', // Walking_for_Gramonia
+	juego: 'juego.mp3',
+	rapido: 'rapido.mp3',
+	final: 'final.mp3',
 	desdeNivel: 5,
 	volumen: 0.45,
 };
 
-// ---------- Ranking ----------
 // API del Worker (src/worker.ts) y Cloudflare Turnstile. La sitekey es pública; el secreto vive solo en
 // Cloudflare. Solo en desarrollo local (localhost, IPs privadas del devcontainer, *.local) se usa la sitekey
 // de prueba de Turnstile, que siempre aprueba sin mostrar nada (va con el secreto de prueba de .dev.vars).

@@ -50,7 +50,6 @@ const PERMITIDAS = [
 	'imputado', 'amputar', 'putativo', 'pijama', 'pijamas', 'carajillo', 'sexto', 'sexta',
 ];
 
-// ---------- Plegado ----------
 const LEET = { 0: 'o', 3: 'e', 4: 'a', 5: 's', 6: 'g', 7: 't', 8: 'b', 9: 'g' };
 
 // Devuelve las formas plegadas de una palabra: un 1 se lee como i y como l; una v, como b y como u (pvta)
@@ -82,11 +81,9 @@ const PERMITIDAS_P = new Set(plegarLista(PERMITIDAS));
 // Devuelve true si el texto tiene alguna palabra fea (en cualquiera de sus formas)
 export function tienePalabraFea(texto) {
 	const palabras = texto.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-	// Cada palabra en todas sus formas plegadas
 	const formas = palabras.map(plegar);
 	const candidatos = [];
 	formas.forEach((fs) => candidatos.push(...fs));
-	// Letras sueltas pegadas: "p u t a"
 	let suelta = '';
 	for (const p of palabras) {
 		if (p.length === 1) suelta += p;
@@ -96,7 +93,6 @@ export function tienePalabraFea(texto) {
 		}
 	}
 	if (suelta.length > 1) candidatos.push(...plegar(suelta));
-	// Pares de palabras seguidas pegadas: "pelo tudo"
 	for (let i = 0; i + 1 < palabras.length; i++) candidatos.push(...plegar(palabras[i] + palabras[i + 1]));
 
 	for (const c of candidatos) {

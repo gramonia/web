@@ -35,7 +35,6 @@ export function crearEntrada(zona, { alApretar, alSoltar, alTecla }) {
 	};
 	window.addEventListener('pointerup', soltar);
 	window.addEventListener('pointercancel', soltar);
-	// Sin menú contextual con toque largo
 	zona.addEventListener('contextmenu', (e) => e.preventDefault());
 
 	const SALTO = new Set(['Space', 'ArrowUp', 'KeyW']);
@@ -72,7 +71,6 @@ export function crearEntrada(zona, { alApretar, alSoltar, alTecla }) {
 			actualizar();
 		}
 	});
-	// Si la ventana pierde el foco con algo apretado, se suelta
 	window.addEventListener('blur', () => {
 		punteros.clear();
 		abajo.clear();

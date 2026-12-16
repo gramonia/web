@@ -32,13 +32,11 @@ export function nuevoEstado(nivelInicial) {
 // Día del vuelo (empieza en 1; suma uno cada vez que pasa de noche a día) y fase del cielo (0 día, 1 tarde, 2 noche)
 export const diaDeVuelo = (e) => 1 + Math.floor(e.fase / FASES);
 export const faseDelCielo = (e) => e.fase % FASES;
-// Escenario del vuelo (índice de VUELO.escenarios): cambia cada VUELO.diasPorEscenario días, en ronda
 export const escenarioDeVuelo = (e) => Math.floor((diaDeVuelo(e) - 1) / VUELO.diasPorEscenario) % VUELO.escenarios.length;
 
 // Hasta dónde llegó, para el ranking: 0 tutorial, 1..7 colores, 8 tramo final, 9 + (día − 1) volando
 export const nivelAlcanzado = (e) => (e.nivel === VUELO.nivel ? 8 + diaDeVuelo(e) : e.pluma ? VUELO.nivel : e.nivel);
 
-// Después de la pluma: empieza el vuelo
 export function empezarVuelo(e) {
 	e.nivel = VUELO.nivel;
 	e.contador = 0;
@@ -46,7 +44,6 @@ export function empezarVuelo(e) {
 	e.perdioEnNivel = false;
 }
 
-// En el vuelo, cada VUELO.floresPorFase flores cambia el cielo
 function revisarFase(e) {
 	if (e.nivel !== VUELO.nivel) return;
 	while (e.contador >= VUELO.floresPorFase) {
@@ -117,7 +114,6 @@ export function bonusNivel(e) {
 	return ok;
 }
 
-// Pasa al nivel siguiente: bonus del que terminó y contador en 0
 export function pasarDeNivel(e) {
 	const bonus = bonusNivel(e);
 	e.nivel++;
