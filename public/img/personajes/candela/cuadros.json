@@ -1,0 +1,52 @@
+{
+	"correr": {
+		"imagen": "correr.webp",
+		"mascara": null,
+		"ancho": 116,
+		"alto": 180,
+		"cuadros": 15,
+		"fps": 15
+	},
+	"correr_caperuza": {
+		"imagen": "correr_caperuza.webp",
+		"mascara": "correr_caperuza_mascara.png",
+		"ancho": 130,
+		"alto": 179,
+		"cuadros": 15,
+		"fps": 15
+	},
+	"caminar": {
+		"imagen": "caminar.webp",
+		"mascara": null,
+		"ancho": 107,
+		"alto": 179,
+		"cuadros": 15,
+		"fps": 10
+	},
+	"frente": {
+		"imagen": "frente.webp",
+		"mascara": null,
+		"ancho": 112,
+		"alto": 189,
+		"cuadros": 1,
+		"fps": null
+	},
+	"frente_caperuza": {
+		"imagen": "frente_caperuza.webp",
+		"mascara": "frente_caperuza_mascara.png",
+		"ancho": 110,
+		"alto": 204,
+		"cuadros": 1,
+		"fps": null
+	},
+	"escalaGif": 0.5217391304347826,
+	"altoFigura": 189,
+	"triste": {
+		"imagen": "triste.webp",
+		"mascara": "triste_mascara.png",
+		"ancho": 110,
+		"alto": 204,
+		"cuadros": 1,
+		"fps": null
+	}
+}

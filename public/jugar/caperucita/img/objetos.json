@@ -1,0 +1,26 @@
+{
+	"flor": {
+		"imagen": "flor.webp",
+		"mascara": null,
+		"ancho": 64,
+		"alto": 96,
+		"cuadros": 1,
+		"fps": null
+	},
+	"tela": {
+		"imagen": "tela.webp",
+		"mascara": null,
+		"ancho": 114,
+		"alto": 80,
+		"cuadros": 1,
+		"fps": null
+	},
+	"pluma": {
+		"imagen": "pluma.webp",
+		"mascara": null,
+		"ancho": 112,
+		"alto": 140,
+		"cuadros": 1,
+		"fps": null
+	}
+}
