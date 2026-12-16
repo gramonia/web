@@ -1,0 +1,108 @@
+// Sonidos con Web Audio: tonos simples, sin archivos.
+// El AudioContext se crea con el primer toque/tecla (los navegadores lo exigen).
+import { leerSilencio, guardarSilencio } from './guardado.js';
+
+let ctx = null;
+let maestro = null;
+let silencio = leerSilencio();
+
+export function activarAudio() {
+	if (!ctx) {
+		const AC = window.AudioContext || window.webkitAudioContext;
+		if (!AC) return;
+		ctx = new AC();
+		maestro = ctx.createGain();
+		maestro.gain.value = silencio ? 0 : 0.5;
+		maestro.connect(ctx.destination);
+	}
+	if (ctx.state === 'suspended') ctx.resume();
+}
+
+export function estaSilenciado() {
+	return silencio;
+}
+
+export function alternarSilencio() {
+	silencio = !silencio;
+	guardarSilencio(silencio);
+	if (maestro) maestro.gain.setTargetAtTime(silencio ? 0 : 0.5, ctx.currentTime, 0.02);
+	if (actual) actual.muted = silencio;
+	return silencio;
+}
+
+// ---------- Música (archivos mp3, en un <audio> por tema) ----------
+const temas = new Map();
+let actual = null;
+
+export function tocarMusica(url, volumen = 0.45) {
+	let a = temas.get(url);
+	if (!a) {
+		a = new Audio(url);
+		a.loop = true;
+		a.preload = 'auto';
+		temas.set(url, a);
+	}
+	a.volume = volumen;
+	a.muted = silencio;
+	if (actual && actual !== a) {
+		actual.pause();
+		actual.currentTime = 0;
+	}
+	actual = a;
+	// play() puede fallar si el navegador todavía no dejó reproducir: no es grave
+	a.play().catch(() => {});
+}
+
+export function pausarMusica() {
+	actual?.pause();
+}
+
+export function seguirMusica() {
+	actual?.play().catch(() => {});
+}
+
+export function pararMusica() {
+	if (!actual) return;
+	actual.pause();
+	actual.currentTime = 0;
+	actual = null;
+}
+
+// Un tono: frecuencia inicial, final, duración, forma de onda y volumen.
+function tono(f0, f1, dur, tipo = 'sine', vol = 0.3, demora = 0) {
+	if (!ctx || silencio) return;
+	const t = ctx.currentTime + demora;
+	const osc = ctx.createOscillator();
+	const g = ctx.createGain();
+	osc.type = tipo;
+	osc.frequency.setValueAtTime(f0, t);
+	if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(f1, t + dur);
+	g.gain.setValueAtTime(0.0001, t);
+	g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+	g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+	osc.connect(g).connect(maestro);
+	osc.start(t);
+	osc.stop(t + dur + 0.02);
+}
+
+function melodia(notas, paso, tipo = 'triangle', vol = 0.25) {
+	notas.forEach((f, i) => f && tono(f, f, paso * 1.6, tipo, vol, i * paso));
+}
+
+// Notas de la escala de do mayor, una por color (para que cada flor "suene" a su color)
+const ESCALA = [523, 587, 659, 698, 784, 880, 988, 1047];
+
+export const sonidos = {
+	salto: () => tono(330, 620, 0.16, 'square', 0.08),
+	flor: (i = 0) => tono(ESCALA[i % 8], ESCALA[i % 8] * 1.5, 0.12, 'sine', 0.22),
+	otraFlor: () => tono(440, 520, 0.08, 'sine', 0.12),
+	tela: () => { tono(660, 990, 0.1, 'triangle', 0.2); tono(990, 1320, 0.1, 'triangle', 0.15, 0.06); },
+	corazon: () => melodia([523, 659, 784, 1047], 0.07, 'sine', 0.2),
+	dano: () => { tono(220, 90, 0.3, 'sawtooth', 0.15); tono(180, 70, 0.3, 'square', 0.08, 0.02); },
+	festejo: () => melodia([523, 659, 784, 1047, 784, 1047, 1319], 0.11, 'triangle', 0.22),
+	pluma: () => melodia([784, 988, 1175, 1568, 1976], 0.08, 'sine', 0.2),
+	final: () => melodia([523, 523, 784, 784, 880, 880, 784, 0, 698, 698, 659, 659, 587, 587, 523], 0.22, 'triangle', 0.2),
+	boton: () => tono(600, 600, 0.05, 'sine', 0.12),
+	viga: () => tono(200, 140, 0.12, 'square', 0.12),
+	llanto: () => melodia([392, 370, 349, 330, 311, 294], 0.2, 'sine', 0.2),
+};
