@@ -27,7 +27,7 @@
 	<link rel="preload" href="/fuentes/LuckiestGuy-Regular.ttf" as="font" type="font/ttf" crossorigin />
 	<link rel="stylesheet" href="estilos.css" />
 	<script type="module" src="principal.js"></script>
-	<script type="module" src="instalar.js"></script>
+	<script type="module" src="sin-conexion.js"></script>
 </head>
 <body>
 	<main id="juego" aria-label="Juego: Regina y las flores del arcoíris">
@@ -57,23 +57,22 @@
 			<p class="titulo-chico">Cargando…</p>
 		</section>
 
-		<section id="p-inicio" class="pantalla" hidden>
+		<section id="p-inicio" class="pantalla" data-sin-salto hidden>
 			<div class="cartel">
 				<h1>Regina y las flores del arcoíris</h1>
 				<img id="inicio-regina" alt="Regina" width="110" height="190" />
 				<p id="inicio-texto" class="bajada">Juntá las flores de los siete colores para teñir la caperuza de Regina.</p>
-				<p class="empezar">Tocá o apretá Espacio para empezar</p>
-				<p class="ayuda">Mantené apretado para saltar más alto.</p>
+								<p class="ayuda">Mantené apretado para saltar más alto.</p>
 				<p class="ayuda girar">Con el celu acostado se ve mejor.</p>
+				<p class="ayuda teclado">En la compu: Espacio para empezar y para saltar.</p>
 				<p id="inicio-record" class="ayuda"></p>
 				<div class="acciones-pantalla">
+					<button id="b-jugar" class="boton" type="button">▶ Jugar</button>
 					<button id="b-volar" class="boton" type="button" hidden>🔥 Volar con el Rocanón</button>
-					<button id="b-ranking" class="boton" type="button">🏆 Ranking</button>
+					<button id="b-ranking" class="boton claro" type="button">🏆 Ranking</button>
 					<button id="b-de-cero" class="boton claro" type="button" hidden>Empezar de cero</button>
 					<a class="boton claro" href="/juegos/">Volver a Gramonia</a>
 				</div>
-				<button id="b-instalar" class="instalar" type="button" hidden>📲 Instalar el juego</button>
-				<p id="ayuda-ios" class="ayuda" data-sin-salto hidden>Tocá Compartir <span aria-hidden="true">(□↑)</span> y después «Agregar a inicio». Se juega hasta sin internet.</p>
 			</div>
 		</section>
 

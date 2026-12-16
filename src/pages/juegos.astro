@@ -19,6 +19,7 @@ interface Juego {
 	plataformas: {
 		web?: string;
 		local?: string;
+		pwa?: string;
 		playStore?: string;
 		apk?: Apk[];
 	};
@@ -34,6 +35,8 @@ const secciones = [
 ].filter((s) => s.juegos.length > 0);
 
 const nombres = (lista: Juego[]) => new Intl.ListFormat('es', { type: 'conjunction' }).format(lista.map((j) => j.nombre));
+// Un solo manifest por página: el del primer juego instalable (hoy, Caperucita)
+const manifest = juegos.find((j) => j.plataformas.pwa)?.plataformas.pwa;
 const descripcion = `Juegos gratis de Gramonia para chicas y chicos: ${nombres(juegos.filter(esWeb))} en el navegador, y ${nombres(juegos.filter((j) => !esWeb(j)))} para Android.`;
 ---
 
@@ -42,6 +45,7 @@ const descripcion = `Juegos gratis de Gramonia para chicas y chicos: ${nombres(j
 	descripcion={descripcion}
 	imagen={{ ruta: '/img/og/juegos.jpg', alt: 'Las portadas de los juegos de Gramonia: Regina, una paleta de colores, una caperuza con una pluma y el Rocanón con una torta' }}
 >
+	{manifest && <link slot="head" rel="manifest" href={manifest} />}
 	<section class="banda">
 		<div class="contenido">
 			<Encabezado titulo="Juegos" personaje="gobi" alt="Gobi, el más chiquito de los Lobos guardianes, con su lupa" ancho={320} alto={557}>
@@ -53,7 +57,7 @@ const descripcion = `Juegos gratis de Gramonia para chicas y chicos: ${nombres(j
 			<div class="grilla">
 				{
 					seccion.juegos.map((juego) => {
-						const { web, local, playStore, apk = [] } = juego.plataformas;
+						const { web, local, pwa, playStore, apk = [] } = juego.plataformas;
 						// El primer botón va naranja; los demás, claros.
 						const botones = [
 							...(web ? [{ texto: 'Jugar', href: `/juegos/${juego.slug}/`, externo: false }] : []),
@@ -84,6 +88,14 @@ const descripcion = `Juegos gratis de Gramonia para chicas y chicos: ${nombres(j
 											{b.texto}
 										</a>
 									))}
+									{pwa && local && (
+										<>
+											<button type="button" class="boton claro" data-instalar={local} hidden>
+												Descargar
+											</button>
+											<span class="ayuda-instalar" role="status" hidden></span>
+										</>
+									)}
 								</p>
 								<p class="req">
 									{juego.requisitos && `${juego.requisitos}.`}
@@ -99,6 +111,46 @@ const descripcion = `Juegos gratis de Gramonia para chicas y chicos: ${nombres(j
 		</div>
 	</section>
 </Base>
+
+<script>
+	// "Descargar" instala el juego web (PWA) en el celu. Solo se muestra en pantallas táctiles.
+	type PedidoInstalar = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> };
+	const botones = document.querySelectorAll<HTMLButtonElement>('[data-instalar]');
+	const esIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+	let pedido: PedidoInstalar | null = null;
+
+	addEventListener('beforeinstallprompt', (evento) => {
+		evento.preventDefault();
+		pedido = evento as PedidoInstalar;
+	});
+	addEventListener('appinstalled', () => {
+		pedido = null;
+		botones.forEach((b) => (b.hidden = true));
+	});
+
+	if (matchMedia('(pointer: coarse)').matches) botones.forEach((b) => (b.hidden = false));
+
+	for (const boton of botones) {
+		const ayuda = boton.nextElementSibling as HTMLElement;
+		const juego = boton.dataset.instalar!;
+		boton.addEventListener('click', async () => {
+			// Baja ya los archivos del juego, así anda sin internet desde la primera vez que se abre
+			navigator.serviceWorker?.register(`${juego}sw.js`, { scope: juego, updateViaCache: 'none' }).catch(() => {});
+			if (pedido) {
+				const actual = pedido;
+				pedido = null;
+				await actual.prompt();
+				if ((await actual.userChoice).outcome === 'accepted') boton.hidden = true;
+				return;
+			}
+			// El navegador no ofrece instalar desde acá (iPhone, Firefox…): se explica cómo hacerlo a mano
+			ayuda.textContent = esIos
+				? 'Tocá «Jugar». En el juego, tocá Compartir (□↑) y después «Agregar a inicio».'
+				: 'Tocá «Jugar». En el juego, abrí el menú del navegador (⋮) y elegí «Instalar app» o «Agregar a pantalla principal».';
+			ayuda.hidden = false;
+		});
+	}
+</script>
 
 <style>
 	/* Cada tarjeta ocupa 4 filas de la grilla (cabecera, descripción, botones, requisitos) y usa subgrid:
@@ -172,6 +224,20 @@ const descripcion = `Juegos gratis de Gramonia para chicas y chicos: ${nombres(j
 	.juego .acciones {
 		margin: 0;
 		align-self: end;
+	}
+
+	.ayuda-instalar {
+		display: block;
+		margin-top: 10px;
+		font-size: 15px;
+		color: var(--suave);
+		text-align: left;
+	}
+
+	/* .boton es inline-flex y le ganaría al atributo hidden */
+	[data-instalar][hidden],
+	.ayuda-instalar[hidden] {
+		display: none;
 	}
 
 	.req {

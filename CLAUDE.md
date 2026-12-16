@@ -68,11 +68,12 @@ Array de juegos. Cada juego lleva solo las plataformas que tiene:
 - `estado` (opcional, string): aviso destacado al lado del tipo ("En desarrollo").
 - `plataformas.web` (opcional, string): URL de un zip con el build web. Un solo build por juego.
 - `plataformas.local` (opcional, string): ruta de un juego web que vive en este repo (`public/jugar/<slug>/`), por ejemplo `/jugar/caperucita/`. Muestra el botón "Jugar" sin pasar por el prebuild.
+- `plataformas.pwa` (opcional, string): ruta del `manifest.webmanifest` de un juego web instalable (va junto con `local`). En el celular muestra el botón "Descargar", que instala el juego; si el navegador no lo permite (iPhone, Firefox), explica cómo agregarlo a inicio. Solo se enlaza el manifest del primero que lo tenga.
 - `plataformas.playStore` (opcional, string): link a la ficha de Google Play.
 - `plataformas.apk` (opcional, lista): uno o más APK descargables, cada uno con `etiqueta` (texto del botón) y `url`. Sirve para variantes (versiones, arquitecturas, demo/completo).
 - Dos juegos que salen del mismo Release son dos entradas distintas, cada una apuntando a su archivo.
 - Preferir links `releases/latest/download/<archivo>` con nombre de archivo fijo: así no hay que tocar el JSON en cada versión. Requiere repos públicos.
-- La página de juegos muestra un botón por plataforma presente: "Jugar" (web o local), "Google Play", y uno por cada APK.
+- La página de juegos muestra un botón por plataforma presente: "Jugar" (web o local), "Descargar" (pwa, solo en celular), "Google Play", y uno por cada APK.
 - No inventar campos sin actualizar este archivo.
 
 ## Juegos web: cómo llegan al sitio
@@ -120,7 +121,7 @@ Array de juegos. Cada juego lleva solo las plataformas que tiene:
 ## Vista previa, buscadores y juego instalable
 - `site` está en `astro.config.mjs`; `Base.astro` arma canonical, Open Graph y Twitter con URLs absolutas.
 - Cada página pasa su imagen con la prop `imagen` (`{ ruta, alt }`) de `Base.astro`: JPG o PNG de 1200×630 en `public/img/og/` (no webp: WhatsApp no siempre lo muestra).
-- El juego Caperucita es PWA (`manifest.webmanifest`, `sw.js`, `instalar.js`). El service worker nunca guarda `/api/` ni Turnstile. La versión de la caché la pone el build: no se toca a mano. Ver README.
+- El juego Caperucita es PWA (`manifest.webmanifest`, `sw.js`, `sin-conexion.js`); se instala con "Descargar" en /juegos/. En el menú del juego un toque no arranca la partida: solo el botón "Jugar" (o Espacio). El service worker nunca guarda `/api/` ni Turnstile. La versión de la caché la pone el build: no se toca a mano. Ver README.
 
 ## Convenciones
 - Textos del sitio en español rioplatense.

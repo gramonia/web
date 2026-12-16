@@ -57,6 +57,7 @@ const imagenAbsoluta = new URL(imagen.ruta, Astro.site).href;
 		<link rel="icon" href="/img/personajes/rocanon.webp" />
 		<link rel="preload" href="/fuentes/LuckiestGuy-Regular.ttf" as="font" type="font/ttf" crossorigin />
 		<meta name="generator" content={Astro.generator} />
+		<slot name="head" />
 	</head>
 	<body>
 		<header class="barra">
