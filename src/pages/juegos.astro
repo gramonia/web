@@ -25,6 +25,13 @@ interface Juego {
 }
 
 const juegos: Juego[] = juegosData;
+
+// Dos secciones: los que se juegan en el navegador (build web o juego de este repo) y el resto, que son de Android
+const esWeb = (j: Juego) => Boolean(j.plataformas.web || j.plataformas.local);
+const secciones = [
+	{ titulo: 'Juegos Web', juegos: juegos.filter(esWeb) },
+	{ titulo: 'Juegos Android', juegos: juegos.filter((j) => !esWeb(j)) },
+].filter((s) => s.juegos.length > 0);
 ---
 
 <Base titulo="Juegos" descripcion="Juegos gratis de Gramonia, para el navegador y para Android.">
@@ -33,9 +40,12 @@ const juegos: Juego[] = juegosData;
 			<Encabezado titulo="Juegos" personaje="gobi" alt="Gobi, el más chiquito de los Lobos guardianes, con su lupa" ancho={320} alto={557}>
 			</Encabezado>
 
+			{
+				secciones.map((seccion) => (
+			<h2 class="seccion">{seccion.titulo}</h2>
 			<div class="grilla">
 				{
-					juegos.map((juego) => {
+					seccion.juegos.map((juego) => {
 						const { web, local, playStore, apk = [] } = juego.plataformas;
 						// El primer botón va naranja; los demás, claros.
 						const botones = [
@@ -56,7 +66,7 @@ const juegos: Juego[] = juegosData;
 												{juego.estado && <b>{juego.estado}</b>}
 											</p>
 										)}
-										<h2>{juego.nombre}</h2>
+										<h3>{juego.nombre}</h3>
 									</div>
 								</div>
 								<p class="descripcion">{juego.descripcion}</p>
@@ -77,6 +87,8 @@ const juegos: Juego[] = juegosData;
 					})
 				}
 			</div>
+				))
+			}
 		</div>
 	</section>
 </Base>
@@ -87,7 +99,8 @@ const juegos: Juego[] = juegosData;
 	   y los botones quedan todos abajo y alineados. */
 	.grilla {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+		/* auto-fill: si una sección tiene una sola tarjeta, ocupa una columna (no se estira a todo el ancho) */
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
 		gap: 24px 20px;
 	}
 
@@ -116,7 +129,17 @@ const juegos: Juego[] = juegosData;
 		border: 3px solid var(--contorno);
 	}
 
-	.juego h2 {
+	.seccion {
+		margin: 36px 0 16px;
+		font-size: 32px;
+		color: var(--lila);
+	}
+
+	.seccion:first-of-type {
+		margin-top: 8px;
+	}
+
+	.juego h3 {
 		margin: 0;
 		font-size: 24px;
 		line-height: 1.1;
