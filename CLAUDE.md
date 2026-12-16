@@ -106,6 +106,13 @@ Array de juegos. Cada juego lleva solo las plataformas que tiene:
 - Turnstile se carga recién cuando alguien aprieta "Enviar", no antes.
 - Para borrar una entrada: `node scripts/ranking.mjs listar --remote` y `node scripts/ranking.mjs borrar <id> --remote`.
 
+## Diseño
+- Mobile first: los estilos base son los del celular (desde 360 px de ancho) y las pantallas más grandes se agregan con `@media (min-width: …)`. No escribir estilos de escritorio para después corregirlos con `max-width`.
+- Probar cada cambio visual en celular parado (360–412 px), celular acostado, tablet y escritorio.
+- El pie de página va siempre al fondo: en las páginas cortas queda pegado abajo de la pantalla (body en columna con `min-height: 100dvh` y `main` que crece), y en las largas, después de todo el contenido.
+- El pie nunca tapa ni recorta nada del contenido: nada de `position: fixed`/`absolute` sobre el contenido ni imágenes cortadas por el pie. Entre el último elemento y el pie queda aire.
+- Sin scroll horizontal: lo decorativo que sobresale (personajes que asoman) se recorta con `overflow-x: clip` en su contenedor.
+
 ## Convenciones
 - Textos del sitio en español rioplatense.
 - Imágenes optimizadas (webp cuando se pueda) y con `alt`.

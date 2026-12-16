@@ -37,7 +37,8 @@ import Base from '../layouts/Base.astro';
 		grid-template-columns: 1fr;
 		align-items: end;
 		gap: clamp(16px, 4vw, 56px);
-		padding: clamp(16px, 4vw, 40px) clamp(16px, 5vw, 64px) 0;
+		padding: clamp(32px, 4vw, 40px) clamp(16px, 5vw, 64px) clamp(32px, 5vw, 48px);
+		overflow-x: clip;
 		background: var(--estrellas), linear-gradient(var(--pasto), var(--papel)); /* lila clarito con estrellas */
 		color: var(--tinta);
 	}
@@ -85,11 +86,8 @@ import Base from '../layouts/Base.astro';
 
 	.mapa > img:first-child {
 		border: 4px solid var(--contorno);
-		border-bottom: 0;
-		border-radius: 38px 22px 0 0 / 26px 36px 0 0;
-		aspect-ratio: 4 / 5;
-		object-fit: cover;
-		object-position: top;
+		border-radius: var(--borde-dibujo);
+		box-shadow: 0 6px 0 var(--contorno);
 		width: 100%;
 	}
 
@@ -109,7 +107,7 @@ import Base from '../layouts/Base.astro';
 	}
 
 	/* Escritorio: barra, portada y pie entran en una pantalla. El pie queda siempre abajo
-	   y el mapa toma el alto libre entre la barra y el pie, sin que nada lo tape. */
+	   y el mapa entero toma el alto libre entre la barra y el pie, sin que nada lo tape. */
 	@media (min-width: 761px) {
 		:global(body:has(.portada)) {
 			height: 100svh;
@@ -132,14 +130,14 @@ import Base from '../layouts/Base.astro';
 			padding-top: clamp(8px, 4svh, 48px);
 		}
 
-		/* El mapa ocupa el alto libre (deja lugar arriba para el Rocanón) */
+		/* Deja lugar arriba para el Rocanón */
 		.mapa {
 			justify-self: start;
 			align-self: end;
 			height: 94%;
 			width: auto;
 			max-width: 100%;
-			aspect-ratio: 4 / 5;
+			aspect-ratio: 768 / 1376;
 		}
 
 		.mapa > img:first-child {
@@ -158,7 +156,7 @@ import Base from '../layouts/Base.astro';
 		}
 
 		.mapa {
-			height: 420px;
+			height: 560px;
 		}
 	}
 </style>
