@@ -17,10 +17,10 @@ function escribir(cambios) {
 	}
 }
 
-// nivel: 0 = tutorial, 1..7 = color que se está buscando (rojo..violeta)
+// nivel: 0 = tutorial, 1..7 = color que se está buscando (rojo..violeta), 8 = tramo final hasta la pluma
 export const leerProgreso = () => {
 	const d = leer();
-	return { nivel: Math.min(7, Math.max(0, d.nivel | 0)), record: d.record | 0, completo: !!d.completo };
+	return { nivel: Math.min(8, Math.max(0, d.nivel | 0)), record: d.record | 0, completo: !!d.completo };
 };
 export const guardarNivel = (nivel) => escribir({ nivel });
 export const guardarRecord = (puntos) => {

@@ -1,7 +1,7 @@
 // Carga de sprites y cambios de color píxel por píxel (caperuza y flores).
 // El tintado se hace una sola vez por color (al pasar de nivel) y queda en caché como canvas:
 // durante el juego solo se hacen drawImage.
-import { COLORES } from './config.js';
+import { COLORES, FLOR } from './config.js';
 
 export function cargarImagen(src) {
 	return new Promise((ok, mal) => {
@@ -66,7 +66,7 @@ function rgbAHsl(r, g, b) {
 	return [h * 60, s, l];
 }
 
-// Caperuza: 'blanca' (el dibujo original), 0..6 (índice de COLORES) o 'arcoiris'.
+// Caperuza: 'blanca' (el dibujo original), 0..6 (índice de COLORES) o 'arcoiris' (al agarrar la pluma).
 // Multiplica el color por la luz de la tela original, así se conservan pliegues y sombras.
 export function tintarCaperuza(sheet, caperuza) {
 	if (caperuza === 'blanca' || !sheet.mascaraImg) return sheet.img;
@@ -79,15 +79,7 @@ export function tintarCaperuza(sheet, caperuza) {
 	for (let i = 0; i < px.length; i += 4) {
 		const a = m[i] / 255;
 		if (a === 0 || px[i + 3] === 0) continue;
-		let r, g, b;
-		if (color) {
-			[r, g, b] = color;
-		} else {
-			// Arcoíris: franjas en diagonal dentro de cada cuadro
-			const k = i / 4;
-			const x = (k % ancho) % sheet.ancho, y = (k / ancho) | 0;
-			[r, g, b] = hslARgb((((x / sheet.ancho) * 0.35 + y / sheet.alto) * 300) % 360, 0.85, 0.55);
-		}
+		const [r, g, b] = color || colorArcoiris(i / 4, ancho, sheet);
 		const luz = Math.min(1.15, (0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]) / 225);
 		px[i] = px[i] * (1 - a) + Math.min(255, r * luz) * a;
 		px[i + 1] = px[i + 1] * (1 - a) + Math.min(255, g * luz) * a;
@@ -98,8 +90,39 @@ export function tintarCaperuza(sheet, caperuza) {
 	return c;
 }
 
-// Flor: la base es lila. Se cambia el matiz de los pétalos (y del brillo lila que los rodea);
-// el centro naranja y el tallo verde quedan como están.
+// Arcoíris: franjas en diagonal de ancho fijo (en píxeles del sheet), así se ven todos los colores
+// aunque la caperuza sea chica en la imagen. k = índice del píxel.
+const FRANJA = 9;
+function colorArcoiris(k, anchoImagen, sheet) {
+	const x = (k % anchoImagen) % sheet.ancho, y = (k / anchoImagen) | 0;
+	const banda = Math.floor((y + x * 0.5) / FRANJA) % COLORES.length;
+	const c = COLORES[banda];
+	return hslARgb(c.matiz, c.sat, c.luz + 0.08);
+}
+
+// Pinta de arcoíris los píxeles de un rango de tono (la caperuza violeta de las imágenes del final,
+// que no tienen máscara). Conserva la luz de cada píxel.
+export function arcoirisPorMatiz(sheet, { matizMin, matizMax }) {
+	if (sheet.tintes.has('arcoiris')) return sheet.tintes.get('arcoiris');
+	const { c, ctx, datos } = pixeles(sheet.img);
+	const px = datos.data;
+	for (let i = 0; i < px.length; i += 4) {
+		if (px[i + 3] === 0) continue;
+		const [h, s, l] = rgbAHsl(px[i], px[i + 1], px[i + 2]);
+		if (s < 0.2 || h < matizMin || h > matizMax) continue;
+		const [r, g, b] = colorArcoiris(i / 4, c.width, sheet);
+		const luz = Math.min(1.2, l / 0.45);
+		px[i] = Math.min(255, r * luz);
+		px[i + 1] = Math.min(255, g * luz);
+		px[i + 2] = Math.min(255, b * luz);
+	}
+	ctx.putImageData(datos, 0, 0);
+	sheet.tintes.set('arcoiris', c);
+	return c;
+}
+
+// Flor de los siete colores, a partir de la flor base (FLOR en config.js): se cambia el tono de los
+// pétalos y de su halo; el centro y el tallo quedan como están.
 export function tintarFlor(img, indice) {
 	const { c, ctx, datos } = pixeles(img);
 	const px = datos.data;
@@ -107,10 +130,12 @@ export function tintarFlor(img, indice) {
 	for (let i = 0; i < px.length; i += 4) {
 		if (px[i + 3] === 0) continue;
 		const [h, s, l] = rgbAHsl(px[i], px[i + 1], px[i + 2]);
-		if (s < 0.12 || h < 250 || h > 350) continue;
+		if (s < 0.12 || h < FLOR.matizMin || h > FLOR.matizMax) continue;
+		if (h < FLOR.centro.matizMax && l < FLOR.centro.luzMax) continue; // centro naranja
+		if (s < 0.6 && l > 0.8) px[i + 3] *= 0.45; // halo: más transparente, para que la flor se lea
 		// Lleva la luz del pétalo hacia la del color destino, sin perder el sombreado
-		const nl = Math.max(0, Math.min(1, l + (col.luz - 0.71) * 0.8));
-		const ns = Math.min(1, Math.max(s, col.sat * 0.9));
+		const nl = Math.max(0, Math.min(1, l + (col.luz - FLOR.luzBase) * 0.8));
+		const ns = s < 0.45 ? Math.min(1, s * 1.1) : Math.min(1, Math.max(s, col.sat * 0.9));
 		const [r, g, b] = hslARgb(col.matiz, ns, nl);
 		px[i] = r; px[i + 1] = g; px[i + 2] = b;
 	}
