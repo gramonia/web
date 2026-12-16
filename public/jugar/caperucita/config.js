@@ -164,6 +164,7 @@ export const VUELO = {
 	// fondos: día, tarde y noche
 	escenarios: [
 		{ aviso: '¡Llegaron al desierto!', fondos: ['desierto_dia', 'desierto_tarde', 'desierto_noche'] },
+		{ aviso: '¡Llegaron a las montañas!', fondos: ['montania_dia', 'montania_tarde', 'montania_noche'] },
 		{ aviso: '¡De vuelta a la pradera!', fondos: ['fondo_dia', 'fondo_tarde', 'fondo_noche'] },
 	],
 };
