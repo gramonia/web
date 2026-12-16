@@ -97,8 +97,14 @@ export const META_TELA = 10;
 export const META_FLORES = 100;
 
 // bonusCorazon: flores que suma un corazón si ya tiene todas las vidas (en el tramo final, puntos x10)
-// vidaCada: cada tantos puntos se gana una vida (si no tiene todas)
+// vidaCada: cada tantos puntos se gana una vida; si ya tiene todas, suma bonusCorazon flores (como un corazón)
 export const PUNTOS = { objetivo: 10, otraFlor: 5, tela: 10, corazon: 25, bonusCorazon: 20, pluma: 500, vidaCada: 2000 };
+
+// Bonus (reglas.js):
+//   cadaFlores/racha   cada 25 flores (o telas) seguidas sin perder un corazón: +50
+//   nivelSinDano       pasar un nivel (o el tramo final) sin perder un corazón: +250
+//   partidaPerfecta    empezar en el tutorial y llegar a la pluma sin perder ningún corazón: +1500
+export const BONUS = { cadaFlores: 25, racha: 50, nivelSinDano: 250, partidaPerfecta: 1500 };
 
 // Flor de fuego (multicolor): aparece pocas veces y da unos segundos de inmortalidad:
 // no se pincha, no cae a los pozos, atraviesa las vigas y cada flor vale doble.

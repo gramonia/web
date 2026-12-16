@@ -1,5 +1,5 @@
 // Regina y las flores del arcoíris: estados del juego, bucle principal y reglas.
-import { PERSONAJE, ROCANON, OBJETOS, COLORES, MUNDO, FISICA, VIDAS, META_TELA, META_FLORES, PUNTOS, PODER, MUSICA, FLOR, FONDOS, VIOLETA_FINAL } from './config.js';
+import { PERSONAJE, ROCANON, OBJETOS, COLORES, MUNDO, FISICA, VIDAS, META_TELA, META_FLORES, PUNTOS, BONUS, PODER, MUSICA, FLOR, FONDOS, VIOLETA_FINAL } from './config.js';
 import { pasoVertical, cortarSalto } from './fisica.js';
 import { Mundo, ALTO_PINCHO, GROSOR_PLATAFORMA, probarGenerador } from './mundo.js';
 import { cargarSheets, cargarImagen, tintarCaperuza, tintarFlor, arcoirisPorMatiz, cuadroADataUrl } from './sprites.js';
@@ -7,6 +7,7 @@ import { crearDibujo } from './dibujo.js';
 import { crearEntrada } from './entrada.js';
 import { activarAudio, alternarSilencio, estaSilenciado, sonidos, tocarMusica, pausarMusica, seguirMusica, pararMusica } from './sonido.js';
 import { leerProgreso, guardarNivel, guardarRecord, guardarCompleto } from './guardado.js';
+import { nuevoEstado, tomarObjeto, perderCorazon, pasarDeNivel, premiosPorPuntos } from './reglas.js';
 import { ofrecerGuardado, mostrarTop, prepararPartida, tomarPartida } from './ranking.js';
 
 const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
@@ -139,16 +140,19 @@ COLORES.forEach((c) => {
 	hud.arcoiris.append(s);
 });
 
-// Cada PUNTOS.vidaCada puntos, una vida más
+// Cada PUNTOS.vidaCada puntos: una vida o, si ya tiene todas, flores de regalo (reglas.js)
 function vidaPorPuntos() {
-	const tramos = Math.floor(juego.puntos / PUNTOS.vidaCada);
-	if (tramos <= juego.vidasPorPuntos) return;
-	juego.vidasPorPuntos = tramos;
-	if (juego.vidas >= VIDAS.max || juego.estado !== 'jugando') return;
-	juego.vidas++;
-	sonidos.corazon();
-	brillos(regina.x, regina.y - 60, '#e5383b', 8, 'corazon');
-	aviso('¡Una vida más!', `Llegaste a ${tramos * PUNTOS.vidaCada} puntos.`, 1.8);
+	for (const p of premiosPorPuntos(juego, juego.estado === 'jugando')) {
+		sonidos.corazon();
+		brillos(regina.x, regina.y - 60, '#e5383b', 8, 'corazon');
+		if (p.vida) aviso('¡Una vida más!', `Llegaste a ${p.marca} puntos.`, 1.8);
+		else avisoBonusCorazon(p, `¡Llegaste a ${p.marca} puntos con todos los corazones!`);
+		pulsarContador();
+	}
+}
+
+function avisoBonusCorazon(b, motivo) {
+	aviso(b.puntos ? `+${b.puntos} puntos` : `+${b.flores} ${juego.nivel === 0 ? 'telas' : 'flores'}`, motivo, 1.8);
 }
 
 function actualizarHud() {
@@ -261,9 +265,8 @@ async function empezar(nivel) {
 	juego.pasos = 0;
 	juego.registro = { partida: p ? p.partida : null, nivelInicial: nivel, eventos: [], prueba: DEBUG };
 	juego.semilla = p ? p.semilla : null;
-	juego.puntos = 0;
-	juego.vidasPorPuntos = 0; // cuántas veces se pasó de PUNTOS.vidaCada
-	juego.vidas = VIDAS.inicio;
+	// Puntos, vidas, contador y bonus (reglas.js)
+	Object.assign(juego, nuevoEstado(nivel));
 	juego.rocanon = null;
 	juego.particulas = [];
 	empezarNivel(nivel);
@@ -380,7 +383,7 @@ const hayPisoPara = (x) => regina.poder > 0 || juego.mundo.hayPiso(x);
 
 function perderVida(motivo) {
 	anotar('d', juego.pasos);
-	juego.vidas--;
+	perderCorazon(juego);
 	juego.temblor = 0.3;
 	sonidos.dano();
 	actualizarHud();
@@ -445,43 +448,36 @@ function tomar(o) {
 	const x = regina.poder > 0 ? PODER.multiplicador : 1; // con la flor de fuego, todo vale doble
 	if (x > 1) anotar('o', juego.pasos, o.id, x);
 	else anotar('o', juego.pasos, o.id);
-	if (o.tipo === 'tela') {
-		juego.contador += x;
-		juego.puntos += PUNTOS.tela * x;
+	const r = tomarObjeto(juego, o, x);
+	if (r.tipo === 'tela') {
 		sonidos.tela();
 		brillos(o.x, o.y, '#fff', 6);
 		pulsarContador();
-	} else if (o.tipo === 'flor') {
-		if (o.color === juego.nivel - 1) {
-			juego.contador += x;
-			juego.puntos += PUNTOS.objetivo * x;
+	} else if (r.tipo === 'objetivo' || r.tipo === 'otra') {
+		if (r.tipo === 'objetivo') {
 			sonidos.flor(o.color);
 			pulsarContador();
-		} else {
-			juego.puntos += PUNTOS.otraFlor * x;
-			sonidos.otraFlor();
-		}
+		} else sonidos.otraFlor();
 		brillos(o.x, o.y, COLORES[o.color].css, 6);
-	} else if (o.tipo === 'corazon') {
-		juego.puntos += PUNTOS.corazon;
-		if (juego.vidas < VIDAS.max) juego.vidas++;
-		else if (enTramoFinal()) {
-			juego.puntos += PUNTOS.bonusCorazon * 10;
-			aviso(`+${PUNTOS.bonusCorazon * 10} puntos`, '¡Ya tenías todos los corazones!', 1.6);
-		} else {
-			juego.contador += PUNTOS.bonusCorazon;
-			aviso(`+${PUNTOS.bonusCorazon} ${juego.nivel === 0 ? 'telas' : 'flores'}`, '¡Ya tenías todos los corazones!', 1.6);
+	} else if (r.tipo === 'corazon') {
+		if (r.bonusCorazon) {
+			avisoBonusCorazon(r.bonusCorazon, '¡Ya tenías todos los corazones!');
+			pulsarContador();
 		}
 		sonidos.corazon();
 		brillos(o.x, o.y, '#e5383b', 8, 'corazon');
-	} else if (o.tipo === 'poder') {
+	} else if (r.tipo === 'poder') {
 		regina.poder = PODER.duracion;
 		sonidos.poder();
 		COLORES.forEach((c) => brillos(o.x, o.y, c.css, 3));
 		aviso('¡Flor de fuego!', `${PODER.duracion} segundos sin pincharte ni caerte, atravesando todo. ¡Las flores valen doble!`, 2.6);
-	} else if (o.tipo === 'pluma') {
-		juego.puntos += PUNTOS.pluma;
+	} else if (r.tipo === 'pluma') {
+		juego.bonusFinal = r; // se muestran en la pantalla final
 		return empezarFinal();
+	}
+	if (r.racha) {
+		aviso(`+${BONUS.racha} puntos`, `¡${juego.racha} seguidas sin perder corazones!`, 1.6);
+		brillos(regina.x, regina.y - 60, '#f6b73c', 10);
 	}
 	actualizarHud();
 }
@@ -528,14 +524,17 @@ function terminarFestejo() {
 	regina.saltito = 0;
 	regina.anim = 'correrCaperuza';
 	juego.estado = 'jugando';
-	// Del violeta (7) pasa al tramo final (8)
-	juego.nivel = n + 1;
-	juego.contador = 0;
+	// Del violeta (7) pasa al tramo final (8). Si no perdió corazones en el nivel, bonus
+	const sinDano = pasarDeNivel(juego);
 	guardarNivel(juego.nivel);
 	anotar('n', juego.pasos, regina.x);
 	juego.mundo.setNivel(juego.nivel);
 	juego.mundo.reiniciarDesde(regina.x);
 	if (juego.nivel === MUSICA.desdeNivel) tocarMusica(musicaDeNivel(juego.nivel), MUSICA.volumen);
+	if (sinDano) {
+		aviso(`+${BONUS.nivelSinDano} puntos`, `¡Pasaste ${n === 0 ? 'el tutorial' : 'el nivel'} sin perder corazones!`, 2.2);
+		brillos(regina.x, regina.y - 60, '#f6b73c', 16);
+	}
 	actualizarHud();
 }
 
@@ -633,7 +632,9 @@ function pasoFinal(dt) {
 		guardarCompleto();
 		const fin = recursos.regina.final;
 		$('final-regina').src = cuadroADataUrl(arcoirisPorMatiz(fin, VIOLETA_FINAL), fin, 0, fin.alto);
-		$('final-puntos').textContent = `Hiciste ${juego.puntos} puntos.`;
+		const b = juego.bonusFinal || {};
+		const extras = [b.bonusNivel && `+${BONUS.nivelSinDano} por el tramo final sin perder corazones`, b.perfecta && `+${BONUS.partidaPerfecta} por la partida perfecta: ¡del tutorial a la pluma sin perder ni un corazón!`].filter(Boolean);
+		$('final-puntos').textContent = `Hiciste ${juego.puntos} puntos.` + (extras.length ? ` (${extras.join('; ')})` : '');
 		mostrar('p-final');
 		ofrecerGuardado($('final-ranking'), { registro: juego.registro, puntaje: juego.puntos, alVerRanking: abrirRanking });
 		prepararPartida();
