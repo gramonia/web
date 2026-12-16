@@ -1,7 +1,7 @@
 # Gramonia — sitio web (gramonia/web)
 
 Sitio oficial de Gramonia: cuentos, juegos (web y Android), galería y quiénes somos.
-Estático, publicado como Cloudflare Worker con assets (plan gratis): `wrangler.jsonc` sirve `./dist`. Un Worker chico (`src/worker.ts`) atiende solo `/api/*` (ranking de los juegos).
+Estático, publicado como Cloudflare Worker con assets (plan gratis): `wrangler.jsonc` sirve `./dist`, solo en `gramonia.com.ar` (la dirección `workers.dev` está desactivada: ahí Turnstile no funciona). Un Worker chico (`src/worker.ts`) atiende solo `/api/*` (ranking de los juegos).
 Dominio: `gramonia.com.ar` (registrado en NIC Argentina; NIC solo permite delegar DNS, así que los DNS están delegados a Cloudflare).
 
 ## Stack

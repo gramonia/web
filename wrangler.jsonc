@@ -1,6 +1,9 @@
 {
   "name": "gramonia",
   "compatibility_date": "2026-12-01",
+  // El sitio vive solo en gramonia.com.ar (dominio propio, configurado en Cloudflare). Sin la dirección
+  // gramonia.<cuenta>.workers.dev: ahí Turnstile no funciona y el ranking fallaría.
+  "workers_dev": false,
   // Worker: atiende /api/* (ranking) y deja el resto a los archivos estáticos de ./dist
   "main": "src/worker.ts",
   "assets": {
