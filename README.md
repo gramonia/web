@@ -1,6 +1,6 @@
 # Gramonia — sitio web
 
-Sitio oficial de Gramonia: cuentos, juegos, galería y quiénes somos. Hecho con Astro, 100 % estático, publicado en Cloudflare Pages.
+Sitio oficial de Gramonia: cuentos, juegos, galería y quiénes somos. Hecho con Astro, estático, publicado como Cloudflare Worker con assets. Un Worker chico (`src/worker.ts`) atiende solo `/api/*` para el ranking de los juegos.
 
 ```
 npm install
@@ -39,7 +39,7 @@ Vigas: son sólidas. Si Candela las choca con la cabeza o de costado, rebota y c
 
 Música: tres temas de `arte_general/musica`, comprimidos a 64 kbps en `musica/`: `juego.mp3` (*Campo de flores*), `rapido.mp3` (*Paso valiente*, desde el celeste) y `final.mp3` (*Walking for Gramonia*). Se cambian en `MUSICA` (`config.js`). El botón de sonido silencia música y efectos.
 
-En `localStorage` (clave `gramonia-caperucita`) se guardan el color alcanzado, el récord de puntos y el sonido.
+En `localStorage` (clave `gramonia-caperucita`) se guardan el color alcanzado, el récord de puntos, el sonido y el último apodo del ranking.
 
 ### Archivos
 
@@ -53,6 +53,9 @@ En `localStorage` (clave `gramonia-caperucita`) se guardan el color alcanzado, e
 | `musica/` | Los tres temas (mp3). |
 | `dibujo.js` | Dibujo del fondo, piso, pinchos, plataformas, objetos y personajes. |
 | `entrada.js`, `sonido.js`, `guardado.js` | Teclado/mouse/toque, efectos con Web Audio (tonos, sin archivos) y música, y `localStorage`. |
+| `ranking.js` | Formulario "¿Guardar en el ranking?", pantalla del top 20 y Turnstile. |
+| `apodos.js` | Listas de personajes y adjetivos del apodo. Las comparte con el Worker. |
+| `puntaje-maximo.js` | Puntaje máximo creíble por nivel (lo usa el Worker). |
 
 ### Cómo cambia el color de la caperuza
 
@@ -106,3 +109,82 @@ python3 -m http.server -d dist 8000   # o: npx serve dist
 y abrir `http://localhost:8000/jugar/caperucita/`. (`npm run dev` sirve los archivos, pero no resuelve `index.html` en las carpetas de `public/`: ahí hay que abrir `/jugar/caperucita/index.html`.)
 
 **Modo de prueba:** `/jugar/caperucita/?debug=1` muestra los fps y las cajas de choque y en la consola una prueba del generador en todos los niveles. Teclas: `F` suma 10 flores (o telas); en el tramo final, hace aparecer la pluma enseguida. `K` da la flor de fuego.
+
+## Ranking
+
+Ranking público de *Candela y las flores del arcoíris*: apodo, puntaje y hasta qué nivel llegó. Sin login ni datos personales (lo juegan chicos).
+
+- **En el juego:** al terminar una partida (game over o final) aparece "¿Guardar en el ranking?" con el selector de apodo y el botón Enviar. El botón **🏆 Ranking** de la pantalla de inicio muestra el top 20; el nivel se ve como el color de la caperuza alcanzada (punteada = tutorial, blanca, los siete colores y arcoíris = terminado). Si no hay red, el juego sigue igual y se avisa con un mensaje.
+- **Apodos:** no hay texto libre. Se elige un personaje (de Gramonia o un animal), un adjetivo y un número de 10 a 99 (🎲), por ejemplo "Dragón Veloz 42". Las listas están en `public/jugar/caperucita/apodos.js`, que usan el juego y el Worker; el Worker rechaza cualquier apodo que no salga de ahí. Cada palabra tiene que ser una sola palabra, amable e invariable en género.
+- **Qué se guarda:** solo juego, apodo, puntaje, nivel y fecha. Nada de IP.
+
+### API (`src/worker.ts`)
+
+| | |
+|---|---|
+| `GET /api/puntajes?juego=caperucita` | `{ juego, puntajes: [{ posicion, apodo, puntaje, nivel }] }`, los 20 mejores (empate: el más viejo primero). |
+| `POST /api/puntajes` | Cuerpo `{ juego, apodo, puntaje, nivel, token }`. Responde `201 { ok, posicion }`. |
+
+`nivel`: 0 = tutorial, 1 a 7 = colores, 8 = tramo final, 9 = terminado. Errores: `{ error, mensaje }` con 400 (datos inválidos), 403 (Turnstile u origen), 405, 413, 415, 422 (puntaje imposible), 429 (demasiados envíos), 500/503.
+
+El Worker solo corre para `/api/*` (`run_worker_first` en `wrangler.jsonc`); el resto del sitio se sirve directo desde los assets, igual que antes.
+
+### Antitrampas (básico)
+
+1. **Límite de envíos:** 5 por minuto por IP, con el binding de rate limiting de Workers (`LIMITE_ENVIOS`). La clave es un hash SHA-256 de la IP con la fecha del día: no se guarda en ningún lado. Es por ubicación de Cloudflare y aproximado; alcanza para frenar el spam.
+2. **Cloudflare Turnstile:** el juego lo carga recién al apretar Enviar (modo `interaction-only`: casi siempre no se ve nada). El Worker valida el token con `TURNSTILE_SECRET` y la acción `ranking`.
+3. **Puntaje posible para el nivel:** `puntaje-maximo.js`, calculado con `PUNTOS`, `DIFICULTAD`, `PODER` y las metas de `config.js`. Como los puntos se acumulan desde el nivel en que se empezó (puede ser el 0), el máximo del nivel N es la suma de los máximos de los niveles 0 a N (+ `PUNTOS.pluma` si terminó). Para cada nivel k, con `d = DIFICULTAD[k]`, `x2 = PODER.multiplicador` y `H = 4` (holgura):
+   - recorrido = `H · meta / (d.flores · d.objetivo / 1000)` (tramo final: `TRAMO_FINAL.distancia · 1.1`)
+   - flores objetivo = `meta · PUNTOS.objetivo · x2` (tutorial: telas con `PUNTOS.tela`)
+   - otras flores = `H · meta · (1 − d.objetivo) / d.objetivo · PUNTOS.otraFlor · x2` (tramo final: `recorrido · d.flores / 1000 · PUNTOS.otraFlor · x2`)
+   - corazones = `recorrido · d.corazon / 220 · (PUNTOS.corazon + bonus)` (bonus `PUNTOS.bonusCorazon · 10` solo en el tramo final; 220 es el tramo más corto del generador)
+
+   Es holgado a propósito: supone que todo vale doble todo el tiempo y que se pierden 3 de cada 4 flores objetivo. Con la configuración actual da 276 (tutorial), 4445 (hasta el rojo), … 35086 (tramo final) y 35586 (terminado). Simulando con el generador real a alguien que agarra todo con todo doble, cada nivel queda entre 58 % y 82 % del máximo. Si se cambia `config.js`, el límite se ajusta solo.
+4. **Tipos y rangos:** juego conocido, apodo de las listas, nivel entero de 0 a 9, puntaje entero ≥ 0, cuerpo JSON de menos de 4 KB y `Origin` del propio sitio.
+
+Con `?debug=1`, la tecla F suma puntos: esos puntajes pueden ser rechazados como imposibles.
+
+### Desarrollo local
+
+Wrangler se usa con `npx` (no está en `package.json`).
+
+```
+cp .dev.vars.ejemplo .dev.vars                                    # secreto de prueba de Turnstile (siempre aprueba)
+npx wrangler d1 migrations apply gramonia-ranking --local        # crea la tabla en la D1 local (.wrangler/)
+npm run build                                                     # wrangler dev sirve dist/
+npx wrangler dev                                                  # http://localhost:8787/jugar/caperucita/
+```
+
+Fuera de `gramonia.com.ar` el juego usa la sitekey de prueba de Turnstile (`RANKING.sitekeyPrueba` en `config.js`), así que en local no hace falta configurar nada más. Después de cambiar algo en `public/` hay que volver a correr `npm run build`; los cambios en `src/worker.ts` se recargan solos. Si se cambia `.dev.vars`, reiniciar `wrangler dev`.
+
+### Moderación: borrar una entrada
+
+```
+node scripts/ranking.mjs listar --remote          # últimas 50, con su id (sin --remote: la base local)
+node scripts/ranking.mjs borrar 123 --remote      # borra la entrada con id 123
+```
+
+Es lo mismo que `npx wrangler d1 execute gramonia-ranking --remote --command "DELETE FROM puntajes WHERE id = 123"`. Para buscar por apodo: `--command "SELECT id, apodo, puntaje FROM puntajes WHERE apodo = 'Dragón Veloz 42'"`.
+
+### Puesta en marcha en Cloudflare (una sola vez)
+
+Hace falta tener sesión: `npx wrangler login`.
+
+1. **Crear la base D1:**
+   ```
+   npx wrangler d1 create gramonia-ranking
+   ```
+   Copiar el `database_id` que devuelve y reemplazar `00000000-0000-0000-0000-000000000000` en `wrangler.jsonc`. **Sin esto el deploy falla.**
+2. **Aplicar la migración en la base real:**
+   ```
+   npx wrangler d1 migrations apply gramonia-ranking --remote
+   ```
+3. **Crear el widget de Turnstile:** en el panel de Cloudflare → Turnstile → *Add widget*. Nombre: "Gramonia ranking". Hostnames: `gramonia.com.ar` y `www.gramonia.com.ar`. Modo: **Managed** (o Invisible). Copiar la **sitekey** a `RANKING.sitekey` en `public/jugar/caperucita/config.js` (es pública, va en el código).
+4. **Cargar el secreto** del widget (no va en el código):
+   ```
+   npx wrangler secret put TURNSTILE_SECRET
+   ```
+   y pegar la *secret key* del widget. (También se puede en el panel: Workers → gramonia → Settings → Variables and Secrets.)
+5. **Deploy** como siempre (merge a `main`). El rate limiting no necesita nada más: está en `wrangler.jsonc`.
+
+Para probar en producción: jugar, perder, guardar el puntaje y ver que aparece en 🏆 Ranking. Si dice "el ranking está descansando", falta el secreto (503); si dice "no pudimos conectarnos", revisar la sitekey y los hostnames del widget.
