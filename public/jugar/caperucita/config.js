@@ -171,7 +171,7 @@ export const MUSICA = {
 export const RANKING = {
 	api: '/api/puntajes',
 	juego: 'caperucita',
-	sitekey: 'PONER-LA-SITEKEY-DE-TURNSTILE', // ver README → "Ranking" → paso 3
+	sitekey: '0x4AAAAAAGylioSbWdcwkxyk', // widget "Gramonia ranking" (README → "Ranking" → paso 3)
 	sitekeyPrueba: '1x00000000000000000000BB',
 	dominios: ['gramonia.com.ar', 'www.gramonia.com.ar'],
 	espera: 15, // segundos máximos esperando a la red o a Turnstile antes de rendirse
