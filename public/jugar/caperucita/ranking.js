@@ -8,11 +8,12 @@ const SIN_RED = 'No pudimos conectarnos con el ranking. ¡No pasa nada! Podés s
 
 // ---------- Caperuza según el nivel alcanzado ----------
 // nivel: 0 = tutorial (sin caperuza), 1 = buscando el rojo (caperuza blanca), 2..8 = caperuza del color
-// anterior (8 = violeta, tramo final), 9 = terminado (arcoíris)
+// anterior (8 = violeta, tramo final), 9 en adelante = caperuza arcoíris, volando con el Rocanón (día nivel − 8)
+export const diaDelNivel = (nivel) => (nivel >= 9 ? nivel - 8 : 0);
 export function caperuzaDeNivel(nivel) {
 	if (nivel <= 0) return { nombre: 'Sin caperuza (tutorial)', color: null };
 	if (nivel === 1) return { nombre: 'Caperuza blanca', color: '#ffffff' };
-	if (nivel >= 9) return { nombre: 'Caperuza arcoíris (¡terminó el juego!)', color: 'url(#caperuza-arcoiris)' };
+	if (nivel >= 9) return { nombre: `Caperuza arcoíris, volando con el Rocanón: día ${diaDelNivel(nivel)}`, color: 'url(#caperuza-arcoiris)' };
 	const c = COLORES[nivel - 2];
 	return { nombre: `Caperuza ${c.nombre}`, color: c.css };
 }
@@ -301,7 +302,15 @@ export async function mostrarTop({ tabla, estado }, resaltar = null) {
 		if (fila.posicion === resaltar) tr.className = 'resaltada';
 		tr.insertCell().textContent = fila.posicion;
 		tr.insertCell().textContent = fila.apodo;
-		tr.insertCell().append(iconoCaperuza(fila.nivel));
+		const celda = tr.insertCell();
+		celda.append(iconoCaperuza(fila.nivel));
+		// Volando: el día al que llegó
+		if (fila.nivel >= 9) {
+			const dia = document.createElement('span');
+			dia.className = 'dia-ranking';
+			dia.textContent = `día ${diaDelNivel(fila.nivel)}`;
+			celda.append(dia);
+		}
 		tr.insertCell().textContent = fila.puntaje;
 	}
 	tabla.hidden = false;

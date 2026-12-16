@@ -40,8 +40,9 @@ export const ROCANON = {
 		escala: 0.73,
 		ancla: { abrazo: [0.33, 0.845], subiendo: [0.325, 0.845] },
 	},
-	// Duración de cada parte del final, en segundos
-	tiempos: { baja: 2.6, abrazo: 2.4, subida: 1.6, vuelo: 3.4 },
+	// Duración de cada parte del final, en segundos. `vuelo`: despegan juntos y, pasado ese tiempo, empieza el
+	// vuelo (nivel 9, ver VUELO), que maneja quien juega
+	tiempos: { baja: 2.6, abrazo: 2.4, subida: 1.6, vuelo: 0.9 },
 };
 
 export const OBJETOS = {
@@ -133,6 +134,47 @@ export const FONDOS = {
 // hasta que aparece la pluma del Rocanón (~45 s a la velocidad del tramo).
 export const TRAMO_FINAL = { distancia: 19000 };
 
+// ---------- Vuelo con el Rocanón (nivel 9) ----------
+// Después de la pluma, Regina sigue volando abrazada al Rocanón. No termina: solo se acaba sin corazones.
+// Cada `floresPorFase` flores cambia el cielo (día → tarde → noche) y al amanecer suma un día.
+// Cada `diasPorEscenario` días cambia el escenario, en el orden de `escenarios`; después del último vuelve al
+// primero. Para sumar un escenario: sus tres fondos en img/fondos.json (scripts/sprites-caperucita.mjs) y una
+// entrada en `escenarios`, en el lugar de la fila que le toque.
+//  velocidad, aumento, cada, maxima   la velocidad crece `aumento` cada `cada` unidades recorridas, hasta `maxima`
+//                  (600 ya es un 40 % más rápido que el tramo final: más arriba se vuelve muy difícil)
+//  subida          velocidad vertical (unidades/s) al tocar arriba o abajo; `aceleracion`, qué tan rápido llega a ella
+//  escala          tamaño del dibujo (el del final es ROCANON.escalaMontada); `ancla`: centro del cuerpo en el cuadro
+//  caja            caja de choque, centrada en el cuerpo (más chica que el dibujo: perdona las alas y la cola)
+//  arranque        segundos que tarda en tomar velocidad al despegar
+//  cadaPoder       distancia entre flores de fuego
+export const VUELO = {
+	nivel: 9,
+	velocidad: 400, aumento: 20, cada: 12000, maxima: 600,
+	subida: 300, aceleracion: 2400,
+	escala: 0.55, ancla: [0.6, 0.5],
+	caja: { ancho: 80, alto: 54 },
+	arranque: 1.2,
+	cadaPoder: 9000,
+	floresPorFase: 250,
+	fases: [
+		{ icono: '☀️', aviso: '¡Amaneció!' },
+		{ icono: '🌇', aviso: '¡Cae la tarde!' },
+		{ icono: '🌙', aviso: '¡Llegó la noche!' },
+	],
+	diasPorEscenario: 2,
+	// fondos: día, tarde y noche
+	escenarios: [
+		{ aviso: '¡Llegaron al desierto!', fondos: ['desierto_dia', 'desierto_tarde', 'desierto_noche'] },
+		{ aviso: '¡Llegaron a las montañas!', fondos: ['montania_dia', 'montania_tarde', 'montania_noche'] },
+		{ aviso: '¡Llegaron a la playa!', fondos: ['playa_dia', 'playa_tarde', 'playa_noche'] },
+		{ aviso: '¡De vuelta a la pradera!', fondos: ['fondo_dia', 'fondo_tarde', 'fondo_noche'] },
+	],
+};
+
+// Velocidad del vuelo a `distancia` unidades del despegue. La usan el juego, el generador y la verificación.
+export const velocidadDeVuelo = (distancia) =>
+	Math.min(VUELO.maxima, VUELO.velocidad + VUELO.aumento * Math.floor(Math.max(0, distancia) / VUELO.cada));
+
 // ---------- Dificultad por nivel ----------
 // 0 = tutorial (tela blanca), 1..7 = rojo..violeta.
 //  velocidad      unidades/s del scroll
@@ -157,6 +199,10 @@ export const DIFICULTAD = [
 	{ velocidad: 420, pinchos: 0.42, pozos: 0.23, plataformas: 0.34, separacion: 0.7, corazon: 0.04, objetivo: 0.58, flores: 12, pinchosEnVigas: 0 },
 	// 8 = tramo final hasta la pluma: el más difícil, con trampas por todos lados. Las flores solo dan puntos.
 	{ velocidad: 430, pinchos: 0.46, pozos: 0.27, plataformas: 0.33, separacion: 0.74, corazon: 0.035, objetivo: 0, flores: 8, pinchosEnVigas: 0.55 },
+	// 9 = vuelo con el Rocanón (ver VUELO): la velocidad es la inicial (después crece). Todas las flores cuentan.
+	//  vigas: probabilidad de que un tramo tenga vigas con pinchos; suelo: de pinchos en el piso;
+	//  pinchosArriba: de que una viga tenga pinchos también arriba
+	{ velocidad: 400, pinchos: 0, pozos: 0, plataformas: 0, separacion: 0.7, corazon: 0.05, objetivo: 1, flores: 8, pinchosEnVigas: 0, vigas: 0.5, suelo: 0.18, pinchosArriba: 0.3 },
 ];
 
 // ---------- Música ----------

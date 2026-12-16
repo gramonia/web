@@ -1,13 +1,13 @@
 // Regina y las flores del arcoíris: estados del juego, bucle principal y reglas.
-import { PERSONAJE, ROCANON, OBJETOS, COLORES, MUNDO, FISICA, VIDAS, META_TELA, META_FLORES, PUNTOS, BONUS, PODER, MUSICA, FLOR, FONDOS, VIOLETA_FINAL } from './config.js';
+import { PERSONAJE, ROCANON, OBJETOS, COLORES, MUNDO, FISICA, VIDAS, META_TELA, META_FLORES, PUNTOS, BONUS, PODER, MUSICA, FLOR, FONDOS, VIOLETA_FINAL, VUELO } from './config.js';
 import { pasoVertical, cortarSalto } from './fisica.js';
-import { Mundo, ALTO_PINCHO, GROSOR_PLATAFORMA, probarGenerador } from './mundo.js';
+import { Mundo, ALTO_PINCHO, GROSOR_PLATAFORMA, VUELO_Y_MIN, VUELO_Y_MAX, probarGenerador } from './mundo.js';
 import { cargarSheets, cargarImagen, tintarCaperuza, tintarFlor, arcoirisPorMatiz, cuadroADataUrl } from './sprites.js';
 import { crearDibujo } from './dibujo.js';
 import { crearEntrada } from './entrada.js';
 import { activarAudio, alternarSilencio, estaSilenciado, sonidos, tocarMusica, pausarMusica, seguirMusica, pararMusica } from './sonido.js';
 import { leerProgreso, guardarNivel, guardarRecord, guardarCompleto } from './guardado.js';
-import { nuevoEstado, tomarObjeto, perderCorazon, pasarDeNivel, premiosPorPuntos } from './reglas.js';
+import { nuevoEstado, tomarObjeto, perderCorazon, pasarDeNivel, premiosPorPuntos, empezarVuelo, diaDeVuelo, faseDelCielo, escenarioDeVuelo, sumarFlores } from './reglas.js';
 import { ofrecerGuardado, mostrarTop, prepararPartida, tomarPartida } from './ranking.js';
 
 const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
@@ -40,10 +40,10 @@ redimensionar();
 
 // ---------- Estado ----------
 const juego = {
-	estado: 'cargando', // cargando | inicio | empezando | jugando | pausa | festejo | final | llorando | gameover | fin | ranking
+	estado: 'cargando', // cargando | inicio | empezando | jugando | pausa | festejo | final | llorando | gameover | ranking
 	pasos: 0, // pasos de física desde que empezó la partida (los cuenta el registro del ranking)
 	registro: null, // { partida, nivelInicial, eventos, prueba }: lo que se manda al ranking (ver verificar-partida.js)
-	nivel: 0, // 0 = tela, 1..7 = colores, 8 = tramo final hasta la pluma
+	nivel: 0, // 0 = tela, 1..7 = colores, 8 = tramo final hasta la pluma, 9 = vuelo con el Rocanón
 	contador: 0,
 	vidas: VIDAS.inicio,
 	puntos: 0,
@@ -55,6 +55,11 @@ const juego = {
 	festejo: null,
 	final: null,
 	rocanon: null,
+	// Vuelo: segundos desde el despegue, tamaño del dibujo (se achica al despegar), fase del cielo ya avisada
+	tVuelo: 0,
+	escalaVuelo: VUELO.escala,
+	faseVista: 0,
+	camDesfase: 0, // la cámara llega de a poco a su lugar (al despegar, el centro del Rocanón queda más adelante)
 };
 
 const regina = {
@@ -62,6 +67,10 @@ const regina = {
 	enPiso: true, superficie: null, coyote: 0, memoria: 0, invul: 0,
 	caperuza: null, anim: 'correr', cuadro: 0, tAnim: 0, saltito: 0, triste: 0, poder: 0,
 	caja() {
+		if (this.vuelo) {
+			const w = VUELO.caja.ancho / 2, h = VUELO.caja.alto / 2;
+			return { x0: this.x - w, x1: this.x + w, y0: this.y - h, y1: this.y + h };
+		}
 		const m = (PERSONAJE.caja.ancho / 2) * 0.8;
 		return { x0: this.x - m, x1: this.x + m, y0: this.y - PERSONAJE.caja.alto, y1: this.y - 4 };
 	},
@@ -70,7 +79,8 @@ const regina = {
 // caperuza que lleva Regina mientras busca el color del nivel n (en el 8, la violeta)
 const caperuzaDeNivel = (n) => (n === 0 ? null : n === 1 ? 'blanca' : n - 2);
 const enTramoFinal = () => juego.nivel === 8;
-const meta = () => (juego.nivel === 0 ? META_TELA : enTramoFinal() ? Infinity : META_FLORES);
+const enVuelo = () => juego.nivel === VUELO.nivel;
+const meta = () => (juego.nivel === 0 ? META_TELA : juego.nivel >= 8 ? Infinity : META_FLORES);
 
 let recursos = null;
 let avisoHasta = 0;
@@ -132,6 +142,7 @@ const hud = {
 	puntos: $('puntos'),
 	poder: $('poder'),
 	poderSeg: $('poder-seg'),
+	dia: $('dia'),
 };
 
 COLORES.forEach((c) => {
@@ -162,7 +173,13 @@ function actualizarHud() {
 		el.style.display = i < Math.max(VIDAS.inicio, juego.vidas) ? '' : 'none';
 	});
 	hud.vidas.setAttribute('aria-label', `${juego.vidas} vidas`);
-	if (juego.nivel === 0) {
+	hud.dia.hidden = !enVuelo();
+	if (enVuelo()) {
+		hud.icono.src = recursos.iconoFlor[juego.fase % COLORES.length];
+		hud.icono.alt = 'Flores hasta que cambie el cielo';
+		hud.dia.textContent = `${VUELO.fases[faseDelCielo(juego)].icono} Día ${diaDeVuelo(juego)}`;
+		avisarFase();
+	} else if (juego.nivel === 0) {
 		hud.icono.src = recursos.iconoTela;
 		hud.icono.alt = 'Tela';
 	} else if (enTramoFinal()) {
@@ -172,13 +189,32 @@ function actualizarHud() {
 		hud.icono.src = recursos.iconoFlor[juego.nivel - 1];
 		hud.icono.alt = `Flor ${COLORES[juego.nivel - 1].nombre}`;
 	}
-	hud.cuenta.textContent = enTramoFinal() ? `${Math.round(juego.mundo.avanceFinal(regina.x) * 100)}%` : `${Math.min(juego.contador, meta())}/${meta()}`;
+	hud.cuenta.textContent = enVuelo()
+		? `${juego.contador}/${VUELO.floresPorFase}`
+		: enTramoFinal()
+		? `${Math.round(juego.mundo.avanceFinal(regina.x) * 100)}%`
+		: `${Math.min(juego.contador, meta())}/${meta()}`;
 	const completos = Math.max(0, juego.nivel - 1);
 	[...hud.arcoiris.children].forEach((el, i) => {
 		el.style.background = i < completos ? COLORES[i].css : '';
 		el.classList.toggle('actual', i === juego.nivel - 1 && i >= completos);
 	});
 	hud.puntos.textContent = `${juego.puntos} pts`;
+}
+
+// Vuelo: cada VUELO.floresPorFase flores cambia el cielo (día → tarde → noche) y al amanecer suma un día.
+// Cada VUELO.diasPorEscenario días, al amanecer, cambia también el escenario.
+function avisarFase() {
+	if (juego.fase === juego.faseVista) return;
+	juego.faseVista = juego.fase;
+	const f = VUELO.fases[faseDelCielo(juego)];
+	const dia = diaDeVuelo(juego);
+	const nuevoEscenario = faseDelCielo(juego) === 0 && (dia - 1) % VUELO.diasPorEscenario === 0;
+	if (nuevoEscenario) aviso(`${f.icono} ${VUELO.escenarios[escenarioDeVuelo(juego)].aviso}`, `Día ${dia}: ¡ya van ${dia} días volando con el Rocanón!`, 3);
+	else if (faseDelCielo(juego) === 0) aviso(`${f.icono} ${f.aviso} Día ${dia}`, `¡Ya van ${dia} días volando con el Rocanón!`, 2.6);
+	else aviso(`${f.icono} ${f.aviso}`, `${VUELO.floresPorFase} flores más y cambia el cielo.`, 2.2);
+	sonidos.festejo();
+	brillos(regina.x, regina.y, '#f6b73c', 18);
 }
 
 function mostrar(id) {
@@ -215,7 +251,7 @@ function imagenRegina(caperuza, { triste = false } = {}) {
 	return cuadroADataUrl(fuente, sheet, 0, 200);
 }
 
-const musicaDeNivel = (n) => MUSICA.carpeta + (n >= MUSICA.desdeNivel ? MUSICA.rapido : MUSICA.juego);
+const musicaDeNivel = (n) => MUSICA.carpeta + (n === VUELO.nivel ? MUSICA.final : n >= MUSICA.desdeNivel ? MUSICA.rapido : MUSICA.juego);
 
 function pantallaInicio() {
 	const prog = leerProgreso();
@@ -232,6 +268,8 @@ function pantallaInicio() {
 			? `Seguís donde quedaste: ahora toca juntar flores ${COLORES[prog.nivel - 1].plural}.`
 			: 'Juntá las flores de los siete colores para teñir la caperuza de Regina.';
 	$('b-de-cero').hidden = prog.nivel === 0;
+	// Quien ya llegó a la pluma alguna vez puede volar directo con el Rocanón
+	$('b-volar').hidden = !prog.completo;
 	$('inicio-record').textContent = [prog.completo ? '¡Ya completaste el arcoíris!' : '', prog.record ? `Récord: ${prog.record} puntos.` : ''].filter(Boolean).join(' ');
 	// Mundo de fondo, quieto
 	juego.mundo = new Mundo({ nivel: prog.nivel, debug: DEBUG });
@@ -248,7 +286,7 @@ function anotar(...evento) {
 
 // ---------- Partida ----------
 function reiniciarRegina(caperuza) {
-	Object.assign(regina, { x: 0, y: MUNDO.pisoY, vy: 0, tSosten: 0, enPiso: true, superficie: null, coyote: 0, memoria: 0, invul: 0, caperuza, saltito: 0, triste: 0, poder: 0, oculta: false });
+	Object.assign(regina, { x: 0, y: MUNDO.pisoY, vy: 0, tSosten: 0, enPiso: true, superficie: null, coyote: 0, memoria: 0, invul: 0, caperuza, saltito: 0, triste: 0, poder: 0, oculta: false, vuelo: false });
 	hud.poder.hidden = true;
 	regina.anim = caperuza == null ? 'correr' : 'correrCaperuza';
 }
@@ -277,12 +315,20 @@ function empezarNivel(nivel) {
 	juego.contador = 0;
 	juego.mundo = new Mundo({ nivel, debug: DEBUG, semilla: juego.semilla });
 	reiniciarRegina(caperuzaDeNivel(nivel));
+	juego.camDesfase = 0;
+	if (nivel === VUELO.nivel) {
+		// Directo al vuelo: Regina ya está abrazada al Rocanón, a media altura
+		arcoirisPorMatiz(recursos.rocanon.con_regina, VIOLETA_FINAL);
+		Object.assign(regina, { caperuza: 'arcoiris', vuelo: true, enPiso: false, y: (VUELO_Y_MIN + VUELO_Y_MAX) / 2 });
+		Object.assign(juego, { tVuelo: 0, escalaVuelo: VUELO.escala, faseVista: 0 });
+	}
 	juego.estado = 'jugando';
 	mostrar(null);
 	actualizarHud();
 	tocarMusica(musicaDeNivel(nivel), MUSICA.volumen);
 	if (nivel === 0) aviso(`Juntá ${META_TELA} pedazos de tela`, 'Tocá o apretá Espacio para saltar. Si lo mantenés, saltás más alto.', 4);
 	else if (nivel === 8) avisoTramoFinal();
+	else if (nivel === VUELO.nivel) avisoVuelo();
 	else aviso(`¡A juntar flores ${COLORES[nivel - 1].plural}!`, `Necesitás ${META_FLORES}. Las de otros colores suman puntos.`, 3.2);
 }
 
@@ -389,6 +435,12 @@ function perderVida(motivo) {
 	actualizarHud();
 	if (motivo === 'pozo') reaparecer();
 	if (juego.vidas <= 0) return llorar();
+	if (regina.vuelo) {
+		// Volando no se frena: sigue, parpadeando mientras es invulnerable
+		brillos(regina.x, regina.y, '#e5383b', 8, 'corazon');
+		regina.invul = FISICA.invulnerable + 0.5;
+		return;
+	}
 	// Se frena un momento, triste; después sigue, parpadeando mientras es invulnerable
 	regina.triste = PERSONAJE.tristeza;
 	regina.invul = PERSONAJE.tristeza + FISICA.invulnerable;
@@ -408,7 +460,7 @@ function llorar() {
 	regina.triste = 0;
 	regina.poder = 0;
 	regina.vy = 0;
-	poseTriste();
+	if (!regina.vuelo) poseTriste();
 	pararMusica();
 	sonidos.llanto();
 }
@@ -430,8 +482,10 @@ function gameOver() {
 	juego.estado = 'gameover';
 	guardarRecord(juego.puntos);
 	$('gameover-regina').src = imagenRegina(regina.caperuza, { triste: true });
-	$('gameover-texto').textContent =
-		juego.nivel === 0
+	const dias = diaDeVuelo(juego);
+	$('gameover-texto').textContent = enVuelo()
+		? `Volaste ${dias} ${dias === 1 ? 'día' : 'días'} con el Rocanón. Reintentá para volar de nuevo desde el día 1, con 3 corazones.`
+		: juego.nivel === 0
 			? 'Volvés a empezar a juntar tela, con 3 corazones.'
 			: enTramoFinal()
 			? 'Volvés a correr hasta la pluma desde el principio del tramo, con 3 corazones. Los siete colores ya los tenés.'
@@ -565,7 +619,35 @@ function empezarFinal() {
 	brillos(regina.x, regina.y - 60, '#e8572a', 12);
 	const x0 = juego.camX + vista.ancho + 200;
 	juego.rocanon = { sheet: 'volando', x: x0, y: -120, x0, y0: -120 };
-	aviso('¡La pluma del Rocanón!', '', 2.4);
+	const b = juego.bonusFinal || {};
+	const extras = [b.bonusNivel && `+${BONUS.nivelSinDano} por el tramo sin perder corazones`, b.perfecta && `+${BONUS.partidaPerfecta} por la partida perfecta`].filter(Boolean);
+	aviso('¡La pluma del Rocanón!', extras.join(' · '), extras.length ? 3.4 : 2.4);
+	actualizarHud();
+}
+
+function avisoVuelo() {
+	aviso('¡A volar con el Rocanón!', `Tocá arriba para subir y abajo para bajar (o ↑ y ↓). Cada ${VUELO.floresPorFase} flores cambia el cielo.`, 4.5);
+}
+
+// Termina la escena del final: ahora vuela quien juega. Empieza el vuelo (nivel 9), que solo termina sin corazones.
+function despegar() {
+	const r = juego.rocanon;
+	const sheet = recursos.rocanon.con_regina;
+	const esc = ROCANON.escalaMontada;
+	// El centro del cuerpo, en el mismo lugar del dibujo (así no salta). El final lo dibuja con ancla [0.5, 0.6].
+	regina.x = r.x + (VUELO.ancla[0] - 0.5) * sheet.ancho * esc;
+	regina.y = Math.max(VUELO_Y_MIN, Math.min(VUELO_Y_MAX, r.y + (VUELO.ancla[1] - 0.6) * sheet.alto * esc));
+	Object.assign(regina, { vuelo: true, oculta: false, vy: 0, invul: 0, poder: 0, enPiso: false, superficie: null });
+	juego.rocanon = null;
+	const camAntes = juego.camX;
+	Object.assign(juego, { tVuelo: 0, escalaVuelo: esc, faseVista: 0, estado: 'jugando' });
+	empezarVuelo(juego);
+	anotar('n', juego.pasos, regina.x);
+	juego.mundo.setNivel(VUELO.nivel);
+	juego.mundo.reiniciarDesde(regina.x);
+	juego.camDesfase = camAntes - (regina.x - vista.ancho * posCamara());
+	guardarCompleto();
+	avisoVuelo();
 	actualizarHud();
 }
 
@@ -625,21 +707,8 @@ function pasoFinal(dt) {
 		r.y -= 40 * dt; // despega
 	}
 	if (Math.random() < dt * 10) brillos(r.x - 60, r.y + 10, Math.random() < 0.5 ? '#f6b73c' : '#e8572a', 1);
-	if (k > T.vuelo && !f.mostrado) {
-		f.mostrado = true;
-		juego.estado = 'fin';
-		guardarRecord(juego.puntos);
-		guardarCompleto();
-		const fin = recursos.regina.final;
-		$('final-regina').src = cuadroADataUrl(arcoirisPorMatiz(fin, VIOLETA_FINAL), fin, 0, fin.alto);
-		const b = juego.bonusFinal || {};
-		const extras = [b.bonusNivel && `+${BONUS.nivelSinDano} por el tramo final sin perder corazones`, b.perfecta && `+${BONUS.partidaPerfecta} por la partida perfecta: ¡del tutorial a la pluma sin perder ni un corazón!`].filter(Boolean);
-		$('final-puntos').textContent = `Hiciste ${juego.puntos} puntos.` + (extras.length ? ` (${extras.join('; ')})` : '');
-		mostrar('p-final');
-		ofrecerGuardado($('final-ranking'), { registro: juego.registro, puntaje: juego.puntos, alVerRanking: abrirRanking });
-		prepararPartida();
-		$('b-otra-vez').focus();
-	}
+	// 5) Despegan: desde acá maneja quien juega
+	if (k > T.vuelo) despegar();
 }
 
 // ---------- Partículas ----------
@@ -681,6 +750,7 @@ function pasoParticulas(dt) {
 
 // ---------- Paso de juego ----------
 function pasoJugando(dt) {
+	if (regina.vuelo) return pasoVuelo(dt);
 	const m = juego.mundo;
 	const c = regina;
 	const v = m.dif.velocidad;
@@ -763,6 +833,69 @@ function pasoJugando(dt) {
 	if (juego.contador >= meta() && c.enPiso) empezarFestejo();
 }
 
+// ---------- Vuelo con el Rocanón ----------
+// Avanza solo, cada vez más rápido. Arriba/abajo (entrada.direccion) sube o baja; sin tocar, mantiene la altura.
+// Las vigas se pueden pisar desde arriba; chocarlas de frente o de abajo, o tocar un pincho, cuesta un corazón.
+function pasoVuelo(dt) {
+	const m = juego.mundo;
+	const c = regina;
+	juego.tVuelo += dt;
+	juego.escalaVuelo += (VUELO.escala - juego.escalaVuelo) * Math.min(1, dt * 2.5);
+	c.invul -= dt;
+	pasoPoder(dt);
+	const inmortal = c.poder > 0;
+
+	c.x += m.velocidadEn(c.x) * Math.min(1, juego.tVuelo / VUELO.arranque) * dt;
+	const objetivo = entrada.direccion * VUELO.subida;
+	const dv = VUELO.aceleracion * dt;
+	c.vy = c.vy < objetivo ? Math.min(objetivo, c.vy + dv) : Math.max(objetivo, c.vy - dv);
+	const prevY = c.y;
+	c.y += c.vy * dt;
+	if (c.y < VUELO_Y_MIN) (c.y = VUELO_Y_MIN), (c.vy = Math.max(0, c.vy));
+	if (c.y > VUELO_Y_MAX) (c.y = VUELO_Y_MAX), (c.vy = Math.min(0, c.vy));
+	const h = VUELO.caja.alto / 2;
+
+	if (!inmortal) {
+		for (const p of m.plataformas) {
+			const b = c.caja();
+			if (b.x1 < p.x || b.x0 > p.x + p.ancho || b.y1 < p.y - 2 || b.y0 > p.y + GROSOR_PLATAFORMA) continue;
+			if (prevY + h <= p.y + 1) {
+				// Llegó de arriba: se apoya y la recorre
+				c.y = p.y - 2 - h;
+				c.vy = Math.min(0, c.vy);
+				continue;
+			}
+			if (c.invul > 0) break;
+			perderVida('viga');
+			if (juego.estado !== 'jugando') return;
+			break;
+		}
+		if (c.invul <= 0) {
+			const b = c.caja();
+			for (const p of m.pinchos) {
+				const y0 = p.abajo ? p.y : p.y - ALTO_PINCHO + 6;
+				const y1 = p.abajo ? p.y + ALTO_PINCHO - 6 : p.y;
+				if (b.x1 > p.x + 4 && b.x0 < p.x + p.ancho - 4 && b.y1 > y0 && b.y0 < y1) {
+					perderVida('pincho');
+					if (juego.estado !== 'jugando') return;
+					break;
+				}
+			}
+		}
+	}
+
+	// Objetos (mismo alcance que verificar-partida.js)
+	const ax = VUELO.caja.ancho / 2 + 16;
+	for (const o of m.objetos) {
+		if (o.tomado || o.x < c.x - ax || o.x > c.x + ax) continue;
+		if (Math.abs(o.y - c.y) < h + 18) {
+			tomar(o);
+			if (juego.estado !== 'jugando') return;
+		}
+	}
+	c.tAnim += dt;
+}
+
 // Flor de fuego: cuenta regresiva, brillitos de colores y el contador en el HUD
 function pasoPoder(dt) {
 	const c = regina;
@@ -776,9 +909,14 @@ function pasoPoder(dt) {
 	if (hud.poderSeg.textContent !== seg) hud.poderSeg.textContent = seg;
 }
 
+// Dónde va Regina en la pantalla (fracción del ancho). Volando, un poco más adelante: que entre la cola del Rocanón
+const posCamara = () => (regina.vuelo ? Math.max(vista.pos, (VUELO.ancla[0] * recursos.rocanon.con_regina.ancho * VUELO.escala + 12) / vista.ancho) : vista.pos);
+
 let ultimoDescarte = -Infinity;
-function seguirCamara() {
-	juego.camX = regina.x - vista.ancho * vista.pos;
+function seguirCamara(dt) {
+	juego.camDesfase *= Math.exp(-dt * 2.5);
+	if (Math.abs(juego.camDesfase) < 0.5) juego.camDesfase = 0;
+	juego.camX = regina.x - vista.ancho * posCamara() + juego.camDesfase;
 	juego.mundo.generarHasta(juego.camX + vista.ancho + 600);
 	// Descartar lo que quedó atrás cada tanto (no en cada paso: evita crear arrays nuevos 120 veces por segundo)
 	if (Math.abs(juego.camX - ultimoDescarte) > 200) {
@@ -797,9 +935,11 @@ function paso(dt) {
 	else if (juego.estado === 'llorando') {
 		regina.tAnim += dt;
 		juego.llanto += dt;
+		// Volando, el Rocanón baja despacio hasta el pasto
+		if (regina.vuelo) regina.y = Math.min(VUELO_Y_MAX, regina.y + 90 * dt);
 		if (juego.llanto > 2) gameOver();
 	} else if (juego.estado === 'gameover') regina.tAnim += dt;
-	if (juego.mundo) seguirCamara();
+	if (juego.mundo) seguirCamara(dt);
 	pasoParticulas(dt);
 	if (avisoHasta && juego.t > avisoHasta) {
 		avisoHasta = 0;
@@ -819,14 +959,15 @@ function dibujar() {
 	}
 	ctx.setTransform(dpr * escala, 0, 0, dpr * escala, dpr * sx, dpr * (offY + sy));
 	const camX = juego.camX;
-	dibujo.fondo(camX, { ancho, alto: cssH / escala, top: -offY / escala }, FONDOS.porNivel[juego.nivel], juego.t);
+	const fondo = enVuelo() ? VUELO.escenarios[escenarioDeVuelo(juego)].fondos[faseDelCielo(juego)] : FONDOS.porNivel[juego.nivel];
+	dibujo.fondo(camX, { ancho, alto: cssH / escala, top: -offY / escala }, fondo, juego.t);
 	if (!juego.mundo) return;
 	dibujo.plataformas(juego.mundo, camX, ancho);
 	dibujo.piso(juego.mundo, camX, ancho);
 	dibujo.pinchos(juego.mundo, camX, ancho);
 	dibujo.objetos(juego.mundo, camX, ancho, juego.t);
 	const parpadea = regina.invul > 0 && regina.triste <= 0 && Math.floor(regina.invul * 12) % 2 === 0;
-	if (!parpadea && !regina.oculta) dibujo.regina(regina, camX);
+	if (!parpadea && !regina.oculta) regina.vuelo ? dibujo.vuelo(regina, camX, juego.t, juego.escalaVuelo) : dibujo.regina(regina, camX);
 	if (juego.rocanon) dibujo.rocanon(juego.rocanon, camX, juego.t);
 	dibujo.particulas(juego.particulas, camX);
 	if (DEBUG) {
@@ -928,7 +1069,7 @@ async function iniciar() {
 			else if (juego.estado === 'jugando') regina.memoria = FISICA.memoria;
 		},
 		alSoltar() {
-			if (juego.estado === 'jugando' && regina.vy < 0) cortarSalto(regina);
+			if (juego.estado === 'jugando' && !regina.vuelo && regina.vy < 0) cortarSalto(regina);
 		},
 		alTecla(e) {
 			if (juego.estado === 'ranking') {
@@ -939,6 +1080,9 @@ async function iniciar() {
 				pintarSonido();
 			} else if (DEBUG && e.code === 'KeyK' && juego.estado === 'jugando') {
 				regina.poder = PODER.duracion;
+			} else if (DEBUG && e.code === 'KeyF' && juego.estado === 'jugando' && enVuelo()) {
+				sumarFlores(juego, 50);
+				actualizarHud();
 			} else if (DEBUG && e.code === 'KeyF' && juego.estado === 'jugando' && enTramoFinal()) {
 				// Saltear el tramo final: la pluma aparece enseguida
 				juego.mundo.metaFinal = Math.min(juego.mundo.metaFinal, juego.mundo.cursor);
@@ -968,9 +1112,10 @@ async function iniciar() {
 		sonidos.boton();
 		empezar(juego.nivel);
 	});
-	$('b-otra-vez').addEventListener('click', () => {
+	$('b-volar').addEventListener('click', () => {
 		activarAudio();
-		pantallaInicio();
+		sonidos.boton();
+		empezar(VUELO.nivel);
 	});
 	$('b-de-cero').addEventListener('click', () => {
 		activarAudio();

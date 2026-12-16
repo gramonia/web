@@ -16,5 +16,59 @@
 		"ancho": 1280,
 		"alto": 360,
 		"cielo": "rgb(70,89,134)"
+	},
+	"desierto_dia": {
+		"imagen": "desierto_dia.webp",
+		"ancho": 1280,
+		"alto": 360,
+		"cielo": "rgb(207,201,203)"
+	},
+	"desierto_tarde": {
+		"imagen": "desierto_tarde.webp",
+		"ancho": 1280,
+		"alto": 360,
+		"cielo": "rgb(230,202,165)"
+	},
+	"desierto_noche": {
+		"imagen": "desierto_noche.webp",
+		"ancho": 1280,
+		"alto": 360,
+		"cielo": "rgb(22,36,61)"
+	},
+	"montania_dia": {
+		"imagen": "montania_dia.webp",
+		"ancho": 1280,
+		"alto": 360,
+		"cielo": "rgb(191,185,201)"
+	},
+	"montania_tarde": {
+		"imagen": "montania_tarde.webp",
+		"ancho": 1280,
+		"alto": 360,
+		"cielo": "rgb(182,164,162)"
+	},
+	"montania_noche": {
+		"imagen": "montania_noche.webp",
+		"ancho": 1280,
+		"alto": 360,
+		"cielo": "rgb(51,63,106)"
+	},
+	"playa_dia": {
+		"imagen": "playa_dia.webp",
+		"ancho": 1280,
+		"alto": 360,
+		"cielo": "rgb(211,220,209)"
+	},
+	"playa_tarde": {
+		"imagen": "playa_tarde.webp",
+		"ancho": 1280,
+		"alto": 360,
+		"cielo": "rgb(206,220,214)"
+	},
+	"playa_noche": {
+		"imagen": "playa_noche.webp",
+		"ancho": 1280,
+		"alto": 360,
+		"cielo": "rgb(37,61,114)"
 	}
 }

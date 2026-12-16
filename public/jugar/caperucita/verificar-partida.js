@@ -8,24 +8,31 @@
 //     ['o', paso, id]     agarró el objeto `id` (flor, tela, corazón, flor de fuego o pluma)
 //     ['o', paso, id, 2]  lo mismo, con la flor de fuego activa (vale doble)
 //     ['d', paso]      perdió un corazón (pincho o pozo)
-//     ['n', paso, x]   terminó el festejo y empezó el nivel siguiente con Regina en `x`
+//     ['n', paso, x]   terminó el festejo y empezó el nivel siguiente con Regina en `x` (después de la pluma:
+//                      despegó con el Rocanón y empezó el vuelo, nivel 9)
 //   `paso` cuenta los pasos de física desde que empezó la partida (120 por segundo; en pausa no avanza).
 // - Acá se regenera el mundo y se repasa la lista con las mismas reglas que el juego (reglas.js: puntos,
 //   vidas y bonus). Se rechaza si:
 //     · un objeto no existe en ese mundo, o se agarra dos veces;
 //     · Regina no pudo haber llegado a él a tiempo (no corre más rápido que DIFICULTAD[nivel].velocidad);
-//     · se pasa de nivel sin haber juntado la meta, o hay eventos después de quedarse sin corazones;
+//     · se pasa de nivel sin haber juntado la meta (o sin la pluma, al vuelo), o hay eventos después de
+//       quedarse sin corazones;
 //     · la partida dice durar más que el tiempo real que pasó desde que el servidor la abrió.
 // No verifica los saltos uno por uno: el puntaje más alto que se puede inventar es el de una partida perfecta,
 // jugada en tiempo real.
-import { DIFICULTAD, META_TELA, META_FLORES, PODER, PERSONAJE } from './config.js';
-import { nuevoEstado, tomarObjeto, perderCorazon, pasarDeNivel, premiosPorPuntos } from './reglas.js';
+// En el vuelo es más estricto: el Rocanón nunca se frena, así que su x en cada paso sale exacta (la misma cuenta
+// que pasoVuelo() en principal.js) y cada objeto tiene que estar al alcance justo en el paso en que se agarró.
+import { DIFICULTAD, META_TELA, META_FLORES, PODER, PERSONAJE, VUELO } from './config.js';
+import { nuevoEstado, tomarObjeto, perderCorazon, pasarDeNivel, premiosPorPuntos, empezarVuelo, nivelAlcanzado } from './reglas.js';
 import { Mundo } from './mundo.js';
 
 export const PASOS_POR_SEGUNDO = 120;
-export const EVENTOS_MAX = 20000;
+// El vuelo no termina: una partida muy larga anota decenas de miles de eventos (~20 bytes cada uno)
+export const EVENTOS_MAX = 40000;
 const ULTIMO_NIVEL = 8; // tramo final
-const ALCANCE = PERSONAJE.caja.ancho / 2 + 16; // distancia en x a la que se agarra un objeto (principal.js)
+// Distancia en x a la que se agarra un objeto (principal.js): corriendo y volando
+const ALCANCE = PERSONAJE.caja.ancho / 2 + 16;
+const ALCANCE_VUELO = VUELO.caja.ancho / 2 + 16;
 const TOLERANCIA_X = 8;
 // La flor de fuego dura PODER.duracion de juego, pero el reloj se frena durante el festejo (3,2 s) y aguanta si
 // termina sobre un pozo: el doble se acepta hasta este tiempo después de agarrarla, y solo si el juego lo anotó.
@@ -33,10 +40,10 @@ const PODER_PASOS = (PODER.duracion + 4.5) * PASOS_POR_SEGUNDO;
 
 const meta = (nivel) => (nivel === 0 ? META_TELA : nivel === ULTIMO_NIVEL ? Infinity : META_FLORES);
 
-// nivelInicial: nivel en que empezó la partida (0..8). segundosReales: tiempo desde que el servidor la abrió.
-// Devuelve { puntaje, nivel } (nivel 9 = terminado) o { error: 'texto' }.
+// nivelInicial: nivel en que empezó la partida (0..8, o 9 = directo al vuelo). segundosReales: tiempo desde que el
+// servidor la abrió. Devuelve { puntaje, nivel } (nivel 9 + días − 1 = volando, ver reglas.js) o { error: 'texto' }.
 export function verificarPartida({ semilla, nivelInicial, eventos, segundosReales }) {
-	if (!Number.isInteger(nivelInicial) || nivelInicial < 0 || nivelInicial > ULTIMO_NIVEL) return { error: 'nivel inicial inválido' };
+	if (!Number.isInteger(nivelInicial) || nivelInicial < 0 || nivelInicial > VUELO.nivel) return { error: 'nivel inicial inválido' };
 	if (!Array.isArray(eventos) || eventos.length === 0 || eventos.length > EVENTOS_MAX) return { error: 'lista de eventos inválida' };
 
 	// Objetos generados, por nivel: porNivel[n][k] es el objeto con id n · 1 000 000 + k
@@ -48,11 +55,34 @@ export function verificarPartida({ semilla, nivelInicial, eventos, segundosReale
 
 	const e = nuevoEstado(nivelInicial); // puntos, vidas, contador, nivel y bonus
 	let poderDesde = -Infinity;
-	let terminado = false;
 	// Regina arranca en x = 0; después de cada cambio de nivel, en la x del evento 'n'
 	let xRef = 0, pasoRef = 0, xMinima = -Infinity, ultimoPaso = 0;
 	let tramos = 0;
-	const xMaxima = (paso) => xRef + (DIFICULTAD[e.nivel].velocidad * (paso - pasoRef)) / PASOS_POR_SEGUNDO + TOLERANCIA_X;
+	// Vuelo: x del Rocanón en el paso `pv` (tv = segundos desde el despegue). Los eventos vienen en orden, así que
+	// se avanza una sola vez. Mientras toma velocidad, paso a paso (la misma cuenta que el juego); después, de un
+	// cambio de velocidad al siguiente de un saque (la diferencia de redondeo con el juego es de milésimas).
+	let xv = 0, pv = 0, tv = 0;
+	const DT = 1 / PASOS_POR_SEGUNDO;
+	const xDeVuelo = (paso) => {
+		while (pv < paso) {
+			if (tv < VUELO.arranque) {
+				tv += DT;
+				xv += mundo.velocidadEn(xv) * Math.min(1, tv / VUELO.arranque) * DT;
+				pv++;
+				continue;
+			}
+			const v = mundo.velocidadEn(xv) * DT;
+			// Pasos con esta velocidad: mientras arranque cada paso antes del próximo cambio
+			const k = Math.min(paso - pv, Math.max(1, Math.ceil((mundo.proximoCambioDeVelocidad(xv) - xv) / v)));
+			xv += k * v;
+			pv += k;
+		}
+		return xv;
+	};
+	// Lo más lejos que pudo llegar en `paso` (corriendo se frena al perder un corazón; volando, nunca)
+	const xMaxima = (paso) =>
+		e.nivel === VUELO.nivel ? xDeVuelo(paso) + TOLERANCIA_X : xRef + (DIFICULTAD[e.nivel].velocidad * (paso - pasoRef)) / PASOS_POR_SEGUNDO + TOLERANCIA_X;
+	const alcance = () => (e.nivel === VUELO.nivel ? ALCANCE_VUELO : ALCANCE);
 
 	for (let i = 0; i < eventos.length; i++) {
 		const ev = eventos[i];
@@ -60,14 +90,14 @@ export function verificarPartida({ semilla, nivelInicial, eventos, segundosReale
 		const [tipo, paso] = ev;
 		if (!Number.isInteger(paso) || paso < ultimoPaso) return { error: `evento ${i}: paso fuera de orden` };
 		ultimoPaso = paso;
-		if (terminado) return { error: 'eventos después de la pluma' };
+		if (e.pluma && e.nivel !== VUELO.nivel && tipo !== 'n') return { error: 'eventos después de la pluma' };
 		if (e.vidas <= 0) return { error: 'eventos después de quedarse sin corazones' };
 
 		if (tipo === 'o') {
 			const id = ev[2];
 			if (!Number.isInteger(id) || tomados.has(id)) return { error: `evento ${i}: objeto inválido o repetido` };
 			// Si es del nivel actual, generar el mundo hasta que aparezca (o hasta donde Regina pudo llegar)
-			const hasta = xMaxima(paso) + ALCANCE + 600;
+			const hasta = xMaxima(paso) + alcance() + 600;
 			if (!buscar(id) && Math.floor(id / 1e6) === e.nivel) {
 				while (!buscar(id) && mundo.cursor < hasta) {
 					mundo.tramo();
@@ -77,9 +107,10 @@ export function verificarPartida({ semilla, nivelInicial, eventos, segundosReale
 			}
 			const o = buscar(id);
 			if (!o) return { error: `evento ${i}: el objeto ${id} no existe` };
-			if (o.x - ALCANCE > xMaxima(paso)) return { error: `evento ${i}: Regina no llegaba al objeto ${id} a tiempo` };
+			if (o.x - alcance() > xMaxima(paso)) return { error: `evento ${i}: Regina no llegaba al objeto ${id} a tiempo` };
+			if (e.nivel === VUELO.nivel && Math.abs(o.x - xDeVuelo(paso)) > alcance() + 2) return { error: `evento ${i}: el objeto ${id} no estaba al alcance` };
 			tomados.add(id);
-			xMinima = Math.max(xMinima, o.x - ALCANCE);
+			xMinima = Math.max(xMinima, o.x - alcance());
 			const doble = ev[3] === PODER.multiplicador;
 			if (ev.length > 3 && !doble) return { error: `evento ${i}: multiplicador inválido` };
 			if (doble && paso - poderDesde > PODER_PASOS) return { error: `evento ${i}: vale doble sin flor de fuego` };
@@ -87,30 +118,36 @@ export function verificarPartida({ semilla, nivelInicial, eventos, segundosReale
 			if (o.tipo === 'poder') poderDesde = paso;
 			// Mismas reglas que tomar() en principal.js
 			tomarObjeto(e, o, doble ? PODER.multiplicador : 1);
-			if (o.tipo === 'pluma') terminado = true;
-			else premiosPorPuntos(e, true);
+			// Con la pluma el juego ya no está 'jugando' (escena del final): los premios por puntos se cuentan sin darse
+			premiosPorPuntos(e, o.tipo !== 'pluma');
 		} else if (tipo === 'd') {
 			perderCorazon(e);
 		} else if (tipo === 'n') {
 			const x = ev[2];
 			if (typeof x !== 'number' || !Number.isFinite(x)) return { error: `evento ${i}: x inválida` };
-			if (e.nivel >= ULTIMO_NIVEL || e.contador < meta(e.nivel)) return { error: `evento ${i}: cambio de nivel sin completar la meta` };
-			if (x > xMaxima(paso) || x < xMinima - TOLERANCIA_X) return { error: `evento ${i}: posición imposible al cambiar de nivel` };
-			// Lo mismo que terminarFestejo(): mundo del nivel siguiente desde x
+			const alVuelo = e.nivel === ULTIMO_NIVEL;
+			if (alVuelo ? !e.pluma : e.nivel > ULTIMO_NIVEL || e.contador < meta(e.nivel)) return { error: `evento ${i}: cambio de nivel sin completar la meta` };
+			// Al despegar, el Rocanón ya se movió un poco a la derecha de donde estaba la pluma
+			if (x > xMaxima(paso) + (alVuelo ? 400 : 0) || x < xMinima - TOLERANCIA_X) return { error: `evento ${i}: posición imposible al cambiar de nivel` };
+			// Lo mismo que terminarFestejo() (o despegar(), al vuelo): mundo del nivel siguiente desde x
 			mundo.generarHasta(x + 1500);
-			pasarDeNivel(e);
-			premiosPorPuntos(e, true);
+			if (alVuelo) empezarVuelo(e);
+			else {
+				pasarDeNivel(e);
+				premiosPorPuntos(e, true);
+			}
 			mundo.setNivel(e.nivel);
 			mundo.reiniciarDesde(x);
 			// Los objetos del nivel anterior que estaban adelante de x desaparecen (como en reiniciarDesde)
 			const anteriores = porNivel[e.nivel - 1] ?? [];
 			for (let k = 0; k < anteriores.length; k++) if (anteriores[k] && anteriores[k].x >= x && !tomados.has(anteriores[k].id)) anteriores[k] = undefined;
-			xRef = x;
-			pasoRef = paso;
+			xRef = xv = x;
+			pasoRef = pv = paso;
+			tv = 0;
 			xMinima = -Infinity;
 		} else return { error: `evento ${i}: tipo desconocido` };
 	}
 
 	if (ultimoPaso / PASOS_POR_SEGUNDO > segundosReales + 3) return { error: 'la partida dura más que el tiempo real' };
-	return { puntaje: e.puntos, nivel: terminado ? ULTIMO_NIVEL + 1 : e.nivel };
+	return { puntaje: e.puntos, nivel: nivelAlcanzado(e) };
 }
