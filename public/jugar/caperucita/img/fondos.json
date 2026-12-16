@@ -1,0 +1,20 @@
+{
+	"fondo_dia": {
+		"imagen": "fondo_dia.webp",
+		"ancho": 1280,
+		"alto": 360,
+		"cielo": "rgb(234,241,237)"
+	},
+	"fondo_tarde": {
+		"imagen": "fondo_tarde.webp",
+		"ancho": 1280,
+		"alto": 360,
+		"cielo": "rgb(212,204,202)"
+	},
+	"fondo_noche": {
+		"imagen": "fondo_noche.webp",
+		"ancho": 1280,
+		"alto": 360,
+		"cielo": "rgb(70,89,134)"
+	}
+}

@@ -22,9 +22,18 @@ Juego de plataformas con scroll automático (como el dinosaurio de Chrome sin co
 
 1. **Tutorial:** Candela empieza sin caperuza y junta 10 pedazos de tela blanca. Con eso consigue la caperuza blanca.
 2. **Siete colores:** rojo, naranja, amarillo, verde, celeste, azul y violeta. En cada nivel junta 100 flores del color pedido y la caperuza se tiñe de ese color. Las flores de otros colores suman puntos. Cada nivel es más rápido y tiene más pinchos y pozos; desde el celeste el salto de velocidad es mayor y cambia la música.
-3. **Final:** después del violeta aparece la pluma del Rocanón. Al agarrarla, el Rocanón llega volando, abraza a Candela y aparece "¡Lo lograste!" con la caperuza arcoíris.
+3. **Tramo final:** después del violeta hay que correr un buen rato (unos 45 s), en la dificultad más alta y con trampas, hasta que aparece la pluma del Rocanón. El HUD muestra cuánto falta. Si se pierden todos los corazones, se reintenta el tramo final (los colores no se pierden).
+4. **Final:** al agarrar la pluma la caperuza se vuelve de todos los colores, se frena todo, el Rocanón baja volando, se abrazan, Candela se le sube y se van volando juntos. Los tiempos de cada parte están en `ROCANON.tiempos` (`config.js`). Aparece "¡Lo lograste!" con Candela de caperuza multicolor. En las imágenes del final (que no tienen máscara) se pinta de arcoíris el rango de tono violeta (`VIOLETA_FINAL` en `config.js`).
 
-Vidas: empieza con 3 corazones (máximo 5). Un pincho saca uno; caer a un pozo saca uno y Candela reaparece sobre una nube. Al perder un corazón Candela se frena un momento, triste, y después sigue con 1,5 s de invulnerabilidad (parpadea). Un corazón suma una vida; si ya tiene 5, suma 5 flores. Con 0 vidas se queda llorando y aparece el game over: se reintenta el mismo color desde 0.
+**Fondos:** acuarelas de día (tutorial, rojo, naranja, amarillo), tarde (verde, celeste) y noche (azul, violeta, tramo final), con un fundido al cambiar. Se configuran en `FONDOS` (`config.js`). Si no cargan, se dibuja el cielo con colinas de antes.
+
+En el tramo final, algunas vigas tienen pinchos arriba.
+
+**Vida extra:** cada 2000 puntos se gana una vida (si no tiene ya las 5). Se ajusta en `PUNTOS.vidaCada`.
+
+**Flor de fuego:** aparece como máximo 3 veces por nivel (también en el tutorial y en el tramo final), repartida a lo largo del recorrido. Da 8 segundos de inmortalidad: Candela no se pincha, no cae a los pozos (corre por encima), atraviesa las vigas y cada flor vale doble. Se ajusta en `PODER` (`config.js`).
+
+Vidas: empieza con 3 corazones (máximo 5). Un pincho saca uno; caer a un pozo saca uno y Candela reaparece sobre una nube. Al perder un corazón Candela se frena un momento, triste, y después sigue con 1,5 s de invulnerabilidad (parpadea). Un corazón suma una vida; si ya tiene 5, suma 20 flores. Con 0 vidas se queda llorando y aparece el game over: se reintenta el mismo color desde 0.
 
 Vigas: son sólidas. Si Candela las choca con la cabeza o de costado, rebota y cae. Siempre quedan altas (98 de espacio libre), así que se puede pasar corriendo por debajo; para subirse hay que saltar antes del borde.
 
@@ -72,8 +81,18 @@ El script (usa `sharp`, que ya viene con Astro):
 | `personajes/candela_frente.jpeg` | `img/personajes/candela/frente.webp` (festejo sin caperuza, pantalla de inicio) |
 | `personajes/candela_caperuza_frente.jpeg` | `img/personajes/candela/frente_caperuza.webp` + máscara (festejos y final) |
 | `personajes/candela_triste.jpeg` | `img/personajes/candela/triste.webp` + máscara (al perder un corazón y en el game over) |
+| `personajes/candela_llorando.jpeg` | `img/personajes/candela/llorando.webp` (lo mismo, sin caperuza: nivel 0) |
+| `personajes/candela_caperuza_violeta.jpeg` | `img/personajes/candela/final.webp` (pantalla "¡Lo lograste!") |
+| `personajes/rocanon_abrazo.jpeg` | `img/personajes/rocanon/abrazo.webp` (se abrazan) |
+| `personajes/candela_sube_rocanon.jpeg` | `img/personajes/rocanon/subiendo.webp` (Candela se sube) |
+| `personajes/candela_rocanon.gif` | `img/personajes/rocanon/con_candela.webp` (se van volando) |
 | `personajes/rocanon_animado.gif` | `img/personajes/rocanon/volando.webp` |
-| `objetos/flor_lila.jpeg`, `tela_blanca.jpeg`, `pluma_rocanon.jpeg` | `jugar/caperucita/img/` |
+| `objetos/flor_acuarela.jpeg` | `jugar/caperucita/img/flor_acuarela.webp` (flor amarilla: el juego le cambia el tono a los pétalos para los 7 colores, ver `FLOR` en `config.js`) |
+| `objetos/corazon.jpeg` | `jugar/caperucita/img/corazon.webp` (vidas y corazones del juego) |
+| `fondos/fondo_dia.gif`, `fondo_tarde.gif`, `fondo_noche.gif` | `jugar/caperucita/img/fondo_*.webp` + `fondos.json`. Los gifs son un paneo que no cierra en loop: se usa el primer cuadro y al lado el mismo espejado, así se repite sin costura |
+| `objetos/flor_lila.jpeg`, `tela_blanca.jpeg` | `jugar/caperucita/img/flor.webp` (flor anterior, de respaldo), `tela.webp` |
+| `objetos/pluma_fuego.png` | `jugar/caperucita/img/pluma.webp` (la pluma del final) |
+| `objetos/flor_fuego.png` | `jugar/caperucita/img/flor_fuego.webp` |
 
 Si falta algún original, el script lo saltea y deja lo que ya estaba generado (así se puede regenerar una sola imagen). Saltar y caer usan cuadros del sheet de correr. Para cambiar de personaje, alcanza con generar sheets nuevos y editar `PERSONAJE` en `config.js`.
 
@@ -86,4 +105,4 @@ python3 -m http.server -d dist 8000   # o: npx serve dist
 
 y abrir `http://localhost:8000/jugar/caperucita/`. (`npm run dev` sirve los archivos, pero no resuelve `index.html` en las carpetas de `public/`: ahí hay que abrir `/jugar/caperucita/index.html`.)
 
-**Modo de prueba:** `/jugar/caperucita/?debug=1` muestra los fps y las cajas de choque, deja sumar 10 flores (o telas) con la tecla `F` para llegar rápido al final, y muestra en la consola una prueba del generador en todos los niveles.
+**Modo de prueba:** `/jugar/caperucita/?debug=1` muestra los fps y las cajas de choque y en la consola una prueba del generador en todos los niveles. Teclas: `F` suma 10 flores (o telas); en el tramo final, hace aparecer la pluma enseguida. `K` da la flor de fuego.

@@ -3,7 +3,7 @@
 //
 // Regla de oro: todo lo que se genera se puede pasar o alcanzar con el salto máximo.
 // Se valida con la misma física del juego (fisica.js → salto(velocidad)).
-import { MUNDO, DIFICULTAD, COLORES, PERSONAJE } from './config.js';
+import { MUNDO, DIFICULTAD, COLORES, PERSONAJE, PODER, TRAMO_FINAL, META_TELA, META_FLORES } from './config.js';
 import { salto } from './fisica.js';
 
 const ALTO_PINCHO = 22;
@@ -13,25 +13,56 @@ const MARGEN = 0.85; // nunca usar más del 85 % del alcance teórico
 const TECHO = 96; // la superficie más alta de una plataforma (y): deja lugar arriba para Candela
 
 export class Mundo {
-	constructor({ nivel, debug = false, final = false }) {
+	constructor({ nivel, debug = false }) {
 		this.debug = debug;
 		this.pozos = []; // {x0, x1}
-		this.pinchos = []; // {x, ancho}
+		this.pinchos = []; // {x, ancho, y} (y = superficie donde están: el piso o una viga)
 		this.plataformas = []; // {x, y, ancho, nube?}
-		this.objetos = []; // {x, y, tipo: 'flor'|'tela'|'corazon'|'pluma', color, tomado}
+		this.objetos = []; // {x, y, tipo: 'flor'|'tela'|'corazon'|'poder'|'pluma', color, tomado}
 		this.cursor = 0;
-		this.final = final;
 		this.plumaPuesta = false;
+		this.errores = 0;
 		this.setNivel(nivel);
 		// Arranque tranquilo: un tramo largo sin nada
 		this.cursor = 700;
-		this.errores = 0;
+		this.prepararFinal();
+		this.programarPoderes();
+	}
+
+	// Flor de fuego: `PODER.porNivel` por nivel, repartidas en el largo estimado del nivel
+	// (lo que se tarda en juntar las flores, o el tramo final)
+	programarPoderes() {
+		const d = this.dif;
+		let largo;
+		if (this.nivel === 8) largo = TRAMO_FINAL.distancia;
+		else {
+			const meta = this.nivel === 0 ? META_TELA : META_FLORES;
+			const porMil = d.flores * (this.nivel === 0 ? 1 : d.objetivo) * 0.75; // objetivo agarrado cada 1000 unidades
+			largo = (meta / porMil) * 1000;
+		}
+		this.cadaPoder = largo / (PODER.porNivel + 0.5);
+		this.poderesPuestos = 0;
+		this.proximoPoder = this.cursor + this.cadaPoder * azar(0.4, 0.7);
 	}
 
 	setNivel(nivel) {
 		this.nivel = nivel;
 		this.dif = DIFICULTAD[nivel];
 		this.salto = salto(this.dif.velocidad);
+	}
+
+	// Nivel 8 (tramo final): la pluma aparece después de TRAMO_FINAL.distancia
+	prepararFinal() {
+		if (this.nivel !== 8) return;
+		this.inicioFinal = this.cursor;
+		this.metaFinal = this.cursor + TRAMO_FINAL.distancia;
+		this.plumaPuesta = false;
+	}
+
+	// Avance del tramo final, de 0 a 1
+	avanceFinal(x) {
+		if (this.nivel !== 8) return 0;
+		return Math.max(0, Math.min(1, (x - this.inicioFinal) / (this.metaFinal - this.inicioFinal)));
 	}
 
 	// ¿Hay piso en x?
@@ -64,7 +95,7 @@ export class Mundo {
 
 	// Al pasar de nivel: borra lo que viene adelante (salvo lo que está pisando) y regenera
 	// con la dificultad nueva, después de un tramo tranquilo.
-	reiniciarDesde(x, { final = false } = {}) {
+	reiniciarDesde(x) {
 		this.pozos = this.pozos.filter((p) => p.x1 < x || p.x0 < x);
 		this.pinchos = this.pinchos.filter((p) => p.x + p.ancho < x);
 		this.plataformas = this.plataformas.filter((p) => p.x <= x);
@@ -72,13 +103,14 @@ export class Mundo {
 		// Si estaba sobre un pozo (en una plataforma), el tramo tranquilo arranca después
 		const pozo = this.pozos.find((p) => p.x1 >= x);
 		this.cursor = Math.max(x, pozo ? pozo.x1 : x) + 500;
-		this.final = final;
+		this.prepararFinal();
+		this.programarPoderes();
 	}
 
 	// ---------- tramos ----------
 
 	tramo() {
-		if (this.final) return this.tramoFinal();
+		if (this.nivel === 8 && this.cursor >= this.metaFinal) return this.tramoPluma();
 		const d = this.dif;
 		const r = Math.random();
 		let t = 'tramoLlano';
@@ -86,7 +118,12 @@ export class Mundo {
 		else if (r < d.pinchos + d.pozos) t = 'tramoPozo';
 		else if (r < d.pinchos + d.pozos + d.plataformas) t = 'tramoPlataformas';
 		this[t]();
-		if (Math.random() < d.corazon) this.corazon();
+		if (Math.random() < d.corazon) this.enElAire('corazon');
+		if (this.cursor >= this.proximoPoder && this.poderesPuestos < PODER.porNivel) {
+			this.enElAire('poder');
+			this.poderesPuestos++;
+			this.proximoPoder = this.cursor + this.cadaPoder * azar(0.8, 1.2);
+		}
 	}
 
 	tramoLlano() {
@@ -105,7 +142,7 @@ export class Mundo {
 		const ancho = unidades * ANCHO_PINCHO;
 		const x = this.cursor + this.llanoMin * 0.6;
 		this.validar(ancho + PERSONAJE.caja.ancho <= this.salto.alcance(ALTO_PINCHO + 4), `pinchos de ${ancho} no se pueden saltar`);
-		this.pinchos.push({ x, ancho });
+		this.pinchos.push({ x, ancho, y: MUNDO.pisoY });
 		// Premio arriba de los pinchos, a la altura del salto
 		const n = Math.min(4, unidades + 1);
 		this.arco(x + ancho / 2 - ((n - 1) * 36) / 2, MUNDO.pisoY - 40, n, 36, Math.min(70, this.salto.altura * 0.5));
@@ -152,29 +189,45 @@ export class Mundo {
 				x = previa.x + previa.ancho + Math.min(hueco, max);
 				this.validar(alcanzable(previa, { x, y }, s), `viga en ${x | 0},${y | 0} inalcanzable`);
 			}
-			const p = { x, y, ancho };
+			// En el tramo final, algunas vigas tienen pinchos arriba: más larga, con lugar para aterrizar
+			// antes de los pinchos y para volver a pisar después del salto
+			const conPinchos = Math.random() < this.dif.pinchosEnVigas;
+			const largo = conPinchos ? azar(280, 340) : ancho;
+			const p = { x, y, ancho: largo };
 			this.plataformas.push(p);
-			// Flores sobre la viga
-			const n = Math.max(2, Math.floor((ancho - 30) / 40));
-			this.fila(x + 20, y - 26, Math.min(n, this.cantidad(ancho) + 1), 40);
+			if (conPinchos) {
+				const unidades = 1 + (Math.random() < 0.4 ? 1 : 0);
+				const pa = unidades * ANCHO_PINCHO;
+				const px = x + largo * 0.55 - pa / 2;
+				this.validar(px - x >= PERSONAJE.caja.ancho * 3, 'sin lugar para aterrizar antes de los pinchos de la viga');
+				this.validar(pa + PERSONAJE.caja.ancho <= s.alcance(ALTO_PINCHO + 4) * MARGEN, `pinchos de ${pa} en viga no se pueden saltar`);
+				this.pinchos.push({ x: px, ancho: pa, y });
+				// Las flores van en arco por encima de los pinchos
+				this.arco(px + pa / 2 - 60, y - 34, 4, 40, 50);
+			} else {
+				// Flores sobre la viga
+				const n = Math.max(2, Math.floor((largo - 30) / 40));
+				this.fila(x + 20, y - 26, Math.min(n, this.cantidad(largo) + 1), 40);
+			}
 			previa = p;
 		}
 		this.cursor = previa.x + previa.ancho + this.llanoMin * 0.5;
 	}
 
-	corazon() {
+	// Un corazón o una flor de fuego, flotando a una altura alcanzable con el salto
+	enElAire(tipo) {
 		const x = this.cursor - azar(60, 160);
 		let y = MUNDO.pisoY - azar(70, this.salto.altura * 0.7);
 		// Que no quede metido adentro (o justo debajo) de una viga: en ese caso, va arriba de la viga
 		const viga = this.plataformas.find((p) => x > p.x - 20 && x < p.x + p.ancho + 20);
 		if (viga && y > viga.y - 30) y = viga.y - 34;
-		this.objetos.push({ x, y, tipo: 'corazon', fase: Math.random() * 6 });
+		this.objetos.push({ x, y, tipo, fase: Math.random() * 6 });
 	}
 
-	// Después del violeta: piso llano y la pluma del Rocanón.
-	tramoFinal() {
+	// Fin del tramo final: piso llano y la pluma del Rocanón
+	tramoPluma() {
 		if (!this.plumaPuesta) {
-			this.objetos.push({ x: this.cursor + 400, y: MUNDO.pisoY - 60, tipo: 'pluma', fase: 0 });
+			this.objetos.push({ x: this.cursor + 500, y: MUNDO.pisoY - 60, tipo: 'pluma', fase: 0 });
 			this.plumaPuesta = true;
 		}
 		this.cursor += 600;
@@ -192,6 +245,8 @@ export class Mundo {
 
 	nuevoObjeto(x, y) {
 		if (this.nivel === 0) return { x, y, tipo: 'tela', fase: Math.random() * 6 };
+		// Tramo final: flores de todos los colores, solo dan puntos
+		if (this.nivel === 8) return { x, y, tipo: 'flor', color: Math.floor(Math.random() * COLORES.length), fase: Math.random() * 6 };
 		const objetivo = this.nivel - 1;
 		let color = objetivo;
 		if (Math.random() > this.dif.objetivo) {
@@ -237,7 +292,7 @@ export function probarGenerador(largo = 50000) {
 	for (let n = 0; n < DIFICULTAD.length; n++) {
 		const m = new Mundo({ nivel: n });
 		m.generarHasta(largo);
-		res.push({ nivel: n, errores: m.errores, pozos: m.pozos.length, pinchos: m.pinchos.length, plataformas: m.plataformas.length, objetos: m.objetos.length });
+		res.push({ nivel: n, errores: m.errores, pozos: m.pozos.length, pinchos: m.pinchos.length, plataformas: m.plataformas.length, objetos: m.objetos.length, poderes: m.objetos.filter((o) => o.tipo === 'poder').length, cadaPoder: Math.round(m.cadaPoder) });
 	}
 	return res;
 }

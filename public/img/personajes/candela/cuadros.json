@@ -48,5 +48,21 @@
 		"alto": 204,
 		"cuadros": 1,
 		"fps": null
+	},
+	"llorando": {
+		"imagen": "llorando.webp",
+		"mascara": null,
+		"ancho": 104,
+		"alto": 189,
+		"cuadros": 1,
+		"fps": null
+	},
+	"final": {
+		"imagen": "final.webp",
+		"mascara": null,
+		"ancho": 162,
+		"alto": 300,
+		"cuadros": 1,
+		"fps": null
 	}
 }

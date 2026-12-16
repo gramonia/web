@@ -1,6 +1,6 @@
 // Dibujo del mundo en el canvas. Lo que se repite (cielo, colinas, textura del piso) se pre-dibuja
 // una vez en canvas aparte; en cada cuadro solo se copian pedazos.
-import { MUNDO, PERSONAJE, ROCANON } from './config.js';
+import { MUNDO, PERSONAJE, ROCANON, FONDOS } from './config.js';
 import { ALTO_PINCHO, ANCHO_PINCHO, GROSOR_PLATAFORMA } from './mundo.js';
 
 const CONTORNO = '#3b2a14';
@@ -74,9 +74,24 @@ export function crearDibujo(ctx, recursos) {
 	};
 	const patronPiso = ctx.createPattern(texturaPiso(), 'repeat');
 	let cielo = null;
+	// Fondo en acuarela del nivel, con fundido al cambiar (día → tarde → noche)
+	const cambio = { actual: null, anterior: null, desde: 0 };
 
-	function fondo(camX, vista) {
-		// Cielo en coordenadas de pantalla (cubre todo, también arriba/abajo del mundo en vertical)
+	function fondo(camX, vista, nombre, t) {
+		const imgs = recursos.fondos;
+		if (imgs && imgs[nombre]) {
+			if (cambio.actual !== nombre) {
+				cambio.anterior = cambio.actual;
+				cambio.actual = nombre;
+				cambio.desde = t;
+			}
+			const k = cambio.anterior ? Math.min(1, (t - cambio.desde) / FONDOS.transicion) : 1;
+			if (k < 1) capaFondo(imgs[cambio.anterior], camX, vista, 1);
+			else cambio.anterior = null;
+			capaFondo(imgs[nombre], camX, vista, k);
+			return;
+		}
+		// Sin fondos (no cargaron): cielo y colinas dibujados
 		const { ancho, alto, top } = vista;
 		if (!cielo || cielo.clave !== top + ',' + alto) {
 			cielo = ctx.createLinearGradient(0, top, 0, top + alto);
@@ -90,6 +105,32 @@ export function crearDibujo(ctx, recursos) {
 		repetir(capas.nubes, camX * 0.08, 10, ancho);
 		repetir(capas.lejos, camX * 0.2, MUNDO.pisoY - 220, ancho);
 		repetir(capas.cerca, camX * 0.45, MUNDO.pisoY - 150, ancho);
+	}
+
+	// Una acuarela de 360 de alto: ocupa el alto del mundo y se repite a lo ancho, más lenta que el piso.
+	// Arriba (pantallas verticales) se rellena con el color del cielo.
+	function capaFondo(f, camX, vista, alfa) {
+		const { ancho, alto, top } = vista;
+		ctx.globalAlpha = alfa;
+		const w = f.ancho * (MUNDO.alto / f.alto);
+		const x0 = -((((camX * FONDOS.paralaje) % w) + w) % w);
+		const arriba = -top + 10; // lo que queda arriba del mundo (pantallas verticales)
+		for (let x = x0; x < ancho; x += w) {
+			ctx.drawImage(f.img, Math.floor(x), 0, Math.ceil(w) + 1, MUNDO.alto);
+			// Arriba: la primera fila de la acuarela estirada, así el color sigue sin costura
+			if (arriba > 2) ctx.drawImage(f.img, 0, 0, f.img.width, 3, Math.floor(x), top - 10, Math.ceil(w) + 1, arriba + 1);
+		}
+		if (arriba > 2) {
+			// ...y un degradé hacia el color del cielo, para que no se noten las rayas
+			const g = ctx.createLinearGradient(0, top - 10, 0, 0);
+			g.addColorStop(0, f.cielo);
+			g.addColorStop(0.75, f.cielo.replace('rgb', 'rgba').replace(')', ',.35)'));
+			g.addColorStop(1, f.cielo.replace('rgb', 'rgba').replace(')', ',0)'));
+			ctx.fillStyle = g;
+			ctx.fillRect(-10, top - 10, ancho + 20, arriba);
+		}
+		ctx.globalAlpha = 1;
+		void alto;
 	}
 
 	function repetir(img, desplazamiento, y, ancho) {
@@ -107,11 +148,27 @@ export function crearDibujo(ctx, recursos) {
 		ctx.translate(-camX, 0);
 		for (const p of mundo.pozos) {
 			if (p.x1 <= x0 || p.x0 >= x1) continue;
+			interiorPozo(p);
 			bloquePiso(desde, p.x0, camX);
 			desde = p.x1;
 		}
 		bloquePiso(desde, x1, camX);
 		ctx.restore();
+	}
+
+	// Adentro del pozo: se oscurece hacia abajo (y tapa lo que queda debajo del fondo en vertical)
+	let gradPozo = null;
+	function interiorPozo(p) {
+		if (!gradPozo) {
+			gradPozo = ctx.createLinearGradient(0, MUNDO.pisoY, 0, MUNDO.alto + 40);
+			gradPozo.addColorStop(0, 'rgba(59,42,20,0)');
+			gradPozo.addColorStop(0.5, 'rgba(59,42,20,.55)');
+			gradPozo.addColorStop(1, '#2a1d0e');
+		}
+		ctx.fillStyle = gradPozo;
+		ctx.fillRect(p.x0, MUNDO.pisoY, p.x1 - p.x0, MUNDO.alto + 40 - MUNDO.pisoY);
+		ctx.fillStyle = '#2a1d0e';
+		ctx.fillRect(p.x0, MUNDO.alto + 40, p.x1 - p.x0, ABAJO);
 	}
 
 	function bloquePiso(a, b, camX) {
@@ -145,9 +202,9 @@ export function crearDibujo(ctx, recursos) {
 			ctx.beginPath();
 			for (let i = 0; i < n; i++) {
 				const x = p.x + i * w;
-				ctx.moveTo(x, MUNDO.pisoY - 2);
-				ctx.lineTo(x + w / 2, MUNDO.pisoY - ALTO_PINCHO);
-				ctx.lineTo(x + w, MUNDO.pisoY - 2);
+				ctx.moveTo(x, p.y - 2);
+				ctx.lineTo(x + w / 2, p.y - ALTO_PINCHO);
+				ctx.lineTo(x + w, p.y - 2);
 			}
 			ctx.fillStyle = '#b8b2c4';
 			ctx.fill();
@@ -201,7 +258,8 @@ export function crearDibujo(ctx, recursos) {
 			const y = o.y + Math.sin(t * 3 + o.fase) * 3;
 			if (o.tipo === 'flor') {
 				const img = recursos.flores[o.color];
-				ctx.drawImage(img, x - 16, y - 24, 32, 48);
+				const h = 46, w = (h * img.width) / img.height;
+				ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
 			} else if (o.tipo === 'tela') {
 				const img = recursos.objetos.tela.img;
 				ctx.save();
@@ -212,6 +270,17 @@ export function crearDibujo(ctx, recursos) {
 			} else if (o.tipo === 'corazon') {
 				const s = 1 + Math.sin(t * 6 + o.fase) * 0.08;
 				corazon(x, y, 13 * s);
+			} else if (o.tipo === 'poder') {
+				// Flor de fuego: con un halo que cambia de color
+				const img = recursos.objetos.flor_fuego.img;
+				ctx.save();
+				ctx.globalAlpha = 0.45;
+				ctx.fillStyle = `hsl(${(t * 200) % 360} 90% 65%)`;
+				ctx.beginPath();
+				ctx.arc(x, y, 30 + Math.sin(t * 8) * 4, 0, Math.PI * 2);
+				ctx.fill();
+				ctx.restore();
+				ctx.drawImage(img, x - 20, y - 30, 40, 60);
 			} else if (o.tipo === 'pluma') {
 				const img = recursos.objetos.pluma.img;
 				ctx.save();
@@ -230,7 +299,14 @@ export function crearDibujo(ctx, recursos) {
 		}
 	}
 
+	// Corazón en acuarela (si cargó); si no, dibujado
 	function corazon(x, y, r) {
+		const img = recursos.objetos.corazon?.img;
+		if (img) {
+			const w = r * 2.6, h = (w * img.height) / img.width;
+			ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
+			return;
+		}
 		ctx.beginPath();
 		ctx.moveTo(x, y + r * 0.9);
 		ctx.bezierCurveTo(x - r * 1.6, y - r * 0.1, x - r * 0.8, y - r * 1.4, x, y - r * 0.5);
@@ -257,6 +333,17 @@ export function crearDibujo(ctx, recursos) {
 	}
 
 	function candela(c, camX) {
+		if (c.poder > 0) {
+			// Flor de fuego: aura de colores alrededor de Candela
+			const x = c.x - camX, y = c.y - 45;
+			const g = ctx.createRadialGradient(x, y, 10, x, y, 62);
+			g.addColorStop(0, `hsla(${(c.tAnim * 300) % 360}, 95%, 70%, .55)`);
+			g.addColorStop(1, `hsla(${(c.tAnim * 300 + 120) % 360}, 95%, 70%, 0)`);
+			ctx.fillStyle = g;
+			ctx.beginPath();
+			ctx.arc(x, y, 62, 0, Math.PI * 2);
+			ctx.fill();
+		}
 		const anim = PERSONAJE.animaciones[c.anim];
 		const sheet = recursos.candela[anim.sheet];
 		const fuente = c.caperuza == null ? sheet.img : recursos.tinte(sheet, c.caperuza);
@@ -264,10 +351,22 @@ export function crearDibujo(ctx, recursos) {
 		sprite(fuente, sheet, c.cuadro, anim.ancla, c.x - camX, c.y + (c.saltito || 0), esc);
 	}
 
+	// El Rocanón solo (llega desde la derecha: mira a la izquierda) o con Candela arriba (se van a la derecha)
 	function rocanon(r, camX, t) {
-		const sheet = recursos.rocanon.volando;
+		const sheet = recursos.rocanon[r.sheet];
 		const cuadro = Math.floor(t * sheet.fps) % sheet.cuadros;
-		sprite(sheet.img, sheet, cuadro, [0.5, 0.6], r.x - camX, r.y, ROCANON.escala, true);
+		// Con Candela (abrazo, subida, volando juntos): con la caperuza ya multicolor (la pluma)
+		const fuente = sheet.tintes.get('arcoiris') || sheet.img;
+		const parados = ROCANON.escena.ancla[r.sheet];
+		if (parados) {
+			// Pies de Candela en (r.x, r.y)
+			ctx.globalAlpha = r.alfa ?? 1;
+			sprite(fuente, sheet, cuadro, parados, r.x - camX, r.y, ROCANON.escena.escala);
+			ctx.globalAlpha = 1;
+			return;
+		}
+		const montada = r.sheet === 'con_candela';
+		sprite(fuente, sheet, cuadro, [0.5, 0.6], r.x - camX, r.y, montada ? ROCANON.escalaMontada : ROCANON.escala, !montada);
 	}
 
 	function particulas(lista, camX) {
@@ -303,7 +402,7 @@ export function crearDibujo(ctx, recursos) {
 		const b = c.caja();
 		ctx.strokeRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
 		ctx.strokeStyle = 'blue';
-		for (const p of mundo.pinchos) ctx.strokeRect(p.x + 4, MUNDO.pisoY - ALTO_PINCHO + 6, p.ancho - 8, ALTO_PINCHO - 6);
+		for (const p of mundo.pinchos) ctx.strokeRect(p.x + 4, p.y - ALTO_PINCHO + 6, p.ancho - 8, ALTO_PINCHO - 6);
 		ctx.restore();
 	}
 

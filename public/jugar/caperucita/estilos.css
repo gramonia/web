@@ -76,9 +76,9 @@ h2 { font-size: clamp(26px, 5vw, 40px); }
 .hud-centro { align-items: center; flex: 1; }
 .hud-der { display: flex; gap: 8px; }
 
-#vidas { display: flex; gap: 2px; }
-.corazon { width: 26px; height: 24px; display: block; }
-.corazon.vacio { opacity: .3; }
+#vidas { display: flex; gap: 2px; padding: 3px 6px; background: rgba(255, 252, 245, .85); border: 2.5px solid var(--contorno, #3b2a14); border-radius: 999px; width: max-content; }
+.corazon { width: 28px; height: 25px; display: block; object-fit: contain; }
+.corazon.vacio { opacity: .25; filter: grayscale(1); }
 
 .pastilla {
 	display: inline-flex;
@@ -96,6 +96,8 @@ h2 { font-size: clamp(26px, 5vw, 40px); }
 .pastilla.chica { font-size: 16px; padding: 0 10px; }
 .pastilla.festeja { animation: latido .5s ease 2; }
 #icono-objetivo { width: 28px; height: 28px; object-fit: contain; }
+#poder { background: linear-gradient(90deg, #ffd6e0, #fff3c4, #d4f5d0, #d0ecff, #e8d8ff); animation: latido .6s ease-in-out infinite; }
+#poder img { width: 18px; height: 27px; object-fit: contain; }
 
 #arcoiris { display: flex; gap: 3px; padding: 4px; background: #fff; border: 3px solid var(--contorno); border-radius: 14px; box-shadow: 0 3px 0 var(--contorno); }
 #arcoiris span { width: clamp(14px, 3.2vw, 26px); height: 12px; border-radius: 4px; background: #e6dcf0; border: 2px solid transparent; }
