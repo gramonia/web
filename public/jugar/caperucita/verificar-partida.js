@@ -53,7 +53,7 @@ export function verificarPartida({ semilla, nivelInicial, eventos, segundosReale
 	const mundo = new Mundo({ nivel: nivelInicial, semilla });
 	mundo.alCrear = (o) => ((porNivel[Math.floor(o.id / 1e6)] ??= [])[o.id % 1e6] = o);
 
-	const e = nuevoEstado(nivelInicial); // puntos, vidas, contador, nivel y bonus
+	const e = nuevoEstado(nivelInicial);
 	let poderDesde = -Infinity;
 	// Regina arranca en x = 0; después de cada cambio de nivel, en la x del evento 'n'
 	let xRef = 0, pasoRef = 0, xMinima = -Infinity, ultimoPaso = 0;

@@ -12,7 +12,6 @@ export function cargarImagen(src) {
 	});
 }
 
-// Lee un cuadros.json y carga todos los sheets (y sus máscaras).
 export async function cargarSheets(urlJson, carpeta) {
 	const r = await fetch(urlJson);
 	if (!r.ok) throw new Error(`No se pudo cargar ${urlJson}`);
@@ -143,7 +142,6 @@ export function tintarFlor(img, indice) {
 	return c;
 }
 
-// Copia un cuadro de un sheet a una imagen chiquita (para el HUD y las pantallas).
 export function cuadroADataUrl(fuente, sheet, cuadro = 0, alto = 64) {
 	const ancho = Math.round((sheet.ancho * alto) / sheet.alto);
 	const c = lienzo(ancho, alto);

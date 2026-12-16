@@ -45,7 +45,6 @@ type Verificador = (datos: { semilla: number; nivelInicial: number; eventos: unk
 	| { puntaje: number; nivel: number }
 	| { error: string };
 
-// ---------- Juegos con ranking ----------
 const JUEGOS: Record<string, { maximo: (nivel: number) => number; verificar: Verificador; eventosMax: number }> = {
 	caperucita: { maximo: puntajeMaximo, verificar: verificarPartida as Verificador, eventosMax: EVENTOS_MAX },
 };
@@ -56,7 +55,6 @@ const PARTIDA_VIGENCIA = 12 * 3600 * 1000; // una partida se puede guardar hasta
 const PARTIDA_BORRADO = 24 * 3600 * 1000; // y se borra de la base al día siguiente
 const ACCION_TURNSTILE = 'ranking'; // la misma que pone el juego al dibujar el widget
 
-// ---------- Respuestas ----------
 const json = (datos: unknown, estado = 200, extra: Record<string, string> = {}) =>
 	new Response(JSON.stringify(datos), {
 		status: estado,
@@ -71,7 +69,6 @@ const json = (datos: unknown, estado = 200, extra: Record<string, string> = {}) 
 const error = (estado: number, codigo: string, mensaje: string, extra: Record<string, string> = {}) =>
 	json({ error: codigo, mensaje }, estado, extra);
 
-// ---------- Entrada ----------
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
 		const url = new URL(request.url);
@@ -94,7 +91,6 @@ export default {
 	},
 };
 
-// ---------- GET: top 20 ----------
 async function listar(url: URL, env: Env): Promise<Response> {
 	const juego = url.searchParams.get('juego') ?? '';
 	if (!(juego in JUEGOS)) return error(400, 'juego_invalido', 'Falta el juego o no tiene ranking.');
@@ -107,8 +103,6 @@ async function listar(url: URL, env: Env): Promise<Response> {
 	return json({ juego, puntajes });
 }
 
-// ---------- Controles comunes de los POST ----------
-// Devuelve el cuerpo ya leído, o la respuesta de error.
 async function leerPost(request: Request, url: URL, limite: RateLimit | undefined, maximo: number): Promise<Record<string, unknown> | Response> {
 	// Solo desde el propio sitio (los navegadores mandan Origin en los POST)
 	const origen = request.headers.get('Origin');
@@ -133,7 +127,6 @@ async function leerPost(request: Request, url: URL, limite: RateLimit | undefine
 	return cuerpo as Record<string, unknown>;
 }
 
-// ---------- POST /api/partidas: abrir una partida ----------
 async function abrirPartida(request: Request, url: URL, env: Env): Promise<Response> {
 	const cuerpo = await leerPost(request, url, env.LIMITE_PARTIDAS, 1024);
 	if (cuerpo instanceof Response) return cuerpo;
@@ -149,18 +142,15 @@ async function abrirPartida(request: Request, url: URL, env: Env): Promise<Respo
 	return json({ partida, semilla }, 201);
 }
 
-// ---------- POST /api/puntajes: guardar una partida en el ranking ----------
 async function guardar(request: Request, url: URL, env: Env): Promise<Response> {
-	// 1) Origen, límite de envíos por IP (hash temporal; no se guarda) y formato
+	// Límite de envíos por IP con un hash temporal, que no se guarda
 	const cuerpo = await leerPost(request, url, env.LIMITE_ENVIOS, CUERPO_MAX);
 	if (cuerpo instanceof Response) return cuerpo;
 
-	// 2) Tipos y rangos
 	const v = validar(cuerpo);
 	if ('error' in v) return error(400, v.codigo ?? 'datos_invalidos', v.error);
 	const { juego, partida, nivelInicial, eventos, apodo, token } = v;
 
-	// 3) Turnstile
 	if (!env.TURNSTILE_SECRET) {
 		console.error('Falta el secreto TURNSTILE_SECRET');
 		return error(503, 'sin_configurar', 'El ranking todavía no está listo. Probá más tarde.');
@@ -168,8 +158,7 @@ async function guardar(request: Request, url: URL, env: Env): Promise<Response> 
 	if (!(await verificarTurnstile(token, env.TURNSTILE_SECRET)))
 		return error(403, 'verificacion_fallida', 'No pudimos comprobar que el envío viene del juego. Probá de nuevo.');
 
-	// 4) La partida: tiene que existir, ser de este juego, estar vigente y sin usar. Se marca usada ahora,
-	//    aunque después no pase la verificación: así no se puede probar una y otra vez con la misma.
+	// Se marca usada antes de verificar: así no se puede probar una y otra vez con la misma partida.
 	const ahora = Date.now();
 	const fila = await env.DB.prepare(
 		'UPDATE partidas SET usada = 1 WHERE id = ?1 AND juego = ?2 AND usada = 0 AND creada >= ?3 RETURNING semilla, creada',
@@ -178,7 +167,7 @@ async function guardar(request: Request, url: URL, env: Env): Promise<Response> 
 		.first<{ semilla: number; creada: number }>();
 	if (!fila) return error(409, 'partida_invalida', 'Esa partida no existe, ya se guardó o venció.');
 
-	// 5) Repetir la partida: el puntaje y el nivel salen de acá
+	// El puntaje y el nivel salen de repetir la partida, no de lo que manda el juego
 	const r = JUEGOS[juego].verificar({ semilla: fila.semilla, nivelInicial, eventos, segundosReales: (ahora - fila.creada) / 1000 });
 	if ('error' in r) {
 		console.warn('Partida rechazada:', r.error);
@@ -189,7 +178,7 @@ async function guardar(request: Request, url: URL, env: Env): Promise<Response> 
 	// Control extra, por si la verificación tuviera un agujero: el máximo creíble para el nivel
 	if (puntaje > JUEGOS[juego].maximo(nivel)) return error(422, 'puntaje_imposible', 'Ese puntaje no se puede hacer en ese nivel.');
 
-	// 6) Guardar y calcular la posición. Con empates, queda después de los que ya estaban (mismo orden que el GET)
+	// Con empates, queda después de los que ya estaban (mismo orden que el GET)
 	const nuevo = await env.DB.prepare('INSERT INTO puntajes (juego, apodo, puntaje, nivel) VALUES (?1, ?2, ?3, ?4) RETURNING id')
 		.bind(juego, apodo, puntaje, nivel)
 		.first<{ id: number }>();

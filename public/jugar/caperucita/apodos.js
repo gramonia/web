@@ -9,9 +9,7 @@
 import { tienePalabraFea } from './palabras-prohibidas.js';
 
 export const PERSONAJES = [
-	// De Gramonia
 	'Regina', 'Rocanón', 'Kiribiki', 'Hada', 'Dragón', 'Sirenhada', 'Lobo', 'Hormiga',
-	// Animales
 	'Zorro', 'Búho', 'Tortuga', 'Conejo', 'Gato', 'Panda', 'Pingüino', 'Delfín',
 	'Ardilla', 'Mariposa', 'Colibrí', 'Koala', 'Jirafa', 'Ballena', 'Erizo', 'Carpincho',
 ];
@@ -23,7 +21,6 @@ export const ADJETIVOS = [
 
 export const APODO = { min: 3, max: 20 };
 
-// Espacios de más afuera y Unicode en su forma normal (NFC)
 export const limpiarApodo = (texto) => (typeof texto === 'string' ? texto.normalize('NFC').replace(/\s+/g, ' ').trim() : '');
 
 // Devuelve { apodo } (ya limpio) o { error: 'mensaje para chicos' }

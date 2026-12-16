@@ -141,8 +141,7 @@ export function crearDibujo(ctx, recursos) {
 
 	function piso(mundo, camX, ancho) {
 		const x0 = camX - 20, x1 = camX + ancho + 20;
-		// Tramos de piso entre pozos
-		// (los pozos se generan en orden, así que ya vienen ordenados por x)
+		// Los pozos se generan en orden, así que ya vienen ordenados por x
 		let desde = x0;
 		ctx.save();
 		ctx.translate(-camX, 0);
@@ -176,7 +175,6 @@ export function crearDibujo(ctx, recursos) {
 		const y = MUNDO.pisoY;
 		ctx.fillStyle = patronPiso;
 		ctx.fillRect(a, y, b - a, ABAJO);
-		// pasto
 		ctx.fillStyle = '#7cc35a';
 		ctx.fillRect(a, y - 4, b - a, 14);
 		ctx.fillStyle = '#5ea442';
@@ -301,7 +299,6 @@ export function crearDibujo(ctx, recursos) {
 		}
 	}
 
-	// Corazón en acuarela (si cargó); si no, dibujado
 	function corazon(x, y, r) {
 		const img = recursos.objetos.corazon?.img;
 		if (img) {
@@ -324,7 +321,6 @@ export function crearDibujo(ctx, recursos) {
 		ctx.fill();
 	}
 
-	// Dibuja un cuadro de un sheet con su ancla en (x, y).
 	function sprite(fuente, sheet, cuadro, ancla, x, y, escala, espejo = false) {
 		const w = sheet.ancho * escala, h = sheet.alto * escala;
 		ctx.save();
@@ -418,7 +414,6 @@ export function crearDibujo(ctx, recursos) {
 	}
 
 	function cajas(mundo, c, camX) {
-		// Modo debug: cajas de choque
 		ctx.save();
 		ctx.translate(-camX, 0);
 		ctx.strokeStyle = 'red';
