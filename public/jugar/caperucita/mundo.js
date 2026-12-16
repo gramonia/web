@@ -8,7 +8,7 @@
 // (semilla + nivel), así lo que se genera de un nivel no depende de cuánto se adelantó a generar el anterior
 // (eso depende del ancho de la pantalla). Lo usa el Worker para verificar las partidas del ranking
 // (verificar-partida.js). Cada objeto tiene un `id` único: nivel · 1 000 000 + orden en que se creó en ese nivel.
-import { MUNDO, DIFICULTAD, COLORES, PERSONAJE, PODER, TRAMO_FINAL, META_TELA, META_FLORES } from './config.js';
+import { MUNDO, DIFICULTAD, COLORES, PERSONAJE, PODER, TRAMO_FINAL, META_TELA, META_FLORES, VUELO, velocidadDeVuelo } from './config.js';
 import { salto } from './fisica.js';
 
 const ALTO_PINCHO = 22;
@@ -16,6 +16,11 @@ const ANCHO_PINCHO = 26;
 export const GROSOR_PLATAFORMA = 18;
 const MARGEN = 0.85; // nunca usar más del 85 % del alcance teórico
 const TECHO = 96; // la superficie más alta de una plataforma (y): deja lugar arriba para Regina
+
+// Vuelo: alturas posibles del centro del Rocanón (no sale del cielo ni toca el piso)
+export const VUELO_Y_MIN = VUELO.caja.alto / 2 + 6;
+export const VUELO_Y_MAX = MUNDO.pisoY - 6 - VUELO.caja.alto / 2;
+const PASILLO = VUELO.caja.alto + 34; // alto mínimo libre para pasar entre obstáculos
 
 export class Mundo {
 	constructor({ nivel, debug = false, semilla = null }) {
@@ -27,11 +32,13 @@ export class Mundo {
 		this.plataformas = []; // {x, y, ancho, nube?}
 		this.objetos = []; // {x, y, tipo: 'flor'|'tela'|'corazon'|'poder'|'pluma', color, tomado}
 		this.cursor = 0;
+		this.inicioVuelo = 0; // x donde despegó (la velocidad del vuelo crece desde ahí)
 		this.plumaPuesta = false;
 		this.errores = 0;
 		this.setNivel(nivel);
 		// Arranque tranquilo: un tramo largo sin nada
 		this.cursor = 700;
+		if (nivel === VUELO.nivel) this.empezarVuelo(0);
 		this.prepararFinal();
 		this.programarPoderes();
 	}
@@ -41,7 +48,8 @@ export class Mundo {
 	programarPoderes() {
 		const d = this.dif;
 		let largo;
-		if (this.nivel === 8) largo = TRAMO_FINAL.distancia;
+		if (this.nivel === VUELO.nivel) largo = VUELO.cadaPoder * (PODER.porNivel + 0.5);
+		else if (this.nivel === 8) largo = TRAMO_FINAL.distancia;
 		else {
 			const meta = this.nivel === 0 ? META_TELA : META_FLORES;
 			const porMil = d.flores * (this.nivel === 0 ? 1 : d.objetivo) * 0.75; // objetivo agarrado cada 1000 unidades
@@ -58,6 +66,17 @@ export class Mundo {
 		this.creados = 0;
 		this.dif = DIFICULTAD[nivel];
 		this.salto = salto(this.dif.velocidad);
+	}
+
+	// Velocidad en x: fija por nivel; en el vuelo crece con la distancia desde el despegue
+	velocidadEn(x) {
+		return this.nivel === VUELO.nivel ? velocidadDeVuelo(x - this.inicioVuelo) : this.dif.velocidad;
+	}
+
+	// Vuelo: x a partir de la cual la velocidad cambia (Infinity si ya está en la máxima)
+	proximoCambioDeVelocidad(x) {
+		if (velocidadDeVuelo(x - this.inicioVuelo) >= VUELO.maxima) return Infinity;
+		return this.inicioVuelo + (Math.floor(Math.max(0, x - this.inicioVuelo) / VUELO.cada) + 1) * VUELO.cada;
 	}
 
 	// Nivel 8 (tramo final): la pluma aparece después de TRAMO_FINAL.distancia
@@ -112,6 +131,7 @@ export class Mundo {
 		// Si estaba sobre un pozo (en una plataforma), el tramo tranquilo arranca después
 		const pozo = this.pozos.find((p) => p.x1 >= x);
 		this.cursor = Math.max(x, pozo ? pozo.x1 : x) + 500;
+		if (this.nivel === VUELO.nivel) this.empezarVuelo(x);
 		this.prepararFinal();
 		this.programarPoderes();
 	}
@@ -123,12 +143,17 @@ export class Mundo {
 		const d = this.dif;
 		const r = this.rng();
 		let t = 'tramoLlano';
-		if (r < d.pinchos) t = 'tramoPinchos';
+		if (this.nivel === VUELO.nivel) {
+			t = 'tramoVueloLibre';
+			if (r < d.vigas) t = 'tramoVueloVigas';
+			else if (r < d.vigas + d.suelo) t = 'tramoVueloSuelo';
+		} else if (r < d.pinchos) t = 'tramoPinchos';
 		else if (r < d.pinchos + d.pozos) t = 'tramoPozo';
 		else if (r < d.pinchos + d.pozos + d.plataformas) t = 'tramoPlataformas';
 		this[t]();
 		if (this.rng() < d.corazon) this.enElAire('corazon');
-		if (this.cursor >= this.proximoPoder && this.poderesPuestos < PODER.porNivel) {
+		const sinLimite = this.nivel === VUELO.nivel; // en el vuelo, flores de fuego cada tanto, sin límite
+		if (this.cursor >= this.proximoPoder && (sinLimite || this.poderesPuestos < PODER.porNivel)) {
 			this.enElAire('poder');
 			this.poderesPuestos++;
 			this.proximoPoder = this.cursor + this.cadaPoder * this.azar(0.8, 1.2);
@@ -225,12 +250,124 @@ export class Mundo {
 
 	// Un corazón o una flor de fuego, flotando a una altura alcanzable con el salto
 	enElAire(tipo) {
+		if (this.nivel === VUELO.nivel) {
+			// En el vuelo, a la altura del pasillo libre, ya pasado el último obstáculo. El tramo siguiente
+			// calcula desde acá cuánto lugar hace falta para cambiar de altura (por si alguien va a buscarlo).
+			const x = Math.max(this.cursor - this.azar(20, 60), this.xLibre + VUELO.caja.ancho);
+			this.agregar({ x, y: this.yLibre, tipo, fase: this.rng() * 6 });
+			this.xLibre = Math.max(this.xLibre, x);
+			this.cursor = Math.max(this.cursor, x + 40);
+			return;
+		}
 		const x = this.cursor - this.azar(60, 160);
 		let y = MUNDO.pisoY - this.azar(70, this.salto.altura * 0.7);
 		// Que no quede metido adentro (o justo debajo) de una viga: en ese caso, va arriba de la viga
 		const viga = this.plataformas.find((p) => x > p.x - 20 && x < p.x + p.ancho + 20);
 		if (viga && y > viga.y - 30) y = viga.y - 34;
 		this.agregar({ x, y, tipo, fase: this.rng() * 6 });
+	}
+
+	// ---------- vuelo (nivel 9) ----------
+	// Regla de oro del vuelo: siempre hay un pasillo libre (yLibre) al que se llega a tiempo subiendo o bajando
+	// a VUELO.subida mientras se avanza a la velocidad del lugar. Las vigas flotan con pinchos abajo (y a veces
+	// arriba): se puede pasar por arriba o por abajo; las flores marcan el pasillo garantizado.
+
+	empezarVuelo(x) {
+		this.inicioVuelo = x;
+		this.yLibre = (VUELO_Y_MIN + VUELO_Y_MAX) / 2;
+		this.xLibre = x;
+	}
+
+	// Distancia en x que hace falta para cambiar de altura `dy` (con margen y un poco para reaccionar)
+	distanciaPara(dy, x) {
+		const v = this.velocidadEn(x + 1000);
+		return (v * Math.abs(dy)) / (VUELO.subida * MARGEN) + v * 0.25;
+	}
+
+	// Primer x (centro del Rocanón) del próximo obstáculo que pide estar a la altura `y`: el cambio de altura
+	// empieza cuando el cuerpo entero dejó atrás el anterior (xLibre) y termina antes de que la punta llegue al nuevo
+	desdeLibre(y) {
+		return this.xLibre + VUELO.caja.ancho + 40 + this.distanciaPara(y - this.yLibre, this.xLibre);
+	}
+
+	// Flores en línea de (x0, y0) a (x1, y1), cada `paso` unidades (según la densidad del nivel)
+	linea(x0, y0, x1, y1, paso = 1000 / this.dif.flores) {
+		const n = Math.max(1, Math.floor((x1 - x0) / paso));
+		for (let i = 0; i <= n; i++) {
+			const t = n ? i / n : 0;
+			this.agregar(this.nuevoObjeto(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t));
+		}
+	}
+
+	// Sin obstáculos: una fila de flores que sube o baja a una pendiente que se puede seguir
+	tramoVueloLibre() {
+		const largo = this.azar(300, 520);
+		const x0 = this.cursor;
+		const v = this.velocidadEn(x0 + largo);
+		const maxDy = ((VUELO.subida * MARGEN * 0.7) / v) * largo;
+		const y1 = Math.min(VUELO_Y_MAX, Math.max(VUELO_Y_MIN, this.yLibre + this.azar(-maxDy, maxDy)));
+		this.linea(x0 + 20, this.yLibre, x0 + largo - 20, y1);
+		this.yLibre = y1;
+		this.cursor = this.xLibre = x0 + largo;
+	}
+
+	// Una a tres vigas flotantes con pinchos abajo, a distintas alturas
+	tramoVueloVigas() {
+		const cuantas = 1 + Math.floor(this.rng() * 3);
+		for (let i = 0; i < cuantas; i++) this.vigaEnVuelo();
+		this.cursor += 60;
+	}
+
+	vigaEnVuelo() {
+		const conArriba = this.rng() < this.dif.pinchosArriba;
+		// y = superficie de la viga. Ocupa de y (− pinchos arriba) a y + grosor + pinchos abajo
+		const yMin = 40 + (conArriba ? ALTO_PINCHO : 0);
+		const yMax = MUNDO.pisoY - 6 - PASILLO - GROSOR_PLATAFORMA - ALTO_PINCHO;
+		const y = this.azar(yMin, yMax);
+		const arriba = y - (conArriba ? ALTO_PINCHO : 0); // borde de arriba de lo que lastima
+		const abajo = y + GROSOR_PLATAFORMA + ALTO_PINCHO; // borde de abajo
+		const libreArriba = arriba - 6, libreAbajo = MUNDO.pisoY - 6 - abajo;
+		// Pasillo que marcan las flores: el lado con lugar (si hay en los dos, el más cercano al anterior)
+		const centroArriba = Math.max(VUELO_Y_MIN, Math.min(VUELO_Y_MAX, arriba - PASILLO / 2));
+		const centroAbajo = Math.max(VUELO_Y_MIN, Math.min(VUELO_Y_MAX, abajo + PASILLO / 2));
+		const opciones = [];
+		if (libreArriba >= PASILLO) opciones.push(centroArriba);
+		if (libreAbajo >= PASILLO) opciones.push(centroAbajo);
+		this.validar(opciones.length > 0, `viga en ${y | 0} sin pasillo`);
+		if (!opciones.length) return;
+		let yc = opciones[0];
+		if (opciones.length > 1) yc = this.rng() < 0.7 ? (Math.abs(opciones[0] - this.yLibre) < Math.abs(opciones[1] - this.yLibre) ? opciones[0] : opciones[1]) : opciones[this.rng() < 0.5 ? 0 : 1];
+		// Lugar para llegar al pasillo antes de que empiece la viga (el Rocanón mide caja.ancho)
+		const x = Math.max(this.cursor + 80, this.desdeLibre(yc));
+		const largo = this.azar(160, 320);
+		this.plataformas.push({ x, y, ancho: largo });
+		this.pinchos.push({ x: x + 6, ancho: largo - 12, y: y + GROSOR_PLATAFORMA - 2, abajo: true });
+		if (conArriba) {
+			const pa = Math.min(largo - 40, ANCHO_PINCHO * (2 + Math.floor(this.rng() * 4)));
+			this.pinchos.push({ x: x + (largo - pa) / 2, ancho: pa, y });
+		}
+		// Flores: llegan al pasillo y lo recorren
+		this.linea(this.xLibre + VUELO.caja.ancho + 30, this.yLibre, x - 20, yc);
+		this.linea(x + 10, yc, x + largo - 10, yc);
+		this.yLibre = yc;
+		this.xLibre = x + largo;
+		this.cursor = x + largo + this.azar(60, 160);
+	}
+
+	// Pinchos en el piso: hay que volar por arriba
+	tramoVueloSuelo() {
+		const largo = this.azar(180, 420);
+		const techo = MUNDO.pisoY - ALTO_PINCHO - 10 - VUELO.caja.alto / 2; // centro más bajo sin tocarlos
+		const yc = Math.min(this.yLibre, techo - this.azar(0, 60));
+		const x = Math.max(this.cursor + 60, this.desdeLibre(yc));
+		const ancho = Math.round(largo / ANCHO_PINCHO) * ANCHO_PINCHO;
+		this.pinchos.push({ x, ancho, y: MUNDO.pisoY });
+		this.linea(this.xLibre + VUELO.caja.ancho + 30, this.yLibre, x, yc);
+		const n = Math.max(2, Math.round(ancho / (1000 / this.dif.flores)));
+		this.arco(x + 10, yc, n, (ancho - 20) / Math.max(1, n - 1), 0);
+		this.yLibre = yc;
+		this.xLibre = x + ancho;
+		this.cursor = x + ancho + 80;
 	}
 
 	// Fin del tramo final: piso llano y la pluma del Rocanón
@@ -254,8 +391,8 @@ export class Mundo {
 
 	nuevoObjeto(x, y) {
 		if (this.nivel === 0) return { x, y, tipo: 'tela', fase: this.rng() * 6 };
-		// Tramo final: flores de todos los colores, solo dan puntos
-		if (this.nivel === 8) return { x, y, tipo: 'flor', color: Math.floor(this.rng() * COLORES.length), fase: this.rng() * 6 };
+		// Tramo final y vuelo: flores de todos los colores
+		if (this.nivel >= 8) return { x, y, tipo: 'flor', color: Math.floor(this.rng() * COLORES.length), fase: this.rng() * 6 };
 		const objetivo = this.nivel - 1;
 		let color = objetivo;
 		if (this.rng() > this.dif.objetivo) {

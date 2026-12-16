@@ -9,12 +9,13 @@
 //        El puntaje y el nivel NO los manda el juego: salen de repetir la partida (verificar-partida.js).
 // Los errores son { error: "<código>", mensaje: "<texto en castellano>" }.
 //
+// nivel (caperucita): 0 tutorial, 1 a 7 colores, 8 tramo final, 9 + (día − 1) volando con el Rocanón.
 // Privacidad: en el ranking solo se guarda juego, apodo, puntaje, nivel y fecha. Una partida guarda su id al azar,
 // la semilla, la hora en que empezó y si ya se usó (nada de quien juega), y se borra al día siguiente.
 // La IP no se guarda: para los límites de envíos se usa un hash de la IP que cambia cada día, y solo vive en
 // el contador del rate limiter.
 import { validarApodo } from '../public/jugar/caperucita/apodos.js';
-import { puntajeMaximo, NIVEL_TERMINADO } from '../public/jugar/caperucita/puntaje-maximo.js';
+import { puntajeMaximo, NIVEL_INICIAL_MAX } from '../public/jugar/caperucita/puntaje-maximo.js';
 import { verificarPartida, EVENTOS_MAX } from '../public/jugar/caperucita/verificar-partida.js';
 
 // ---------- Tipos mínimos del runtime (para no sumar dependencias) ----------
@@ -50,7 +51,7 @@ const JUEGOS: Record<string, { maximo: (nivel: number) => number; verificar: Ver
 };
 
 const TOP = 20;
-const CUERPO_MAX = 512 * 1024; // bytes: una partida completa anota unos pocos miles de eventos (~50 KB)
+const CUERPO_MAX = 1024 * 1024; // bytes: una partida completa anota unos pocos miles de eventos (~50 KB); el vuelo, más
 const PARTIDA_VIGENCIA = 12 * 3600 * 1000; // una partida se puede guardar hasta 12 h después de empezar
 const PARTIDA_BORRADO = 24 * 3600 * 1000; // y se borra de la base al día siguiente
 const ACCION_TURNSTILE = 'ranking'; // la misma que pone el juego al dibujar el widget
@@ -206,8 +207,8 @@ function validar(c: Record<string, unknown>): Envio | { error: string; codigo?: 
 	const { juego, partida, nivelInicial, eventos, apodo, token } = c;
 	if (typeof juego !== 'string' || !(juego in JUEGOS)) return { error: '"juego" falta o no tiene ranking.' };
 	if (typeof partida !== 'string' || !UUID.test(partida)) return { error: '"partida" falta o no es válida.' };
-	if (typeof nivelInicial !== 'number' || !Number.isInteger(nivelInicial) || nivelInicial < 0 || nivelInicial >= NIVEL_TERMINADO)
-		return { error: `"nivelInicial" tiene que ser un entero de 0 a ${NIVEL_TERMINADO - 1}.` };
+	if (typeof nivelInicial !== 'number' || !Number.isInteger(nivelInicial) || nivelInicial < 0 || nivelInicial > NIVEL_INICIAL_MAX)
+		return { error: `"nivelInicial" tiene que ser un entero de 0 a ${NIVEL_INICIAL_MAX}.` };
 	if (!Array.isArray(eventos) || eventos.length === 0 || eventos.length > JUEGOS[juego].eventosMax)
 		return { error: '"eventos" tiene que ser la lista de lo que pasó en la partida.' };
 	// Apodo libre: largo, caracteres, números y palabras feas (apodos.js y palabras-prohibidas.js)

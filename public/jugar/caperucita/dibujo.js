@@ -1,6 +1,6 @@
 // Dibujo del mundo en el canvas. Lo que se repite (cielo, colinas, textura del piso) se pre-dibuja
 // una vez en canvas aparte; en cada cuadro solo se copian pedazos.
-import { MUNDO, PERSONAJE, ROCANON, FONDOS } from './config.js';
+import { MUNDO, PERSONAJE, ROCANON, FONDOS, VUELO } from './config.js';
 import { ALTO_PINCHO, ANCHO_PINCHO, GROSOR_PLATAFORMA } from './mundo.js';
 
 const CONTORNO = '#3b2a14';
@@ -197,14 +197,16 @@ export function crearDibujo(ctx, recursos) {
 		ctx.lineJoin = 'round';
 		for (const p of mundo.pinchos) {
 			if (p.x > camX + ancho + 40 || p.x + p.ancho < camX - 40) continue;
-			const n = Math.round(p.ancho / ANCHO_PINCHO) * 2;
+			const n = Math.max(1, Math.round(p.ancho / ANCHO_PINCHO)) * 2;
 			const w = p.ancho / n;
+			// Hacia arriba (en el piso o arriba de una viga) o hacia abajo (colgando de una viga, en el vuelo)
+			const s = p.abajo ? -1 : 1;
 			ctx.beginPath();
 			for (let i = 0; i < n; i++) {
 				const x = p.x + i * w;
-				ctx.moveTo(x, p.y - 2);
-				ctx.lineTo(x + w / 2, p.y - ALTO_PINCHO);
-				ctx.lineTo(x + w, p.y - 2);
+				ctx.moveTo(x, p.y - 2 * s);
+				ctx.lineTo(x + w / 2, p.y - ALTO_PINCHO * s);
+				ctx.lineTo(x + w, p.y - 2 * s);
 			}
 			ctx.fillStyle = '#b8b2c4';
 			ctx.fill();
@@ -351,6 +353,28 @@ export function crearDibujo(ctx, recursos) {
 		sprite(fuente, sheet, c.cuadro, anim.ancla, c.x - camX, c.y + (c.saltito || 0), esc);
 	}
 
+	// Volando: Regina abrazada al Rocanón, con su centro (VUELO.ancla) en (c.x, c.y). Se inclina según suba o baje.
+	function vuelo(c, camX, t, escala) {
+		const sheet = recursos.rocanon.con_regina;
+		const fuente = sheet.tintes.get('arcoiris') || sheet.img;
+		const x = c.x - camX, y = c.y;
+		if (c.poder > 0) {
+			const g = ctx.createRadialGradient(x, y, 14, x, y, 80);
+			g.addColorStop(0, `hsla(${(t * 300) % 360}, 95%, 70%, .55)`);
+			g.addColorStop(1, `hsla(${(t * 300 + 120) % 360}, 95%, 70%, 0)`);
+			ctx.fillStyle = g;
+			ctx.beginPath();
+			ctx.arc(x, y, 80, 0, Math.PI * 2);
+			ctx.fill();
+		}
+		const cuadro = Math.floor(t * sheet.fps) % sheet.cuadros;
+		ctx.save();
+		ctx.translate(x, y);
+		ctx.rotate(Math.max(-0.25, Math.min(0.25, (c.vy / VUELO.subida) * 0.18)));
+		sprite(fuente, sheet, cuadro, VUELO.ancla, 0, 0, escala);
+		ctx.restore();
+	}
+
 	// El Rocanón solo (llega desde la derecha: mira a la izquierda) o con Regina arriba (se van a la derecha)
 	function rocanon(r, camX, t) {
 		const sheet = recursos.rocanon[r.sheet];
@@ -402,9 +426,9 @@ export function crearDibujo(ctx, recursos) {
 		const b = c.caja();
 		ctx.strokeRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
 		ctx.strokeStyle = 'blue';
-		for (const p of mundo.pinchos) ctx.strokeRect(p.x + 4, p.y - ALTO_PINCHO + 6, p.ancho - 8, ALTO_PINCHO - 6);
+		for (const p of mundo.pinchos) ctx.strokeRect(p.x + 4, p.abajo ? p.y : p.y - ALTO_PINCHO + 6, p.ancho - 8, ALTO_PINCHO - 6);
 		ctx.restore();
 	}
 
-	return { fondo, piso, pinchos, plataformas, objetos, regina, rocanon, particulas, cajas };
+	return { fondo, piso, pinchos, plataformas, objetos, regina, vuelo, rocanon, particulas, cajas };
 }

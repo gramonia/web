@@ -25,6 +25,7 @@
 			<div class="hud-centro">
 				<div id="arcoiris" aria-label="Colores conseguidos"></div>
 				<div id="puntos" class="pastilla chica">0</div>
+				<div id="dia" class="pastilla chica" hidden aria-live="polite"></div>
 			</div>
 			<div class="hud-der">
 				<button id="b-pausa" class="redondo" type="button" aria-label="Pausa" title="Pausa (P)">❚❚</button>
@@ -50,6 +51,7 @@
 				<p class="ayuda girar">Con el celu acostado se ve mejor.</p>
 				<p id="inicio-record" class="ayuda"></p>
 				<div class="acciones-pantalla">
+					<button id="b-volar" class="boton" type="button" hidden>🔥 Volar con el Rocanón</button>
 					<button id="b-ranking" class="boton" type="button">🏆 Ranking</button>
 					<button id="b-de-cero" class="boton claro" type="button" hidden>Empezar de cero</button>
 					<a class="boton claro" href="/juegos/">Volver a Gramonia</a>
@@ -75,20 +77,6 @@
 				<div id="gameover-ranking" data-sin-salto hidden></div>
 				<div class="acciones-pantalla">
 					<button id="b-reintentar" class="boton" type="button">Reintentar</button>
-					<a class="boton claro" href="/juegos/">Volver a Gramonia</a>
-				</div>
-			</div>
-		</section>
-
-		<section id="p-final" class="pantalla" hidden>
-			<div class="cartel">
-				<h2>¡Lo lograste!</h2>
-				<img id="final-regina" src="/img/personajes/regina/final.webp" alt="Regina con su caperuza de todos los colores" width="162" height="300" />
-				<p class="bajada">Regina juntó las flores de los siete colores, encontró la pluma, su caperuza se volvió de todos los colores y se fue volando con el Rocanón.</p>
-				<p id="final-puntos" class="ayuda"></p>
-				<div id="final-ranking" data-sin-salto hidden></div>
-				<div class="acciones-pantalla">
-					<button id="b-otra-vez" class="boton" type="button">Volver a jugar</button>
 					<a class="boton claro" href="/juegos/">Volver a Gramonia</a>
 				</div>
 			</div>

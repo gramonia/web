@@ -286,6 +286,7 @@ h2 { font-size: clamp(26px, 5vw, 40px); }
 .ranking-tabla tr.resaltada td { background: #fff3c4; }
 .caperuza-icono { display: inline-flex; vertical-align: middle; }
 .caperuza-icono svg { display: block; }
+.dia-ranking { margin-left: 6px; font-size: 13px; white-space: nowrap; }
 
 /* Pantallas bajas con el formulario: sin la imagen, para que entre todo */
 @media (max-height: 430px) {

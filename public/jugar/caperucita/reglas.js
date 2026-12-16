@@ -1,13 +1,17 @@
 // Reglas de puntos, vidas y bonus. Las usan el juego (principal.js) y el Worker (verificar-partida.js), así el
 // puntaje sale igual en los dos lados. Solo cambian el estado; los sonidos, brillos y avisos van en principal.js.
 //
-// Estado `e`: { nivel, nivelInicial, puntos, contador, vidas, vidasPorPuntos, racha, perdioEnNivel, perdioEnPartida }
-//   contador        flores objetivo (o telas) del nivel actual
+// Estado `e`: { nivel, nivelInicial, puntos, contador, vidas, vidasPorPuntos, racha, perdioEnNivel, perdioEnPartida,
+//               pluma, fase }
+//   contador        flores objetivo (o telas) del nivel actual; en el vuelo, flores hasta el próximo cambio de cielo
 //   vidasPorPuntos  cuántas veces se pasó de PUNTOS.vidaCada
 //   racha           flores (o telas) seguidas sin perder un corazón
-import { VIDAS, PUNTOS, BONUS } from './config.js';
+//   pluma           si ya agarró la pluma del Rocanón
+//   fase            en el vuelo: cuántas veces cambió el cielo (día, tarde, noche, día…)
+import { VIDAS, PUNTOS, BONUS, VUELO } from './config.js';
 
 const TRAMO_FINAL = 8;
+const FASES = VUELO.fases.length;
 
 export function nuevoEstado(nivelInicial) {
 	return {
@@ -20,7 +24,33 @@ export function nuevoEstado(nivelInicial) {
 		racha: 0,
 		perdioEnNivel: false,
 		perdioEnPartida: false,
+		pluma: false,
+		fase: 0,
 	};
+}
+
+// Día del vuelo (empieza en 1; suma uno cada vez que pasa de noche a día) y fase del cielo (0 día, 1 tarde, 2 noche)
+export const diaDeVuelo = (e) => 1 + Math.floor(e.fase / FASES);
+export const faseDelCielo = (e) => e.fase % FASES;
+
+// Hasta dónde llegó, para el ranking: 0 tutorial, 1..7 colores, 8 tramo final, 9 + (día − 1) volando
+export const nivelAlcanzado = (e) => (e.nivel === VUELO.nivel ? 8 + diaDeVuelo(e) : e.pluma ? VUELO.nivel : e.nivel);
+
+// Después de la pluma: empieza el vuelo
+export function empezarVuelo(e) {
+	e.nivel = VUELO.nivel;
+	e.contador = 0;
+	e.fase = 0;
+	e.perdioEnNivel = false;
+}
+
+// En el vuelo, cada VUELO.floresPorFase flores cambia el cielo
+function revisarFase(e) {
+	if (e.nivel !== VUELO.nivel) return;
+	while (e.contador >= VUELO.floresPorFase) {
+		e.contador -= VUELO.floresPorFase;
+		e.fase++;
+	}
 }
 
 // Agarró el objeto `o` (x = 2 con la flor de fuego). Devuelve qué pasó, para los efectos:
@@ -28,7 +58,8 @@ export function nuevoEstado(nivelInicial) {
 export function tomarObjeto(e, o, x = 1) {
 	const r = { tipo: o.tipo };
 	if (o.tipo === 'tela' || o.tipo === 'flor') {
-		const objetivo = o.tipo === 'tela' || o.color === e.nivel - 1;
+		// En el vuelo, todas las flores cuentan
+		const objetivo = o.tipo === 'tela' || e.nivel === VUELO.nivel || o.color === e.nivel - 1;
 		if (objetivo) {
 			e.contador += x;
 			e.puntos += (o.tipo === 'tela' ? PUNTOS.tela : PUNTOS.objetivo) * x;
@@ -47,6 +78,7 @@ export function tomarObjeto(e, o, x = 1) {
 			r.vida = true;
 		} else r.bonusCorazon = darBonusCorazon(e);
 	} else if (o.tipo === 'pluma') {
+		e.pluma = true;
 		e.puntos += PUNTOS.pluma;
 		r.bonusNivel = bonusNivel(e);
 		if (e.nivelInicial === 0 && !e.perdioEnPartida) {
@@ -54,6 +86,7 @@ export function tomarObjeto(e, o, x = 1) {
 			r.perfecta = true;
 		}
 	}
+	revisarFase(e);
 	return r;
 }
 
@@ -103,5 +136,12 @@ export function premiosPorPuntos(e, activo) {
 			premios.push({ vida: true, marca: e.vidasPorPuntos * PUNTOS.vidaCada });
 		} else premios.push({ ...darBonusCorazon(e), marca: e.vidasPorPuntos * PUNTOS.vidaCada });
 	}
+	revisarFase(e);
 	return premios;
+}
+
+// Solo para el modo de prueba (tecla F): suma flores al contador
+export function sumarFlores(e, n) {
+	e.contador += n;
+	revisarFase(e);
 }

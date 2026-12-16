@@ -19,7 +19,8 @@
 //   máximo(k)      = objetivo + otras + corazones + rachas + BONUS.nivelSinDano
 //
 //   máximo(N) = Σ máximo(k) para k = 0..min(N, 8)
-//               + PUNTOS.pluma + BONUS.partidaPerfecta si N = 9 (terminado)
+//               + PUNTOS.pluma + BONUS.partidaPerfecta si N ≥ 9 (agarró la pluma)
+//               + (N − 8) · díaDeVuelo si N ≥ 9 (volando: N = 8 + día)
 //               + 10 % del total: cada PUNTOS.vidaCada puntos con todos los corazones, en el tramo final, da
 //                 PUNTOS.bonusCorazon · 10 puntos (holgado: es como mucho eso)
 //
@@ -30,12 +31,26 @@
 // - Un tramo del generador mide al menos TRAMO_MIN unidades, y en cada uno puede aparecer un corazón.
 // Quien evite a propósito las flores objetivo para quedarse juntando otras puede pasarse del límite:
 // ese puntaje se rechaza.
-import { DIFICULTAD, PUNTOS, BONUS, PODER, META_TELA, META_FLORES, TRAMO_FINAL } from './config.js';
+import { DIFICULTAD, PUNTOS, BONUS, PODER, META_TELA, META_FLORES, TRAMO_FINAL, VUELO } from './config.js';
 
 export const HOLGURA = 4;
 const TRAMO_MIN = 220; // el tramo más corto del generador (tramoLlano: 220 a 420)
 const ULTIMO_NIVEL_JUGABLE = 8; // tramo final
-export const NIVEL_TERMINADO = 9;
+export const NIVEL_TERMINADO = 9; // agarró la pluma (día 1 del vuelo)
+export const NIVEL_INICIAL_MAX = VUELO.nivel; // se puede empezar directo en el vuelo
+
+// Un día de vuelo (día, tarde y noche):
+//   flores    3 · VUELO.floresPorFase flores contadas, a PUNTOS.objetivo cada una (con la flor de fuego valen doble,
+//             pero también cuentan doble para el cielo: los puntos por flor contada son los mismos)
+//   rachas    como mucho una cada BONUS.cadaFlores flores
+//   corazones el recorrido de un día si se pierde 3 de cada 4 flores (HOLGURA), con un corazón por tramo posible
+export function maximoDelDia() {
+	const d = DIFICULTAD[VUELO.nivel];
+	const flores = VUELO.fases.length * VUELO.floresPorFase;
+	const recorrido = (HOLGURA * flores * 1000) / d.flores;
+	const corazones = (recorrido * d.corazon) / TRAMO_MIN;
+	return Math.ceil(flores * PUNTOS.objetivo + ((flores + corazones) / BONUS.cadaFlores) * BONUS.racha + corazones * PUNTOS.corazon);
+}
 
 export function maximoDelNivel(k) {
 	const d = DIFICULTAD[k];
@@ -68,6 +83,6 @@ export function maximoDelNivel(k) {
 export function puntajeMaximo(nivel) {
 	let total = 0;
 	for (let k = 0; k <= Math.min(nivel, ULTIMO_NIVEL_JUGABLE); k++) total += maximoDelNivel(k);
-	if (nivel === NIVEL_TERMINADO) total += PUNTOS.pluma + BONUS.partidaPerfecta;
+	if (nivel >= NIVEL_TERMINADO) total += PUNTOS.pluma + BONUS.partidaPerfecta + (nivel - 8) * maximoDelDia();
 	return Math.ceil(total * 1.1);
 }
