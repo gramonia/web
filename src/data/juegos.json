@@ -1,5 +1,16 @@
 [
   {
+    "nombre": "Candela y las flores del arcoíris",
+    "slug": "caperucita",
+    "descripcion": "Candela corre por Gramonia juntando flores de los siete colores para teñir su caperuza. Si completa el arcoíris, aparece la pluma del Rocanón.",
+    "portada": "/img/juegos/caperucita.webp",
+    "tipo": "Correr y saltar",
+    "requisitos": "Se juega en el navegador, en compu o celular",
+    "plataformas": {
+      "local": "/jugar/caperucita/"
+    }
+  },
+  {
     "nombre": "Gramonia a Color",
     "slug": "color",
     "descripcion": "Una mañana Gramonia amaneció en blanco y negro: Mututu se llevó sus colores. Gobi, el más chiquito de los Lobos guardianes, te pide ayuda para devolvérselos.",

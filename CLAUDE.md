@@ -27,9 +27,11 @@ src/
 public/
   img/                     # Imágenes del sitio y portadas
   juegos/<slug>/           # Builds web descargados en el prebuild. NO se versionan (.gitignore)
+  jugar/<slug>/            # Juegos web hechos acá (HTML + JS, sin build). Sí se versionan. Ver README.md
 cuentos/                   # Copia en Markdown de cada cuento de Substack (frontmatter: titulo, subtitulo, resumen, fecha, slug, url, autores, portada)
 scripts/
   descargar-juegos.mjs     # Prebuild: baja y descomprime los builds web de los Releases
+  sprites-caperucita.mjs   # Genera los sprites del juego Caperucita a partir del arte original
 .github/workflows/
   rebuild-semanal.yml      # Llama al Deploy Hook de Cloudflare (secreto CF_DEPLOY_HOOK)
 ```
@@ -56,11 +58,12 @@ Array de juegos. Cada juego lleva solo las plataformas que tiene:
 - `requisitos` (opcional, string): requisitos para jugar ("Android 7 o más"). Va al pie de la tarjeta.
 - `estado` (opcional, string): aviso destacado al lado del tipo ("En desarrollo").
 - `plataformas.web` (opcional, string): URL de un zip con el build web. Un solo build por juego.
+- `plataformas.local` (opcional, string): ruta de un juego web que vive en este repo (`public/jugar/<slug>/`), por ejemplo `/jugar/caperucita/`. Muestra el botón "Jugar" sin pasar por el prebuild.
 - `plataformas.playStore` (opcional, string): link a la ficha de Google Play.
 - `plataformas.apk` (opcional, lista): uno o más APK descargables, cada uno con `etiqueta` (texto del botón) y `url`. Sirve para variantes (versiones, arquitecturas, demo/completo).
 - Dos juegos que salen del mismo Release son dos entradas distintas, cada una apuntando a su archivo.
 - Preferir links `releases/latest/download/<archivo>` con nombre de archivo fijo: así no hay que tocar el JSON en cada versión. Requiere repos públicos.
-- La página de juegos muestra un botón por plataforma presente: "Jugar" (web), "Google Play", y uno por cada APK.
+- La página de juegos muestra un botón por plataforma presente: "Jugar" (web o local), "Google Play", y uno por cada APK.
 - No inventar campos sin actualizar este archivo.
 
 ## Juegos web: cómo llegan al sitio
