@@ -137,6 +137,9 @@ export const TRAMO_FINAL = { distancia: 19000 };
 // ---------- Vuelo con el Rocanón (nivel 9) ----------
 // Después de la pluma, Regina sigue volando abrazada al Rocanón. No termina: solo se acaba sin corazones.
 // Cada `floresPorFase` flores cambia el cielo (día → tarde → noche) y al amanecer suma un día.
+// Cada `diasPorEscenario` días cambia el escenario, en el orden de `escenarios`; después del último vuelve al
+// primero. Para sumar un escenario: sus tres fondos en img/fondos.json (scripts/sprites-caperucita.mjs) y una
+// entrada en `escenarios`, en el lugar de la fila que le toque.
 //  velocidad, aumento, cada, maxima   la velocidad crece `aumento` cada `cada` unidades recorridas, hasta `maxima`
 //  subida          velocidad vertical (unidades/s) al tocar arriba o abajo; `aceleracion`, qué tan rápido llega a ella
 //  escala          tamaño del dibujo (el del final es ROCANON.escalaMontada); `ancla`: centro del cuerpo en el cuadro
@@ -151,11 +154,17 @@ export const VUELO = {
 	caja: { ancho: 80, alto: 54 },
 	arranque: 1.2,
 	cadaPoder: 9000,
-	floresPorFase: 200,
+	floresPorFase: 250,
 	fases: [
-		{ fondo: 'fondo_dia', icono: '☀️', aviso: '¡Amaneció!' },
-		{ fondo: 'fondo_tarde', icono: '🌇', aviso: '¡Cae la tarde!' },
-		{ fondo: 'fondo_noche', icono: '🌙', aviso: '¡Llegó la noche!' },
+		{ icono: '☀️', aviso: '¡Amaneció!' },
+		{ icono: '🌇', aviso: '¡Cae la tarde!' },
+		{ icono: '🌙', aviso: '¡Llegó la noche!' },
+	],
+	diasPorEscenario: 2,
+	// fondos: día, tarde y noche
+	escenarios: [
+		{ aviso: '¡Llegaron al desierto!', fondos: ['desierto_dia', 'desierto_tarde', 'desierto_noche'] },
+		{ aviso: '¡De vuelta a la pradera!', fondos: ['fondo_dia', 'fondo_tarde', 'fondo_noche'] },
 	],
 };
 

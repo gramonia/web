@@ -7,7 +7,7 @@ import { crearDibujo } from './dibujo.js';
 import { crearEntrada } from './entrada.js';
 import { activarAudio, alternarSilencio, estaSilenciado, sonidos, tocarMusica, pausarMusica, seguirMusica, pararMusica } from './sonido.js';
 import { leerProgreso, guardarNivel, guardarRecord, guardarCompleto } from './guardado.js';
-import { nuevoEstado, tomarObjeto, perderCorazon, pasarDeNivel, premiosPorPuntos, empezarVuelo, diaDeVuelo, faseDelCielo, sumarFlores } from './reglas.js';
+import { nuevoEstado, tomarObjeto, perderCorazon, pasarDeNivel, premiosPorPuntos, empezarVuelo, diaDeVuelo, faseDelCielo, escenarioDeVuelo, sumarFlores } from './reglas.js';
 import { ofrecerGuardado, mostrarTop, prepararPartida, tomarPartida } from './ranking.js';
 
 const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
@@ -202,13 +202,16 @@ function actualizarHud() {
 	hud.puntos.textContent = `${juego.puntos} pts`;
 }
 
-// Vuelo: cada VUELO.floresPorFase flores cambia el cielo (día → tarde → noche) y al amanecer suma un día
+// Vuelo: cada VUELO.floresPorFase flores cambia el cielo (día → tarde → noche) y al amanecer suma un día.
+// Cada VUELO.diasPorEscenario días, al amanecer, cambia también el escenario.
 function avisarFase() {
 	if (juego.fase === juego.faseVista) return;
 	juego.faseVista = juego.fase;
 	const f = VUELO.fases[faseDelCielo(juego)];
 	const dia = diaDeVuelo(juego);
-	if (faseDelCielo(juego) === 0) aviso(`${f.icono} ${f.aviso} Día ${dia}`, `¡Ya van ${dia} días volando con el Rocanón!`, 2.6);
+	const nuevoEscenario = faseDelCielo(juego) === 0 && (dia - 1) % VUELO.diasPorEscenario === 0;
+	if (nuevoEscenario) aviso(`${f.icono} ${VUELO.escenarios[escenarioDeVuelo(juego)].aviso}`, `Día ${dia}: ¡ya van ${dia} días volando con el Rocanón!`, 3);
+	else if (faseDelCielo(juego) === 0) aviso(`${f.icono} ${f.aviso} Día ${dia}`, `¡Ya van ${dia} días volando con el Rocanón!`, 2.6);
 	else aviso(`${f.icono} ${f.aviso}`, `${VUELO.floresPorFase} flores más y cambia el cielo.`, 2.2);
 	sonidos.festejo();
 	brillos(regina.x, regina.y, '#f6b73c', 18);
@@ -956,7 +959,7 @@ function dibujar() {
 	}
 	ctx.setTransform(dpr * escala, 0, 0, dpr * escala, dpr * sx, dpr * (offY + sy));
 	const camX = juego.camX;
-	const fondo = enVuelo() ? VUELO.fases[faseDelCielo(juego)].fondo : FONDOS.porNivel[juego.nivel];
+	const fondo = enVuelo() ? VUELO.escenarios[escenarioDeVuelo(juego)].fondos[faseDelCielo(juego)] : FONDOS.porNivel[juego.nivel];
 	dibujo.fondo(camX, { ancho, alto: cssH / escala, top: -offY / escala }, fondo, juego.t);
 	if (!juego.mundo) return;
 	dibujo.plataformas(juego.mundo, camX, ancho);

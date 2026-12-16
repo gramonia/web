@@ -16,5 +16,23 @@
 		"ancho": 1280,
 		"alto": 360,
 		"cielo": "rgb(70,89,134)"
+	},
+	"desierto_dia": {
+		"imagen": "desierto_dia.webp",
+		"ancho": 1280,
+		"alto": 360,
+		"cielo": "rgb(207,201,203)"
+	},
+	"desierto_tarde": {
+		"imagen": "desierto_tarde.webp",
+		"ancho": 1280,
+		"alto": 360,
+		"cielo": "rgb(230,202,165)"
+	},
+	"desierto_noche": {
+		"imagen": "desierto_noche.webp",
+		"ancho": 1280,
+		"alto": 360,
+		"cielo": "rgb(22,36,61)"
 	}
 }
