@@ -18,8 +18,32 @@
 	"pluma": {
 		"imagen": "pluma.webp",
 		"mascara": null,
-		"ancho": 112,
+		"ancho": 110,
 		"alto": 140,
+		"cuadros": 1,
+		"fps": null
+	},
+	"flor_fuego": {
+		"imagen": "flor_fuego.webp",
+		"mascara": null,
+		"ancho": 79,
+		"alto": 120,
+		"cuadros": 1,
+		"fps": null
+	},
+	"flor_acuarela": {
+		"imagen": "flor_acuarela.webp",
+		"mascara": null,
+		"ancho": 94,
+		"alto": 110,
+		"cuadros": 1,
+		"fps": null
+	},
+	"corazon": {
+		"imagen": "corazon.webp",
+		"mascara": null,
+		"ancho": 82,
+		"alto": 72,
 		"cuadros": 1,
 		"fps": null
 	}

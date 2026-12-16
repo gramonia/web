@@ -51,7 +51,9 @@ const FRANJA_SOMBRA = 0.8;
 const esSombra = (px, i) => Math.min(px[i], px[i + 1], px[i + 2]) > 150 && Math.max(px[i], px[i + 1], px[i + 2]) - Math.min(px[i], px[i + 1], px[i + 2]) < 28;
 
 // Saca el fondo claro conectado a los bordes. Devuelve el cuadro con alfa.
-function sacarFondo(c) {
+// huecos: también borra zonas de fondo encerradas (por ejemplo, entre las patas del Rocanón)
+// si son grandes; los brillos chicos (ojos, lunares) quedan.
+function sacarFondo(c, { huecos = false } = {}) {
 	const { ancho, alto, px } = c;
 	const fondo = new Uint8Array(ancho * alto);
 	const pila = [];
@@ -71,6 +73,24 @@ function sacarFondo(c) {
 		if (x < ancho - 1) empujar(x + 1, y);
 		if (y > 0) empujar(x, y - 1);
 		if (y < alto - 1) empujar(x, y + 1);
+	}
+	if (huecos) {
+		const minimo = ancho * alto * 0.0015;
+		const visto = new Uint8Array(ancho * alto);
+		for (let k0 = 0; k0 < ancho * alto; k0++) {
+			if (fondo[k0] || visto[k0] || !esFondo(px, k0 * 4)) continue;
+			const zona = [k0];
+			visto[k0] = 1;
+			for (let j = 0; j < zona.length; j++) {
+				const k = zona[j], x = k % ancho;
+				for (const v of [x > 0 ? k - 1 : -1, x < ancho - 1 ? k + 1 : -1, k - ancho, k + ancho]) {
+					if (v < 0 || v >= ancho * alto || visto[v] || fondo[v] || !esFondo(px, v * 4)) continue;
+					visto[v] = 1;
+					zona.push(v);
+				}
+			}
+			if (zona.length >= minimo) for (const k of zona) fondo[k] = 1;
+		}
 	}
 	// Sombras grises clarísimas en el piso y destellos sueltos: componentes chicas y claras pegadas al fondo
 	for (let k = 0; k < ancho * alto; k++) {
@@ -223,7 +243,7 @@ async function armarSheet(cuadrosRGBA, mascaras, cj, escala, calidad = 88) {
 
 const existe = (f) => access(f).then(() => true, () => false);
 
-async function procesar({ archivos, animado = false, cada = 1, conMascara = false, umbrales, escala, alto, salida, nombre, fps, calidad, crudo = false }) {
+async function procesar({ archivos, animado = false, cada = 1, conMascara = false, umbrales, escala, alto, salida, nombre, fps, calidad, crudo = false, huecos = false }) {
 	// Si falta algún original, se saltea y queda lo que ya se había generado
 	for (const a of archivos) {
 		if (!(await existe(a))) {
@@ -233,7 +253,7 @@ async function procesar({ archivos, animado = false, cada = 1, conMascara = fals
 	}
 	let cuadros = [];
 	for (const a of archivos) cuadros.push(...(await cargar(a, { animado })));
-	cuadros = cuadros.filter((_, i) => i % cada === 0).map(sacarFondo);
+	cuadros = cuadros.filter((_, i) => i % cada === 0).map((c) => sacarFondo(c, { huecos }));
 	const cj = caja(cuadros);
 	cj.x = Math.max(0, cj.x - 2); cj.y = Math.max(0, cj.y - 2);
 	cj.ancho = Math.min(cuadros[0].ancho - cj.x, cj.ancho + 4); cj.alto = Math.min(cuadros[0].alto - cj.y, cj.alto + 4);
@@ -271,13 +291,28 @@ const frenteCap = await procesar({ archivos: [P('candela_caperuza_frente.jpeg')]
 // (la capa sobre los hombros tiene más sombra que en las otras imágenes: umbral más bajo)
 const triste = await procesar({ archivos: [P('candela_triste.jpeg')], alto: Math.round(altoFigura * 1.08), conMascara: true, umbrales: { luzMin: 118, grisMax: 58 }, salida: dirCandela, nombre: 'triste' });
 
-// 3) Rocanón volando
+// Llorando sin caperuza (nivel 0) y la imagen final, con la caperuza violeta
+const llorando = await procesar({ archivos: [P('candela_llorando.jpeg')], alto: altoFigura, salida: dirCandela, nombre: 'llorando' });
+const final = await procesar({ archivos: [P('candela_caperuza_violeta.jpeg')], alto: 300, salida: dirCandela, nombre: 'final' });
+
+// 3) Rocanón volando, y Candela montada en el Rocanón (cuando se van volando al final)
 const rocanon = await procesar({ archivos: [P('rocanon_animado.gif')], animado: true, cada: 2, alto: 220, calidad: 72, salida: dirRocanon, nombre: 'volando', fps: 12 });
+const montada = await procesar({ archivos: [P('candela_rocanon.gif')], animado: true, cada: 3, alto: 240, calidad: 72, salida: dirRocanon, nombre: 'con_candela', fps: 10 });
+// Final: el Rocanón y Candela abrazados, y Candela subiéndose (un cuadro cada uno, parados en el piso)
+const abrazo = await procesar({ archivos: [P('rocanon_abrazo.jpeg')], alto: 320, salida: dirRocanon, nombre: 'abrazo', huecos: true });
+const subiendo = await procesar({ archivos: [P('candela_sube_rocanon.jpeg')], alto: 320, salida: dirRocanon, nombre: 'subiendo', huecos: true });
 
 // 4) Objetos
 const flor = await procesar({ archivos: [O('flor_lila.jpeg')], alto: 96, salida: dirJuego, nombre: 'flor' });
 const tela = await procesar({ archivos: [O('tela_blanca.jpeg')], alto: 80, salida: dirJuego, nombre: 'tela' });
-const pluma = await procesar({ archivos: [O('pluma_rocanon.jpeg')], alto: 140, salida: dirJuego, nombre: 'pluma' });
+// La pluma del final es la de fuego (antes era pluma_rocanon.jpeg)
+const pluma = await procesar({ archivos: [O('pluma_fuego.png')], alto: 140, salida: dirJuego, nombre: 'pluma' });
+// Flor en acuarela (amarilla): el juego le cambia el color a los pétalos para los siete colores
+const florAcuarela = await procesar({ archivos: [O('flor_acuarela.jpeg')], alto: 110, salida: dirJuego, nombre: 'flor_acuarela' });
+// Corazón en acuarela
+const corazon = await procesar({ archivos: [O('corazon.jpeg')], alto: 72, salida: dirJuego, nombre: 'corazon' });
+// Flor de fuego multicolor: da unos segundos de inmortalidad
+const florFuego = await procesar({ archivos: [O('flor_fuego.png')], alto: 120, salida: dirJuego, nombre: 'flor_fuego' });
 
 // Los JSON se actualizan solo con lo que se generó; lo demás queda como estaba
 async function leerJson(f) {
@@ -288,17 +323,46 @@ async function actualizarJson(f, nuevos) {
 	for (const [k, v] of Object.entries(nuevos)) if (v) datos[k] = v.info;
 	await writeFile(f, JSON.stringify(datos, null, '\t') + '\n');
 }
-await actualizarJson(path.join(dirCandela, 'cuadros.json'), { correr, correr_caperuza: correrCap, caminar, frente, frente_caperuza: frenteCap, triste });
+await actualizarJson(path.join(dirCandela, 'cuadros.json'), { correr, correr_caperuza: correrCap, caminar, frente, frente_caperuza: frenteCap, triste, llorando, final });
 // Escala usada, para poder regenerar una sola imagen sin el resto
 {
 	const datos = await leerJson(path.join(dirCandela, 'cuadros.json'));
 	if (escGif) Object.assign(datos, { escalaGif: escGif, altoFigura });
 	await writeFile(path.join(dirCandela, 'cuadros.json'), JSON.stringify(datos, null, '\t') + '\n');
 }
-await actualizarJson(path.join(dirRocanon, 'cuadros.json'), { volando: rocanon });
-await actualizarJson(path.join(dirJuego, 'objetos.json'), { flor, tela, pluma });
+await actualizarJson(path.join(dirRocanon, 'cuadros.json'), { volando: rocanon, con_candela: montada, abrazo, subiendo });
+await actualizarJson(path.join(dirJuego, 'objetos.json'), { flor, tela, pluma, flor_fuego: florFuego, flor_acuarela: florAcuarela, corazon });
 
-// 5) Portada del juego (256×256): Candela de frente con la caperuza arcoíris, entre flores, sobre celeste
+// 5) Fondos (día, tarde, noche). Los gifs son un paneo de cámara que no cierra en loop:
+//    se usa el primer cuadro, y al lado el mismo dado vuelta, así se repite sin que se note la unión.
+//    También se guarda el color de arriba del cielo, para rellenar en pantallas verticales.
+{
+	const fondos = {};
+	for (const nombre of ['fondo_dia', 'fondo_tarde', 'fondo_noche']) {
+		const archivo = path.join(arte, 'fondos', `${nombre}.gif`);
+		if (!(await existe(archivo))) {
+			console.warn(`${nombre}: falta fondos/${nombre}.gif, se saltea`);
+			continue;
+		}
+		const cuadro = await sharp(archivo, { pages: 1 }).removeAlpha().png().toBuffer();
+		const { width: w, height: h } = await sharp(cuadro).metadata();
+		const espejo = await sharp(cuadro).flop().png().toBuffer();
+		await sharp({ create: { width: w * 2, height: h, channels: 3, background: '#000' } })
+			.composite([{ input: cuadro, left: 0, top: 0 }, { input: espejo, left: w, top: 0 }])
+			.webp({ quality: 80, effort: 6 })
+			.toFile(path.join(dirJuego, `${nombre}.webp`));
+		const { data } = await sharp(cuadro).extract({ left: 0, top: 0, width: w, height: 6 }).resize(1, 1).raw().toBuffer({ resolveWithObject: true });
+		fondos[nombre] = { imagen: `${nombre}.webp`, ancho: w * 2, alto: h, cielo: `rgb(${data[0]},${data[1]},${data[2]})` };
+		console.log(`${nombre}: ${w * 2}×${h}`);
+	}
+	if (Object.keys(fondos).length) {
+		const f = path.join(dirJuego, 'fondos.json');
+		const datos = { ...(await leerJson(f)), ...fondos };
+		await writeFile(f, JSON.stringify(datos, null, '\t') + '\n');
+	}
+}
+
+// 6) Portada del juego (256×256): Candela de frente con la caperuza arcoíris, entre flores, sobre celeste
 //    como las demás portadas. El tintado es el mismo que hace el juego (ver tintarCaperuza en sprites.js).
 const fuentePortada = await procesar({ archivos: [P('candela_caperuza_frente.jpeg')], conMascara: true, crudo: true, nombre: 'portada' });
 if (fuentePortada) {

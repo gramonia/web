@@ -6,5 +6,29 @@
 		"alto": 220,
 		"cuadros": 15,
 		"fps": 12
+	},
+	"con_candela": {
+		"imagen": "con_candela.webp",
+		"mascara": null,
+		"ancho": 358,
+		"alto": 240,
+		"cuadros": 10,
+		"fps": 10
+	},
+	"abrazo": {
+		"imagen": "abrazo.webp",
+		"mascara": null,
+		"ancho": 316,
+		"alto": 320,
+		"cuadros": 1,
+		"fps": null
+	},
+	"subiendo": {
+		"imagen": "subiendo.webp",
+		"mascara": null,
+		"ancho": 307,
+		"alto": 320,
+		"cuadros": 1,
+		"fps": null
 	}
 }
