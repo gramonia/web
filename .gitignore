@@ -8,3 +8,4 @@ dist/
 
 public/juegos/
 .dev.vars
+!.env.example
