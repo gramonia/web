@@ -5,6 +5,11 @@ import { apodoAlAzar, validarApodo, APODO } from './apodos.js';
 import { leerUltimoApodo, guardarUltimoApodo } from './guardado.js';
 
 const SIN_RED = 'No pudimos conectarnos con el ranking. ¡No pasa nada! Podés seguir jugando y probar más tarde.';
+// El juego anda sin internet (sw.js); el ranking no
+const SIN_CONEXION = 'Sin conexión, probá más tarde.';
+const sinConexion = () => navigator.onLine === false;
+// fetch falla con TypeError cuando no llega a la red (navigator.onLine a veces sigue en true)
+const mensajeSinRed = (err) => (sinConexion() || err instanceof TypeError ? SIN_CONEXION : SIN_RED);
 
 // nivel: 0 = tutorial (sin caperuza), 1 = buscando el rojo (caperuza blanca), 2..8 = caperuza del color
 // anterior (8 = violeta, tramo final), 9 en adelante = caperuza arcoíris, volando con el Rocanón (día nivel − 8)
@@ -170,7 +175,7 @@ export function ofrecerGuardado(contenedor, { registro, puntaje, alVerRanking })
 		contenedor.append(p);
 	};
 	if (!registro || registro.prueba) return nota('En el modo de prueba los puntajes no van al ranking.');
-	if (!registro.partida) return nota('Esta partida no se puede guardar en el ranking: no había conexión cuando empezó.');
+	if (!registro.partida) return nota(sinConexion() ? `${SIN_CONEXION} Esta partida no va al ranking: empezó sin internet.` : 'Esta partida no se puede guardar en el ranking: no había conexión cuando empezó.');
 
 	const guardado = leerUltimoApodo();
 	const inicial = guardado && !('error' in validarApodo(guardado)) ? guardado : sugerencia();
@@ -256,7 +261,7 @@ export function ofrecerGuardado(contenedor, { registro, puntaje, alVerRanking })
 			estado.className = 'ranking-estado error';
 		} catch (err) {
 			console.warn('Ranking:', err.message);
-			estado.textContent = SIN_RED;
+			estado.textContent = mensajeSinRed(err);
 			estado.className = 'ranking-estado error';
 		} finally {
 			if (caja.widget != null && window.turnstile) {
@@ -274,6 +279,11 @@ export async function mostrarTop({ tabla, estado }, resaltar = null) {
 	const cuerpo = tabla.tBodies[0];
 	cuerpo.replaceChildren();
 	tabla.hidden = true;
+	if (sinConexion()) {
+		estado.className = 'ayuda error';
+		estado.textContent = SIN_CONEXION;
+		return;
+	}
 	estado.className = 'ayuda';
 	estado.textContent = 'Cargando…';
 	let lista;
@@ -282,7 +292,7 @@ export async function mostrarTop({ tabla, estado }, resaltar = null) {
 	} catch (err) {
 		console.warn('Ranking:', err.message);
 		estado.className = 'ayuda error';
-		estado.textContent = SIN_RED;
+		estado.textContent = mensajeSinRed(err);
 		return;
 	}
 	if (!lista.length) {
