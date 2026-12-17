@@ -4,7 +4,7 @@ import {
 	nuevoEstado, tomarObjeto, perderCorazon, pasarDeNivel, premiosPorPuntos, empezarVuelo, sumarFlores,
 	diaDeVuelo, faseDelCielo, escenarioDeVuelo, nivelAlcanzado, velocidadActualDeVuelo,
 } from '../public/jugar/caperucita/reglas.js';
-import { PUNTOS, BONUS, VIDAS, VUELO } from '../public/jugar/caperucita/config.js';
+import { PUNTOS, BONUS, VIDAS, VUELO, floresPorFase, floresHastaElDia, diaConFlores } from '../public/jugar/caperucita/config.js';
 
 const flor = (color) => ({ tipo: 'flor', color });
 const ROJO = 0, AMARILLO = 2;
@@ -129,16 +129,41 @@ test('un corazón perdido en cualquier nivel quita la partida perfecta, no el bo
 	assert.ok(!r.perfecta && r.bonusNivel);
 });
 
-test('en el vuelo cuentan todas las flores y cada 250 cambia el cielo', () => {
+test('en el vuelo cuentan todas las flores y el primer día cada 150 cambia el cielo', () => {
 	const e = nuevoEstado(8);
 	tomarObjeto(e, { tipo: 'pluma' });
 	empezarVuelo(e);
-	for (let i = 0; i < VUELO.floresPorFase - 1; i++) tomarObjeto(e, flor(i % 7));
+	for (let i = 0; i < 149; i++) tomarObjeto(e, flor(i % 7));
 	assert.equal(faseDelCielo(e), 0);
 	tomarObjeto(e, flor(AMARILLO));
 	assert.equal(faseDelCielo(e), 1);
 	assert.equal(e.contador, 0);
-	assert.equal(e.puntos, PUNTOS.pluma + BONUS.nivelSinDano + VUELO.floresPorFase * PUNTOS.objetivo + (VUELO.floresPorFase / BONUS.cadaFlores) * BONUS.racha);
+	assert.equal(e.puntos, PUNTOS.pluma + BONUS.nivelSinDano + 150 * PUNTOS.objetivo + Math.floor(150 / BONUS.cadaFlores) * BONUS.racha);
+});
+
+test('cada momento del día pide 150 flores el día 1, y 25 más por cada día siguiente', () => {
+	assert.deepEqual([1, 2, 3, 4].map(floresPorFase), [150, 175, 200, 225]);
+	const e = nuevoEstado(VUELO.nivel);
+	empezarVuelo(e);
+	for (let dia = 1; dia <= 4; dia++) {
+		for (let fase = 0; fase < VUELO.fases.length; fase++) {
+			assert.equal(diaDeVuelo(e), dia);
+			assert.equal(faseDelCielo(e), fase);
+			sumarFlores(e, floresPorFase(dia) - 1);
+			assert.equal(faseDelCielo(e), fase, 'falta una flor');
+			sumarFlores(e, 1);
+		}
+	}
+	assert.equal(diaDeVuelo(e), 5);
+});
+
+test('flores hasta terminar un día y día según las flores', () => {
+	assert.equal(floresHastaElDia(1), 450);
+	assert.equal(floresHastaElDia(2), 450 + 525);
+	assert.equal(diaConFlores(0), 1);
+	assert.equal(diaConFlores(449), 1);
+	assert.equal(diaConFlores(450), 2);
+	assert.equal(diaConFlores(975), 3);
 });
 
 test('día, tarde y noche: al amanecer suma un día', () => {
@@ -146,10 +171,10 @@ test('día, tarde y noche: al amanecer suma un día', () => {
 	empezarVuelo(e);
 	const fases = VUELO.fases.length;
 	assert.equal(diaDeVuelo(e), 1);
-	sumarFlores(e, VUELO.floresPorFase * (fases - 1));
+	sumarFlores(e, floresPorFase(1) * (fases - 1));
 	assert.equal(diaDeVuelo(e), 1);
 	assert.equal(faseDelCielo(e), fases - 1);
-	sumarFlores(e, VUELO.floresPorFase);
+	sumarFlores(e, floresPorFase(1));
 	assert.equal(diaDeVuelo(e), 2);
 	assert.equal(faseDelCielo(e), 0);
 });
@@ -161,7 +186,7 @@ test('los escenarios cambian cada 2 días, en ronda', () => {
 	const dias = VUELO.diasPorEscenario * VUELO.escenarios.length + 1;
 	for (let d = 1; d <= dias; d++) {
 		porDia.push(escenarioDeVuelo(e));
-		sumarFlores(e, VUELO.floresPorFase * VUELO.fases.length);
+		sumarFlores(e, floresPorFase(d) * VUELO.fases.length);
 	}
 	const esperado = Array.from({ length: dias }, (_, i) => Math.floor(i / VUELO.diasPorEscenario) % VUELO.escenarios.length);
 	assert.deepEqual(porDia, esperado);
@@ -170,10 +195,10 @@ test('los escenarios cambian cada 2 días, en ronda', () => {
 test('la velocidad del vuelo sube 100 con cada escenario nuevo, también al repetir la ronda, hasta el tope', () => {
 	const e = nuevoEstado(VUELO.nivel);
 	empezarVuelo(e);
-	const floresPorEscenario = VUELO.floresPorFase * VUELO.fases.length * VUELO.diasPorEscenario;
 	const velocidades = [];
 	for (let i = 0; i < 12; i++) {
 		velocidades.push(velocidadActualDeVuelo(e));
+		const floresPorEscenario = floresHastaElDia((i + 1) * VUELO.diasPorEscenario) - floresHastaElDia(i * VUELO.diasPorEscenario);
 		sumarFlores(e, floresPorEscenario - 1);
 		assert.equal(velocidadActualDeVuelo(e), velocidades.at(-1), 'no cambia en medio del escenario');
 		sumarFlores(e, 1);
@@ -190,7 +215,7 @@ test('nivel para el ranking: tramo final 8, pluma 9, volando 9 + (día − 1)', 
 	assert.equal(nivelAlcanzado(e), VUELO.nivel);
 	empezarVuelo(e);
 	assert.equal(nivelAlcanzado(e), 9);
-	sumarFlores(e, VUELO.floresPorFase * VUELO.fases.length * 2);
+	sumarFlores(e, floresHastaElDia(2));
 	assert.equal(nivelAlcanzado(e), 11);
 });
 

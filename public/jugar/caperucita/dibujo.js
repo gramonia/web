@@ -331,22 +331,48 @@ export function crearDibujo(ctx, recursos) {
 	}
 
 	function regina(c, camX) {
-		if (c.poder > 0) {
-			// Flor de fuego: aura de colores alrededor de Regina
-			const x = c.x - camX, y = c.y - 45;
-			const g = ctx.createRadialGradient(x, y, 10, x, y, 62);
-			g.addColorStop(0, `hsla(${(c.tAnim * 300) % 360}, 95%, 70%, .55)`);
-			g.addColorStop(1, `hsla(${(c.tAnim * 300 + 120) % 360}, 95%, 70%, 0)`);
-			ctx.fillStyle = g;
-			ctx.beginPath();
-			ctx.arc(x, y, 62, 0, Math.PI * 2);
-			ctx.fill();
-		}
+		if (c.poder > 0) auraDeFuego(c.x - camX, c.y - 45, 62, c.tAnim);
 		const anim = PERSONAJE.animaciones[c.anim];
 		const sheet = recursos.regina[anim.sheet];
 		const fuente = c.caperuza == null ? sheet.img : recursos.tinte(sheet, c.caperuza);
 		const esc = PERSONAJE.escala * (c.escala || 1);
+		ctx.save();
+		if (c.poder > 0) contornoDeFuego(c.tAnim);
 		sprite(fuente, sheet, c.cuadro, anim.ancla, c.x - camX, c.y + (c.saltito || 0), esc);
+		ctx.restore();
+	}
+
+	// Flor de fuego: aura de colores que late, con destellos que giran alrededor de Regina
+	function auraDeFuego(x, y, radio, t) {
+		const r = radio * (1.25 + 0.12 * Math.sin(t * 12));
+		const matiz = (t * 300) % 360;
+		ctx.save();
+		ctx.globalCompositeOperation = 'lighter';
+		const g = ctx.createRadialGradient(x, y, radio * 0.15, x, y, r);
+		g.addColorStop(0, `hsla(${matiz}, 100%, 80%, .9)`);
+		g.addColorStop(0.5, `hsla(${(matiz + 60) % 360}, 100%, 65%, .55)`);
+		g.addColorStop(1, `hsla(${(matiz + 120) % 360}, 100%, 60%, 0)`);
+		ctx.fillStyle = g;
+		ctx.beginPath();
+		ctx.arc(x, y, r, 0, Math.PI * 2);
+		ctx.fill();
+		for (let i = 0; i < 6; i++) {
+			const a = t * 3 + (i * Math.PI) / 3;
+			const d = r * 0.8;
+			const px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
+			const tam = 3 + 2 * Math.sin(t * 15 + i);
+			ctx.fillStyle = `hsla(${(matiz + i * 60) % 360}, 100%, 85%, .95)`;
+			ctx.beginPath();
+			ctx.arc(px, py, tam, 0, Math.PI * 2);
+			ctx.fill();
+		}
+		ctx.restore();
+	}
+
+	// Brillo pegado al dibujo (va dentro de un save/restore)
+	function contornoDeFuego(t) {
+		ctx.shadowColor = `hsl(${(t * 300 + 40) % 360}, 100%, 70%)`;
+		ctx.shadowBlur = 14 * ctx.getTransform().a;
 	}
 
 	// Volando: Regina abrazada al Rocanón, con su centro (VUELO.ancla) en (c.x, c.y). Se inclina según suba o baje.
@@ -354,17 +380,10 @@ export function crearDibujo(ctx, recursos) {
 		const sheet = recursos.rocanon.con_regina;
 		const fuente = sheet.tintes.get('arcoiris') || sheet.img;
 		const x = c.x - camX, y = c.y;
-		if (c.poder > 0) {
-			const g = ctx.createRadialGradient(x, y, 14, x, y, 80);
-			g.addColorStop(0, `hsla(${(t * 300) % 360}, 95%, 70%, .55)`);
-			g.addColorStop(1, `hsla(${(t * 300 + 120) % 360}, 95%, 70%, 0)`);
-			ctx.fillStyle = g;
-			ctx.beginPath();
-			ctx.arc(x, y, 80, 0, Math.PI * 2);
-			ctx.fill();
-		}
+		if (c.poder > 0) auraDeFuego(x, y, 80, t);
 		const cuadro = Math.floor(t * sheet.fps) % sheet.cuadros;
 		ctx.save();
+		if (c.poder > 0) contornoDeFuego(t);
 		ctx.translate(x, y);
 		ctx.rotate(Math.max(-0.25, Math.min(0.25, (c.vy / VUELO.subida) * 0.18)));
 		sprite(fuente, sheet, cuadro, VUELO.ancla, 0, 0, escala);

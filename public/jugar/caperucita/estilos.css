@@ -178,6 +178,14 @@ h2 { font-size: clamp(26px, 5vw, 40px); }
 	animation: entra .35s cubic-bezier(.2, 1.6, .5, 1);
 }
 .aviso small { display: block; font: 800 15px/1.3 "Nunito", system-ui, sans-serif; color: #6b5a44; }
+.aviso.chico {
+	max-width: min(70vw, 320px);
+	padding: 4px 12px;
+	border-width: 2px;
+	box-shadow: 0 3px 0 var(--contorno);
+	font-size: clamp(15px, 3.2vw, 20px);
+}
+.aviso.chico small { font-size: 12px; }
 
 .pantalla {
 	position: absolute;

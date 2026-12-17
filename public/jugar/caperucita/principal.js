@@ -6,7 +6,7 @@ import { crearDibujo } from './dibujo.js';
 import { crearEntrada } from './entrada.js';
 import { activarAudio, alternarSilencio, estaSilenciado, sonidos, tocarMusica, pausarMusica, seguirMusica, pararMusica, ritmoMusica } from './sonido.js';
 import { leerProgreso, guardarNivel, guardarRecord, guardarCompleto } from './guardado.js';
-import { nuevoEstado, tomarObjeto, perderCorazon, pasarDeNivel, premiosPorPuntos, empezarVuelo, diaDeVuelo, faseDelCielo, escenarioDeVuelo, velocidadActualDeVuelo, sumarFlores } from './reglas.js';
+import { nuevoEstado, tomarObjeto, perderCorazon, pasarDeNivel, premiosPorPuntos, empezarVuelo, diaDeVuelo, faseDelCielo, escenarioDeVuelo, velocidadActualDeVuelo, sumarFlores, floresDeLaFase } from './reglas.js';
 import { ofrecerGuardado, mostrarTop, prepararPartida, tomarPartida } from './ranking.js';
 
 const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
@@ -147,14 +147,14 @@ function vidaPorPuntos() {
 	for (const p of premiosPorPuntos(juego, juego.estado === 'jugando')) {
 		sonidos.corazon();
 		brillos(regina.x, regina.y - 60, '#e5383b', 8, 'corazon');
-		if (p.vida) aviso('¡Una vida más!', `Llegaste a ${p.marca} puntos.`, 1.8);
+		if (p.vida) aviso('¡Una vida más!', `Llegaste a ${p.marca} puntos.`, 1.8, { chico: true });
 		else avisoBonusCorazon(p, `¡Llegaste a ${p.marca} puntos con todos los corazones!`);
 		pulsarContador();
 	}
 }
 
 function avisoBonusCorazon(b, motivo) {
-	aviso(b.puntos ? `+${b.puntos} puntos` : `+${b.flores} ${juego.nivel === 0 ? 'telas' : 'flores'}`, motivo, 1.8);
+	aviso(b.puntos ? `+${b.puntos} puntos` : `+${b.flores} ${juego.nivel === 0 ? 'telas' : 'flores'}`, motivo, 1.8, { chico: true });
 }
 
 function actualizarHud() {
@@ -181,7 +181,7 @@ function actualizarHud() {
 		hud.icono.alt = `Flor ${COLORES[juego.nivel - 1].nombre}`;
 	}
 	hud.cuenta.textContent = enVuelo()
-		? `${juego.contador}/${VUELO.floresPorFase}`
+		? `${juego.contador}/${floresDeLaFase(juego)}`
 		: enTramoFinal()
 		? `${Math.round(juego.mundo.avanceFinal(regina.x) * 100)}%`
 		: `${Math.min(juego.contador, meta())}/${meta()}`;
@@ -205,7 +205,7 @@ function avisarFase() {
 		const masRapido = velocidadDeVigas(dia) > velocidadDeVigas(dia - 1) ? ' Las vigas se mueven más rápido.' : '';
 		aviso(`${f.icono} ${f.aviso} Día ${dia}`, `¡Ya van ${dia} días volando con el Rocanón!${masRapido}`, 2.6);
 	}
-	else aviso(`${f.icono} ${f.aviso}`, `${VUELO.floresPorFase} flores más y cambia el cielo.`, 2.2);
+	else aviso(`${f.icono} ${f.aviso}`, `${floresDeLaFase(juego)} flores más y cambia el cielo.`, 2.2);
 	sonidos.festejo();
 	brillos(regina.x, regina.y, '#f6b73c', 18);
 }
@@ -219,8 +219,10 @@ function mostrar(id) {
 	$('hud').hidden = !['jugando', 'pausa', 'final', 'llorando'].includes(juego.estado);
 }
 
-function aviso(texto, detalle = '', segundos = 2.6) {
+// `chico`: premios en medio de la partida (corazón, flor de fuego, puntos extra), que no tapen el juego
+function aviso(texto, detalle = '', segundos = 2.6, { chico = false } = {}) {
 	const el = $('aviso');
+	el.classList.toggle('chico', chico);
 	el.innerHTML = '';
 	el.append(texto);
 	if (detalle) {
@@ -507,13 +509,13 @@ function tomar(o) {
 		regina.poder = PODER.duracion;
 		sonidos.poder();
 		COLORES.forEach((c) => brillos(o.x, o.y, c.css, 3));
-		aviso('¡Flor de fuego!', `${PODER.duracion} segundos sin pincharte ni caerte, atravesando todo. ¡Las flores valen doble!`, 2.6);
+		aviso('¡Flor de fuego!', `${PODER.duracion} segundos invencible. ¡Flores x${PODER.multiplicador}!`, 2.2, { chico: true });
 	} else if (r.tipo === 'pluma') {
 		juego.bonusFinal = r;
 		return empezarFinal();
 	}
 	if (r.racha) {
-		aviso(`+${BONUS.racha} puntos`, `¡${juego.racha} seguidas sin perder corazones!`, 1.6);
+		aviso(`+${BONUS.racha} puntos`, `¡${juego.racha} seguidas sin perder corazones!`, 1.6, { chico: true });
 		brillos(regina.x, regina.y - 60, '#f6b73c', 10);
 	}
 	actualizarHud();
@@ -588,7 +590,7 @@ function empezarFinal() {
 }
 
 function avisoVuelo() {
-	aviso('¡A volar con el Rocanón!', `${tactil() ? 'Tocá ↑ para subir y ↓ para bajar.' : 'Con ↑ y ↓ subís y bajás (o con clic arriba o abajo).'} Cada ${VUELO.floresPorFase} flores cambia el cielo.`, 4.5);
+	aviso('¡A volar con el Rocanón!', `${tactil() ? 'Tocá ↑ para subir y ↓ para bajar.' : 'Con ↑ y ↓ subís y bajás (o con clic arriba o abajo).'} Con ${floresDeLaFase(juego)} flores cambia el cielo.`, 4.5);
 }
 
 // Desde acá vuela quien juega. El vuelo solo termina al quedarse sin corazones.
