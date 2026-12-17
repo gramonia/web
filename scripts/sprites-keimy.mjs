@@ -1,12 +1,13 @@
 // Genera los dibujos del Taller de limpieza de Keimy a partir de los maestros de temp/objetos/.
 //
-//   node scripts/sprites-keimy.mjs [carpeta de maestros]   (por defecto, temp/objetos)
+//   node scripts/sprites-keimy.mjs [carpeta de maestros]   (por defecto, temp/objetos; los fondos, en la carpeta de arriba)
 //
 // Se corre a mano cuando cambia un maestro, no en el build. Usa sharp (ya viene con Astro) y ag-psd (dependencia de
 // desarrollo) para leer los .psd. Hace:
 //  - la carcasa del teclado y su mugre (las migas de teclado_sucio.png, separadas por color), en el mismo encuadre;
 //  - teclado-migas.js: dónde están las migas, en unidades del objeto, para las manchas del catálogo;
-//  - los siete tipos de tecla, las migas sueltas para las partículas, Keimy y los cuadros de las garras sin fondo.
+//  - los siete tipos de tecla, las migas sueltas para las partículas, Keimy y los cuadros de las garras sin fondo;
+//  - los fondos: el frente del taller, el taller por dentro (con Keimy en el mostrador), el banco y la estantería.
 //
 // Salida: public/jugar/keimy/img/{objetos,efectos,personajes}/ (webp) y public/jugar/keimy/teclado-migas.js.
 
@@ -27,6 +28,7 @@ initializeCanvas(
 
 const raiz = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const maestros = path.resolve(process.argv[2] ?? path.join(raiz, 'temp/objetos'));
+const maestrosFondos = path.dirname(maestros);
 const dirImg = path.join(raiz, 'public/jugar/keimy/img');
 const CALIDAD = 80;
 
@@ -40,7 +42,10 @@ const CUERPO = { x: 101, y: 637, ancho: 1846, alto: 794 };
 // teclado_base.png (461 px) está dibujado con el mismo encuadre, a otra escala: así coincide con los de 2048
 const BASE = { x: 22, y: 90, escalaX: 1846 / 417, escalaY: 1032 / 232, destinoX: 101, destinoY: 399 };
 
-const MAXIMO = { teclado: 1024, personaje: 768, tecla: 128, miga: 64 };
+const MAXIMO = { teclado: 1024, personaje: 768, tecla: 128, miga: 64, fondo: 1200, frente: 1512, mueble: 900 };
+// Del frente y del taller por dentro solo se ve una franja vertical (la pantalla es angosta): se guarda esa franja,
+// en fracciones del ancho. Las medidas de FRENTE y ADENTRO en config.js son de estos recortes.
+const FRANJA = { frente: [0.3, 0.7], adentro: [0.12, 0.82] };
 const TECLAS = ['tecla_chica_blanca', 'tecla_chica_color', 'tecla_chica_morada', 'tecla_chica_amarilla', 'tecla_media', 'tecla_media_rosada', 'tecla_larga'];
 const MIGAS_SUELTAS = 8;
 
@@ -277,6 +282,27 @@ async function garras() {
 	}
 }
 
+async function franja(archivo, [desde, hasta], alto = MAXIMO.fondo) {
+	const img = sharp(archivo);
+	const { width, height } = await img.metadata();
+	const left = Math.round(width * desde);
+	const recorte = await img.extract({ left, top: 0, width: Math.round(width * hasta) - left, height }).toBuffer();
+	return sharp(recorte).resize({ height: alto, withoutEnlargement: true });
+}
+
+async function fondos() {
+	// El frente se ve muy ampliado (solo la puerta y alrededor): va con toda la resolución del maestro
+	await guardar(await franja(path.join(maestrosFondos, 'fondo_taller.jpeg'), FRANJA.frente, MAXIMO.frente), 'fondos/frente.webp');
+	await guardar(await franja(path.join(maestrosFondos, 'taller_desde_adentro.jpeg'), FRANJA.adentro), 'fondos/adentro.webp');
+}
+
+async function muebles() {
+	const estanteria = await sharp(path.join(maestrosFondos, 'estanteria.png')).trim({ threshold: 1 }).png().toBuffer();
+	await guardar(sharp(estanteria).resize({ height: MAXIMO.mueble, withoutEnlargement: true }), 'fondos/estanteria.webp');
+	const banco = await sharp(path.join(maestros, 'banco_trabajo.png')).trim({ threshold: 1 }).png().toBuffer();
+	await guardar(sharp(banco).resize({ width: MAXIMO.mueble, withoutEnlargement: true }), 'fondos/banco.webp');
+}
+
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
 
 const PASOS = [
@@ -285,6 +311,8 @@ const PASOS = [
 	[teclado, ['teclado_base.png', 'teclado_sucio.png']],
 	[teclas, TECLAS.map((t) => `${t}.psd`)],
 	[migasSueltas, ['teclado_sucio.png']],
+	[fondos, ['../fondo_taller.jpeg', '../taller_desde_adentro.jpeg']],
+	[muebles, ['../estanteria.png', 'banco_trabajo.png']],
 ];
 
 console.log('Maestros:', maestros);
