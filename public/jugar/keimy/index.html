@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="es">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+	<meta name="theme-color" content="#4fb8ec" />
+	<title>Taller de limpieza de Keimy · Gramonia</title>
+	<meta name="description" content="Keimy, un osito panda chiquito, tiene un taller de limpieza. Los personajes de Gramonia le traen cosas sucias y vos las dejás relucientes con el dedo. Un juego de Gramonia para el navegador." />
+	<link rel="canonical" href="https://gramonia.com.ar/jugar/keimy/" />
+	<meta property="og:type" content="website" />
+	<meta property="og:site_name" content="Gramonia" />
+	<meta property="og:locale" content="es_AR" />
+	<meta property="og:url" content="https://gramonia.com.ar/jugar/keimy/" />
+	<meta property="og:title" content="Taller de limpieza de Keimy · Gramonia" />
+	<meta property="og:description" content="Limpiá con el dedo las cosas que le traen a Keimy: teclados, teléfonos y cajitas de música. Sin apuro y sin perder. Gratis, en el navegador del celu o de la compu." />
+	<meta property="og:image" content="https://gramonia.com.ar/img/og/keimy.jpg" />
+	<meta property="og:image:type" content="image/jpeg" />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta property="og:image:alt" content="Keimy, un osito panda, al lado del título del juego y unas burbujas de jabón" />
+	<meta name="twitter:card" content="summary_large_image" />
+	<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+	<link rel="manifest" href="manifest.webmanifest" />
+	<link rel="apple-touch-icon" href="iconos/apple-touch-icon.png" />
+	<meta name="mobile-web-app-capable" content="yes" />
+	<meta name="apple-mobile-web-app-title" content="Keimy" />
+	<link rel="preload" href="/fuentes/LuckiestGuy-Regular.ttf" as="font" type="font/ttf" crossorigin />
+	<link rel="stylesheet" href="estilos.css" />
+	<script type="module" src="principal.js"></script>
+	<script type="module" src="sin-conexion.js"></script>
+</head>
+<body>
+	<main id="juego" aria-label="Juego: Taller de limpieza de Keimy">
+		<canvas id="lienzo"></canvas>
+
+		<div id="hud" hidden>
+			<div id="piedras" class="pastilla" title="Piedras de colores"><span class="gema" aria-hidden="true"></span><span id="piedras-total">0</span><span class="solo-lector"> piedras</span></div>
+			<div class="hud-der">
+				<button id="b-estanteria" class="redondo" type="button" aria-label="Estantería" title="Estantería">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v2H3zm0 7h18v2H3zm0 7h18v2H3zM5 6h2v5H5zm4 1h3v4H9zm6-1h2v5h-2zM6 13h3v5H6zm6 1h2v4h-2z" /></svg>
+				</button>
+				<button id="b-efectos" class="redondo" type="button" aria-pressed="true" aria-label="Efectos de sonido" title="Efectos">🔊</button>
+				<button id="b-musica" class="redondo" type="button" aria-pressed="true" aria-label="Música" title="Música">♪</button>
+				<a class="redondo" href="/juegos/" aria-label="Volver a la web de Gramonia" title="Volver a Gramonia">⌂</a>
+			</div>
+		</div>
+
+		<div id="herramientas" class="barra" role="toolbar" aria-label="Herramientas" hidden></div>
+		<button id="b-al-objeto" class="boton claro flotante" type="button" hidden>↩ Volver al objeto</button>
+		<div id="aviso" class="aviso" role="status" hidden></div>
+
+		<section id="p-cargando" class="pantalla">
+			<p class="titulo-chico">Cargando…</p>
+		</section>
+
+		<section id="p-inicio" class="pantalla abajo" hidden>
+			<div class="cartel">
+				<h1>Taller de limpieza de Keimy</h1>
+				<p class="bajada">Los vecinos de Gramonia te traen cosas sucias. Limpialas con el dedo, sin apuro.</p>
+				<div class="acciones-pantalla">
+					<button id="b-jugar" class="boton" type="button">▶ Abrir el taller</button>
+					<button id="b-inicio-tienda" class="boton claro" type="button">Tienda del Lobo</button>
+				</div>
+				<p class="ayuda teclado">En la compu: Espacio para abrir. Se limpia con el mouse apretado.</p>
+			</div>
+		</section>
+
+		<section id="p-cliente" class="pantalla abajo" hidden>
+			<div class="cartel globo">
+				<p id="cliente-nombre" class="quien"></p>
+				<p id="cliente-pedido" class="bajada"></p>
+				<div class="acciones-pantalla">
+					<button id="b-manos" class="boton" type="button">¡Manos a la obra!</button>
+				</div>
+			</div>
+		</section>
+
+		<section id="p-reluciente" class="pantalla abajo" hidden>
+			<div class="cartel">
+				<h2>¡Reluciente!</h2>
+				<div class="acciones-pantalla">
+					<button id="b-perfumar" class="boton claro" type="button" hidden>Perfumar (+1 piedra)</button>
+					<button id="b-entregar" class="boton" type="button">Entregar</button>
+				</div>
+			</div>
+		</section>
+
+		<section id="p-cobro" class="pantalla abajo" hidden>
+			<div class="cartel">
+				<h2 id="cobro-titulo">¡Gracias, Keimy!</h2>
+				<p id="cobro-texto" class="bajada"></p>
+				<div id="cobro-piedras" class="fila-piedras" aria-hidden="true"></div>
+				<p id="cobro-consejo" class="ayuda"></p>
+				<div class="acciones-pantalla">
+					<button id="b-siguiente" class="boton" type="button">Siguiente cliente</button>
+					<button id="b-cobro-tienda" class="boton claro" type="button">Tienda del Lobo</button>
+				</div>
+			</div>
+		</section>
+
+		<section id="p-tienda" class="pantalla" hidden>
+			<div class="cartel panel" role="dialog" aria-modal="true" aria-labelledby="tienda-titulo">
+				<div class="cabecera-panel">
+					<img id="tienda-lobo" src="/img/personajes/lobo.webp" alt="El Lobo, con sus anteojos" width="72" height="72" />
+					<div>
+						<h2 id="tienda-titulo">Tienda del Lobo</h2>
+						<p class="ayuda">«Estos anteojos son para leer mapas. Y precios.»</p>
+					</div>
+				</div>
+				<p id="tienda-consejo" class="ayuda"></p>
+				<div id="tienda-lista" class="lista"></div>
+				<div class="acciones-pantalla">
+					<button id="b-tienda-volver" class="boton" type="button">Volver</button>
+				</div>
+			</div>
+		</section>
+
+		<section id="p-estanteria" class="pantalla" hidden>
+			<div class="cartel panel" role="dialog" aria-modal="true" aria-labelledby="estanteria-titulo">
+				<h2 id="estanteria-titulo">Estantería</h2>
+				<p class="ayuda">Todo lo que dejaste reluciente.</p>
+				<div id="estantes" class="lista"></div>
+				<div class="acciones-pantalla">
+					<button id="b-estanteria-volver" class="boton" type="button">Volver</button>
+				</div>
+			</div>
+		</section>
+
+		<section id="p-error" class="pantalla" hidden>
+			<div class="cartel">
+				<h2>No se pudo cargar el juego</h2>
+				<p class="bajada">Probá recargar la página.</p>
+				<p id="error-detalle" class="ayuda"></p>
+				<a class="boton" href="/juegos/">Volver a Gramonia</a>
+			</div>
+		</section>
+
+		<div id="girar" class="pantalla" aria-hidden="true">
+			<p class="titulo-chico">Girá el celu: el taller se juega parado.</p>
+		</div>
+	</main>
+</body>
+</html>

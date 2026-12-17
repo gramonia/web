@@ -64,7 +64,7 @@ function tapada(estado, objeto, pieza, x, y, suelta) {
 // Una celda cuenta cuando el dedo entra en ella, o cada REINGRESO_MS si se queda adentro: frotar quieto no limpia al instante.
 export function pasada(estado, objeto, trazo, { herramienta, desde, hasta, ahora, suelta = null }) {
 	const radio = HERRAMIENTAS[herramienta]?.radio ?? 12;
-	const resultado = { sacadas: 0, noSirve: false, tocadas: [], terminadas: [] };
+	const resultado = { sacadas: 0, noSirve: false, noSale: [], tocadas: [], terminadas: [] };
 	const dentroAhora = new Set();
 	let sucias = 0, inutiles = 0;
 	for (const pieza of objeto.piezas) {
@@ -88,6 +88,7 @@ export function pasada(estado, objeto, trazo, { herramienta, desde, hasta, ahora
 				const saca = Math.min(capas[i], capasQueSaca(herramienta, mancha.mugre));
 				if (saca === 0) {
 					inutiles++;
+					if (!resultado.noSale.includes(mancha.mugre)) resultado.noSale.push(mancha.mugre);
 					continue;
 				}
 				capas[i] -= saca;

@@ -1,0 +1,656 @@
+// Figuras provisorias dibujadas por código. Cada una usa su archivo de img/ si existe (ver img/README.md).
+import { imagen, cuadroDe } from './imagenes.js';
+import { CLIENTES } from './catalogo.js';
+
+export const CONTORNO = '#3b2a14';
+const BLANCO = '#fffdf8';
+const NEGRO = '#2a2a33';
+
+export function trazarForma(ctx, f) {
+	ctx.beginPath();
+	switch (f.tipo) {
+		case 'rect':
+			ctx.roundRect(f.x, f.y, f.ancho, f.alto, f.radio ?? 0);
+			break;
+		case 'elipse':
+			ctx.ellipse(f.x, f.y, f.rx, f.ry, 0, 0, Math.PI * 2);
+			break;
+		case 'marco':
+			ctx.roundRect(f.x, f.y, f.ancho, f.alto, f.radio);
+			ctx.roundRect(f.x + f.borde, f.y + f.borde, f.ancho - 2 * f.borde, f.alto - 2 * f.borde, Math.max(0, f.radio - f.borde));
+			break;
+		case 'puntos':
+			for (const [x, y, r] of f.puntos) {
+				ctx.moveTo(x + r, y);
+				ctx.arc(x, y, r, 0, Math.PI * 2);
+			}
+			break;
+	}
+}
+
+const ESTILOS = {
+	teclas(ctx, p) {
+		const f = p.forma;
+		const n = 9;
+		const ancho = (f.ancho - 8) / n;
+		for (let i = 0; i < n; i++) {
+			ctx.fillStyle = '#ffffff';
+			ctx.strokeStyle = '#b9b0a0';
+			ctx.lineWidth = 1.5;
+			ctx.beginPath();
+			ctx.roundRect(f.x + 4 + i * ancho + 1.5, f.y + 3, ancho - 3, f.alto - 7, 4);
+			ctx.fill();
+			ctx.stroke();
+			ctx.fillStyle = '#e7dfd0';
+			ctx.fillRect(f.x + 4 + i * ancho + 3, f.y + f.alto - 9, ancho - 6, 3);
+		}
+	},
+	pantalla(ctx, p) {
+		const f = p.forma;
+		const g = ctx.createLinearGradient(f.x, f.y, f.x + f.ancho, f.y + f.alto);
+		g.addColorStop(0, '#2b4a6b');
+		g.addColorStop(1, '#14202e');
+		ctx.fillStyle = g;
+		ctx.beginPath();
+		ctx.roundRect(f.x, f.y, f.ancho, f.alto, f.radio);
+		ctx.fill();
+		ctx.fillStyle = 'rgba(255,255,255,.12)';
+		ctx.beginPath();
+		ctx.moveTo(f.x + 10, f.y);
+		ctx.lineTo(f.x + 60, f.y);
+		ctx.lineTo(f.x + 10, f.y + 90);
+		ctx.closePath();
+		ctx.fill();
+		ctx.fillStyle = '#4fb8ec';
+		for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) {
+			ctx.beginPath();
+			ctx.roundRect(f.x + 16 + i * 36, f.y + 20 + j * 40, 24, 24, 7);
+			ctx.fill();
+		}
+	},
+	cajita(ctx, p) {
+		const f = p.forma;
+		ctx.fillStyle = '#5b3418';
+		ctx.fillRect(f.x + 16, f.y + 4, f.ancho - 32, 22);
+		ctx.strokeStyle = 'rgba(59,42,20,.35)';
+		ctx.lineWidth = 2;
+		for (let y = f.y + 40; y < f.y + f.alto - 10; y += 24) {
+			ctx.beginPath();
+			ctx.moveTo(f.x + 8, y);
+			ctx.lineTo(f.x + f.ancho - 8, y);
+			ctx.stroke();
+		}
+		ctx.fillStyle = '#f6b73c';
+		ctx.beginPath();
+		ctx.arc(f.x + f.ancho / 2, f.y + 80, 10, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.stroke();
+	},
+	tapa(ctx, p) {
+		const f = p.forma;
+		ctx.fillStyle = '#f6b73c';
+		ctx.beginPath();
+		ctx.arc(f.x + f.ancho / 2, f.y + f.alto / 2, 8, 0, Math.PI * 2);
+		ctx.fill();
+	},
+	bailarina(ctx, p) {
+		const { x, y } = p.forma;
+		ctx.fillStyle = '#fbe3d2';
+		ctx.beginPath();
+		ctx.arc(x, y - 22, 8, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.fillStyle = '#ffffff';
+		ctx.beginPath();
+		ctx.ellipse(x, y + 4, 20, 7, 0, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.strokeStyle = '#fbe3d2';
+		ctx.lineWidth = 3;
+		ctx.beginPath();
+		ctx.moveTo(x - 3, y + 8);
+		ctx.lineTo(x - 4, y + 30);
+		ctx.moveTo(x + 3, y + 8);
+		ctx.lineTo(x + 8, y + 28);
+		ctx.stroke();
+	},
+};
+
+// En coordenadas del objeto. Si existe img/objetos/<objeto>_<pieza>.png (lienzo del objeto entero), se usa ese.
+export function dibujarPieza(ctx, objeto, pieza) {
+	const img = imagen(`objetos/${objeto.id}_${pieza.id}`);
+	if (img) {
+		ctx.drawImage(img, 0, 0, objeto.ancho, objeto.alto);
+		return;
+	}
+	trazarForma(ctx, pieza.forma);
+	ctx.fillStyle = pieza.color;
+	ctx.fill('evenodd');
+	ctx.save();
+	ctx.clip('evenodd');
+	ESTILOS[pieza.estilo]?.(ctx, pieza);
+	ctx.restore();
+	trazarForma(ctx, pieza.forma);
+	ctx.lineWidth = 3;
+	ctx.strokeStyle = CONTORNO;
+	ctx.stroke();
+}
+
+export function brillo(ctx, pieza, t, fuerza) {
+	if (fuerza <= 0) return;
+	ctx.save();
+	trazarForma(ctx, pieza.forma);
+	ctx.clip('evenodd');
+	const x = ((t * 160) % 600) - 150;
+	const g = ctx.createLinearGradient(x, 0, x + 60, 60);
+	g.addColorStop(0, 'rgba(255,255,255,0)');
+	g.addColorStop(0.5, `rgba(255,255,255,${0.55 * fuerza})`);
+	g.addColorStop(1, 'rgba(255,255,255,0)');
+	ctx.fillStyle = g;
+	ctx.fillRect(-50, -50, 800, 800);
+	ctx.restore();
+}
+
+export function keimy(ctx, x, y, alto, t, pose = 'quieto') {
+	const img = cuadroDe(`personajes/keimy_${pose}`, t) ?? imagen('personajes/keimy');
+	if (img) {
+		const ancho = (img.width / img.height) * alto;
+		ctx.drawImage(img, x - ancho / 2, y - alto, ancho, alto);
+		return;
+	}
+	const s = alto / 120;
+	const rebote = Math.sin(t * 3) * 1.5 * s;
+	ctx.save();
+	ctx.translate(x, y + rebote);
+	ctx.scale(s, s);
+	ctx.lineWidth = 3;
+	ctx.strokeStyle = CONTORNO;
+	ctx.fillStyle = NEGRO;
+	for (const lx of [-16, 16]) {
+		ctx.beginPath();
+		ctx.ellipse(lx, -6, 10, 8, 0, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	ctx.fillStyle = BLANCO;
+	ctx.beginPath();
+	ctx.ellipse(0, -34, 30, 32, 0, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.stroke();
+	ctx.fillStyle = NEGRO;
+	const brazo = pose === 'saluda' ? Math.sin(t * 8) * 0.5 - 1.2 : 0.4;
+	ctx.save();
+	ctx.translate(-26, -46);
+	ctx.rotate(-brazo);
+	ctx.beginPath();
+	ctx.ellipse(0, 12, 9, 15, 0, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.restore();
+	ctx.beginPath();
+	ctx.ellipse(27, -34, 9, 15, -0.4, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.fillStyle = '#e8572a';
+	ctx.beginPath();
+	ctx.roundRect(-20, -58, 40, 30, 8);
+	ctx.fill();
+	ctx.fillStyle = BLANCO;
+	ctx.fillRect(-8, -50, 16, 3);
+	ctx.translate(0, -84);
+	ctx.fillStyle = NEGRO;
+	for (const ox of [-22, 22]) {
+		ctx.beginPath();
+		ctx.arc(ox, -20, 11, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	ctx.fillStyle = BLANCO;
+	ctx.beginPath();
+	ctx.ellipse(0, 0, 32, 28, 0, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.stroke();
+	ctx.fillStyle = NEGRO;
+	for (const ox of [-12, 12]) {
+		ctx.beginPath();
+		ctx.ellipse(ox, -2, 8, 10, ox < 0 ? 0.5 : -0.5, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	const parpadeo = t % 3.4 < 0.12;
+	ctx.fillStyle = '#fff';
+	for (const ox of [-11, 11]) {
+		ctx.beginPath();
+		if (parpadeo) ctx.fillRect(ox - 3, -2, 6, 1.5);
+		else ctx.arc(ox, -3, 3, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	ctx.fillStyle = NEGRO;
+	ctx.beginPath();
+	ctx.ellipse(0, 9, 4, 3, 0, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.strokeStyle = NEGRO;
+	ctx.lineWidth = 2;
+	ctx.beginPath();
+	ctx.arc(-3, 13, 3, 0.2, Math.PI - 0.2);
+	ctx.arc(3, 13, 3, 0.2, Math.PI - 0.2);
+	ctx.stroke();
+	ctx.fillStyle = 'rgba(244,154,193,.6)';
+	for (const ox of [-21, 21]) {
+		ctx.beginPath();
+		ctx.ellipse(ox, 9, 5, 3, 0, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	ctx.restore();
+}
+
+export function cliente(ctx, id, x, y, alto, t) {
+	const datos = CLIENTES[id] ?? { nombre: '?', color: '#cccccc' };
+	const img = cuadroDe(`personajes/${id}`, t) ?? (datos.imagen ? imagen(`personajes/${id}`, datos.imagen) : null);
+	if (img) {
+		const ancho = (img.width / img.height) * alto;
+		ctx.drawImage(img, x - ancho / 2, y - alto, ancho, alto);
+		return;
+	}
+	ctx.save();
+	ctx.fillStyle = datos.color;
+	ctx.strokeStyle = CONTORNO;
+	ctx.lineWidth = 3;
+	ctx.beginPath();
+	ctx.roundRect(x - alto * 0.28, y - alto * 0.62, alto * 0.56, alto * 0.62, [alto * 0.2, alto * 0.2, 6, 6]);
+	ctx.fill();
+	ctx.stroke();
+	ctx.beginPath();
+	ctx.arc(x, y - alto * 0.78, alto * 0.2, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.stroke();
+	ctx.fillStyle = CONTORNO;
+	for (const ox of [-0.07, 0.07]) {
+		ctx.beginPath();
+		ctx.arc(x + ox * alto, y - alto * 0.8, alto * 0.025, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	ctx.font = `800 ${Math.round(alto * 0.11)}px Nunito, system-ui, sans-serif`;
+	ctx.textAlign = 'center';
+	ctx.fillText(datos.nombre.replace(/^(el|la|los|las) /, ''), x, y - alto * 0.28);
+	ctx.restore();
+}
+
+function fondoDibujado(ctx, nombre, ancho, alto, t) {
+	const img = cuadroDe(`fondos/${nombre}`, t, 6);
+	if (!img) return false;
+	const s = Math.max(ancho / img.width, alto / img.height);
+	ctx.drawImage(img, (ancho - img.width * s) / 2, alto - img.height * s, img.width * s, img.height * s);
+	return true;
+}
+
+export function fondoTaller(ctx, ancho, alto, t = 0) {
+	if (fondoDibujado(ctx, 'taller', ancho, alto, t)) return;
+	const g = ctx.createLinearGradient(0, 0, 0, alto);
+	g.addColorStop(0, '#f6eee2');
+	g.addColorStop(1, '#e9dcc8');
+	ctx.fillStyle = g;
+	ctx.fillRect(0, 0, ancho, alto);
+	ctx.fillStyle = 'rgba(138,92,181,.08)';
+	for (let x = 0; x < ancho; x += 36) ctx.fillRect(x, 0, 18, alto);
+	const mesa = alto * 0.7;
+	ctx.fillStyle = '#c99a6b';
+	ctx.fillRect(0, mesa, ancho, alto - mesa);
+	ctx.fillStyle = '#b4845a';
+	for (let y = mesa + 22; y < alto; y += 28) ctx.fillRect(0, y, ancho, 3);
+	ctx.fillStyle = CONTORNO;
+	ctx.fillRect(0, mesa - 2, ancho, 4);
+}
+
+// La puerta y el piso quedan siempre en el mismo lugar: el dibujo de fondos/frente.png tiene que respetarlos
+export function frenteTienda(ctx, ancho, alto, t = 0) {
+	const piso = alto * 0.78;
+	const puerta = { x: 60, y: alto * 0.2 + 54, ancho: ancho - 120, alto: piso - alto * 0.2 - 54 };
+	if (fondoDibujado(ctx, 'frente', ancho, alto, t)) return { puerta, piso };
+	const cielo = ctx.createLinearGradient(0, 0, 0, alto);
+	cielo.addColorStop(0, '#cde9fb');
+	cielo.addColorStop(1, '#efe4f8');
+	ctx.fillStyle = cielo;
+	ctx.fillRect(0, 0, ancho, alto);
+	ctx.fillStyle = '#9fd18b';
+	ctx.fillRect(0, piso, ancho, alto - piso);
+	ctx.fillStyle = '#f4d9b0';
+	ctx.strokeStyle = CONTORNO;
+	ctx.lineWidth = 3;
+	ctx.beginPath();
+	ctx.roundRect(24, alto * 0.2, ancho - 48, piso - alto * 0.2 + 2, [18, 18, 0, 0]);
+	ctx.fill();
+	ctx.stroke();
+	for (let i = 0; i < 7; i++) {
+		ctx.fillStyle = i % 2 ? '#fffdf8' : '#e8572a';
+		ctx.beginPath();
+		const x = 14 + i * ((ancho - 28) / 7);
+		ctx.moveTo(x, alto * 0.2 - 6);
+		ctx.lineTo(x + (ancho - 28) / 7, alto * 0.2 - 6);
+		ctx.lineTo(x + (ancho - 28) / 7, alto * 0.2 + 30);
+		ctx.quadraticCurveTo(x + (ancho - 28) / 14, alto * 0.2 + 46, x, alto * 0.2 + 30);
+		ctx.closePath();
+		ctx.fill();
+		ctx.stroke();
+	}
+	ctx.fillStyle = '#ffffff';
+	ctx.beginPath();
+	ctx.roundRect(ancho / 2 - 110, alto * 0.08, 220, 52, 14);
+	ctx.fill();
+	ctx.stroke();
+	ctx.fillStyle = '#e8572a';
+	ctx.font = '24px "Luckiest Guy", system-ui, sans-serif';
+	ctx.textAlign = 'center';
+	ctx.fillText('TALLER DE KEIMY', ancho / 2, alto * 0.08 + 35);
+	return { puerta, piso };
+}
+
+export function persiana(ctx, puerta, apertura) {
+	const alto = puerta.alto * (1 - apertura);
+	if (alto <= 1) return;
+	const img = imagen('fondos/persiana');
+	if (img) {
+		ctx.drawImage(img, 0, img.height * apertura, img.width, img.height * (1 - apertura), puerta.x, puerta.y, puerta.ancho, alto);
+		return;
+	}
+	ctx.save();
+	ctx.beginPath();
+	ctx.rect(puerta.x, puerta.y, puerta.ancho, alto);
+	ctx.clip();
+	ctx.fillStyle = '#b9bcc8';
+	ctx.fillRect(puerta.x, puerta.y, puerta.ancho, alto);
+	ctx.strokeStyle = '#8d909c';
+	ctx.lineWidth = 2;
+	for (let y = puerta.y + alto - 12; y > puerta.y; y -= 12) {
+		ctx.beginPath();
+		ctx.moveTo(puerta.x, y);
+		ctx.lineTo(puerta.x + puerta.ancho, y);
+		ctx.stroke();
+	}
+	ctx.restore();
+	ctx.fillStyle = '#7c7f8b';
+	ctx.fillRect(puerta.x - 4, puerta.y + alto - 6, puerta.ancho + 8, 8);
+}
+
+export function mostrador(ctx, ancho, y) {
+	const img = imagen('fondos/mostrador');
+	if (img) {
+		ctx.drawImage(img, 10, y, ancho - 20, ((ancho - 20) * img.height) / img.width);
+		return;
+	}
+	ctx.fillStyle = '#b4845a';
+	ctx.strokeStyle = CONTORNO;
+	ctx.lineWidth = 3;
+	ctx.beginPath();
+	ctx.roundRect(10, y, ancho - 20, 90, 10);
+	ctx.fill();
+	ctx.stroke();
+	ctx.fillStyle = '#d7ab7c';
+	ctx.fillRect(12, y + 2, ancho - 24, 14);
+}
+
+export function frasco(ctx, x, y, ancho, alto, progreso, t, burbujas) {
+	const vacio = imagen('interfaz/frasco');
+	ctx.save();
+	if (vacio) {
+		ctx.drawImage(vacio, x, y, ancho, alto);
+		const lleno = imagen('interfaz/frasco_lleno');
+		if (lleno) {
+			const h = alto * progreso;
+			ctx.drawImage(lleno, 0, lleno.height * (1 - progreso), lleno.width, lleno.height * progreso, x, y + alto - h, ancho, h);
+		}
+		ctx.restore();
+		return;
+	}
+	ctx.lineWidth = 3;
+	ctx.strokeStyle = CONTORNO;
+	ctx.fillStyle = 'rgba(255,255,255,.7)';
+	ctx.beginPath();
+	ctx.roundRect(x, y + 12, ancho, alto - 12, [10, 10, 16, 16]);
+	ctx.fill();
+	ctx.save();
+	ctx.clip();
+	const nivel = y + alto - (alto - 16) * progreso;
+	const g = ctx.createLinearGradient(0, nivel, 0, y + alto);
+	g.addColorStop(0, '#9fdcff');
+	g.addColorStop(1, '#4fb8ec');
+	ctx.fillStyle = g;
+	ctx.beginPath();
+	ctx.moveTo(x, nivel);
+	for (let i = 0; i <= ancho; i += 4) ctx.lineTo(x + i, nivel + Math.sin(t * 4 + i * 0.3) * 1.5);
+	ctx.lineTo(x + ancho, y + alto);
+	ctx.lineTo(x, y + alto);
+	ctx.fill();
+	ctx.strokeStyle = 'rgba(255,255,255,.9)';
+	ctx.lineWidth = 1.2;
+	for (const b of burbujas) {
+		const by = y + alto - ((t * b.vel + b.fase) % 1) * (y + alto - nivel);
+		ctx.beginPath();
+		ctx.arc(x + b.x * ancho + Math.sin(t * 3 + b.fase * 9) * 2, by, b.r, 0, Math.PI * 2);
+		ctx.stroke();
+	}
+	ctx.restore();
+	ctx.strokeStyle = CONTORNO;
+	ctx.lineWidth = 3;
+	ctx.beginPath();
+	ctx.roundRect(x, y + 12, ancho, alto - 12, [10, 10, 16, 16]);
+	ctx.stroke();
+	ctx.fillStyle = '#e8572a';
+	ctx.beginPath();
+	ctx.roundRect(x - 3, y, ancho + 6, 14, 5);
+	ctx.fill();
+	ctx.stroke();
+	ctx.restore();
+}
+
+export function garraIzquierda(ctx, x, y, s) {
+	const img = imagen('personajes/garra_izquierda');
+	if (img) {
+		ctx.drawImage(img, x - 90 * s, y - 40 * s, 140 * s, (140 * s * img.height) / img.width);
+		return;
+	}
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.scale(s, s);
+	ctx.fillStyle = NEGRO;
+	ctx.strokeStyle = CONTORNO;
+	ctx.lineWidth = 3;
+	ctx.beginPath();
+	ctx.moveTo(-120, 120);
+	ctx.quadraticCurveTo(-60, 30, -6, 4);
+	ctx.lineTo(28, 26);
+	ctx.quadraticCurveTo(-20, 80, -40, 140);
+	ctx.closePath();
+	ctx.fill();
+	for (const [dx, dy] of [[-4, -4], [12, 4], [24, 16]]) {
+		ctx.beginPath();
+		ctx.arc(dx, dy, 9, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	ctx.restore();
+}
+
+const DIBUJO_HERRAMIENTA = {
+	dedo(ctx) {},
+	trapo(ctx, t, frota) {
+		ctx.fillStyle = '#f49ac1';
+		ctx.beginPath();
+		ctx.moveTo(-18, -10);
+		ctx.quadraticCurveTo(0, -20 + (frota ? Math.sin(t * 30) * 3 : 0), 20, -10);
+		ctx.lineTo(16, 14);
+		ctx.quadraticCurveTo(0, 20, -16, 14);
+		ctx.closePath();
+		ctx.fill();
+		ctx.stroke();
+		ctx.strokeStyle = '#d46a9a';
+		for (let i = -10; i < 16; i += 8) {
+			ctx.beginPath();
+			ctx.moveTo(i, -12);
+			ctx.lineTo(i - 2, 14);
+			ctx.stroke();
+		}
+	},
+	plumero(ctx, t, frota) {
+		ctx.fillStyle = '#8a5a2e';
+		ctx.fillRect(-3, 0, 6, 34);
+		ctx.strokeRect(-3, 0, 6, 34);
+		const colores = ['#e5383b', '#f6c90e', '#4fb8ec', '#a347c9', '#3fae4a'];
+		colores.forEach((c, i) => {
+			ctx.fillStyle = c;
+			ctx.beginPath();
+			ctx.ellipse(-14 + i * 7, -10 + (frota ? Math.sin(t * 25 + i) * 2 : 0), 6, 14, (i - 2) * 0.3, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.stroke();
+		});
+	},
+	aguaJabon(ctx) {
+		ctx.fillStyle = '#f6c90e';
+		ctx.beginPath();
+		ctx.roundRect(-18, -12, 36, 24, 6);
+		ctx.fill();
+		ctx.stroke();
+		ctx.fillStyle = '#3fae4a';
+		ctx.fillRect(-18, 4, 36, 8);
+		ctx.strokeRect(-18, 4, 36, 8);
+	},
+	detergente: (ctx) => botella(ctx, '#4fb8ec'),
+	quitamanchas: (ctx) => botella(ctx, '#a347c9'),
+	aspiradora(ctx) {
+		ctx.fillStyle = '#e5383b';
+		ctx.beginPath();
+		ctx.roundRect(-10, -6, 44, 22, 8);
+		ctx.fill();
+		ctx.stroke();
+		ctx.fillStyle = '#8d8f99';
+		ctx.fillRect(-22, -2, 14, 12);
+		ctx.strokeRect(-22, -2, 14, 12);
+	},
+	cepilloAlfombras(ctx) {
+		ctx.fillStyle = '#8a5a2e';
+		ctx.beginPath();
+		ctx.roundRect(-22, -12, 44, 14, 5);
+		ctx.fill();
+		ctx.stroke();
+		ctx.strokeStyle = '#f6c90e';
+		for (let i = -18; i <= 18; i += 4) {
+			ctx.beginPath();
+			ctx.moveTo(i, 2);
+			ctx.lineTo(i, 12);
+			ctx.stroke();
+		}
+	},
+	pincel(ctx) {
+		ctx.fillStyle = '#8a5a2e';
+		ctx.fillRect(-2, -2, 4, 34);
+		ctx.fillStyle = '#d7ab7c';
+		ctx.beginPath();
+		ctx.moveTo(-6, -2);
+		ctx.quadraticCurveTo(0, -22, 6, -2);
+		ctx.fill();
+		ctx.stroke();
+	},
+	gamuza(ctx) {
+		ctx.fillStyle = '#f6b73c';
+		ctx.beginPath();
+		ctx.roundRect(-18, -14, 36, 28, 10);
+		ctx.fill();
+		ctx.stroke();
+	},
+	manguera: (ctx) => botella(ctx, '#3fae4a'),
+	canonEspuma: (ctx) => botella(ctx, '#f3842a'),
+	secadorGoma(ctx) {
+		ctx.fillStyle = '#2d5bd0';
+		ctx.fillRect(-24, -8, 48, 8);
+		ctx.strokeRect(-24, -8, 48, 8);
+		ctx.fillRect(-3, 0, 6, 30);
+	},
+	ceraLustradora(ctx) {
+		ctx.fillStyle = '#f4ecd2';
+		ctx.beginPath();
+		ctx.ellipse(0, 0, 22, 12, 0, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.stroke();
+	},
+	mano() {},
+};
+
+function botella(ctx, color) {
+	ctx.fillStyle = color;
+	ctx.beginPath();
+	ctx.roundRect(-11, -16, 22, 34, 7);
+	ctx.fill();
+	ctx.stroke();
+	ctx.fillStyle = '#fff';
+	ctx.fillRect(-7, -4, 14, 10);
+	ctx.fillStyle = '#ffffff';
+	ctx.beginPath();
+	ctx.roundRect(-5, -26, 10, 10, 3);
+	ctx.fill();
+	ctx.stroke();
+}
+
+function patita(ctx, dedo) {
+	ctx.fillStyle = NEGRO;
+	ctx.beginPath();
+	ctx.ellipse(10, 26, 18, 16, 0.3, 0, Math.PI * 2);
+	ctx.fill();
+	if (dedo) {
+		ctx.beginPath();
+		ctx.roundRect(-4, -2, 12, 30, 6);
+		ctx.fill();
+		ctx.fillStyle = '#f49ac1';
+		ctx.beginPath();
+		ctx.arc(2, 3, 4, 0, Math.PI * 2);
+		ctx.fill();
+	}
+}
+
+// La herramienta en la garra derecha, con la punta en (x, y): se mueve al usarla y tiembla si no sirve
+export function herramienta(ctx, id, x, y, s, t, { frota = false, temblor = 0 } = {}) {
+	const img = cuadroDe(`herramientas/${id}${frota ? '_usando' : ''}`, t) ?? imagen(`herramientas/${id}`);
+	ctx.save();
+	ctx.translate(x + (temblor ? Math.sin(t * 90) * 3 * temblor : 0), y);
+	ctx.rotate(frota ? Math.sin(t * 22) * 0.12 : 0);
+	ctx.scale(s, s);
+	if (img) {
+		ctx.drawImage(img, -32, -32, 64, (64 * img.height) / img.width);
+	} else {
+		ctx.lineWidth = 2.5;
+		ctx.strokeStyle = CONTORNO;
+		ctx.save();
+		ctx.translate(18, 30);
+		ctx.rotate(-0.5);
+		patita(ctx, false);
+		ctx.restore();
+		if (id === 'dedo') patita(ctx, true);
+		else DIBUJO_HERRAMIENTA[id]?.(ctx, t, frota);
+	}
+	ctx.restore();
+}
+
+export function iconoHerramienta(lienzo, id) {
+	const c = lienzo.getContext('2d');
+	c.clearRect(0, 0, lienzo.width, lienzo.height);
+	c.save();
+	c.scale(lienzo.width / 64, lienzo.height / 64);
+	c.lineWidth = 2.5;
+	c.strokeStyle = CONTORNO;
+	const img = imagen(`interfaz/herramienta_${id}`);
+	if (img) c.drawImage(img, 0, 0, 64, 64);
+	else if (id === 'mano') {
+		c.translate(32, 36);
+		c.fillStyle = NEGRO;
+		c.beginPath();
+		c.ellipse(0, 6, 16, 14, 0, 0, Math.PI * 2);
+		c.fill();
+		for (const [dx, dy] of [[-14, -10], [-5, -16], [5, -16], [14, -10]]) {
+			c.beginPath();
+			c.arc(dx, dy, 5.5, 0, Math.PI * 2);
+			c.fill();
+		}
+	} else if (id === 'dedo') {
+		c.translate(26, 26);
+		patita(c, true);
+	} else if (id === 'perfume') {
+		c.translate(32, 36);
+		botella(c, '#f49ac1');
+	} else {
+		c.translate(32, 32);
+		DIBUJO_HERRAMIENTA[id]?.(c, 0, false);
+	}
+	c.restore();
+}
+

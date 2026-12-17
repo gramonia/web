@@ -1,4 +1,4 @@
-export const LIENZO = { ancho: 360, altoMin: 600, altoMax: 800 };
+export const LIENZO = { ancho: 360 };
 
 // Tamaño de cada celda de mugre y espera para que una celda vuelva a contar si el dedo se queda quieto en ella.
 // Se ajustan probando en el celular: celdas más chicas y espera más larga hacen la limpieza más lenta.
@@ -114,4 +114,4 @@ export const PARTICULAS = {
 	porHerramienta: { aguaJabon: 'burbujas', detergente: 'burbujas', quitamanchas: 'burbujas', manguera: 'gotas', canonEspuma: 'burbujas' },
 };
 
-export const MUSICA = 'musica/taller.mp3';
+export const MUSICA = 'sonidos/musica_taller.mp3';

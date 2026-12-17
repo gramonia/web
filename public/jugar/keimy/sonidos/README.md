@@ -1,0 +1,34 @@
+# Sonidos del Taller de limpieza de Keimy
+
+Todos en mp3. Si un archivo no está, suena una versión sintética muy suave: el juego nunca queda mudo ni se rompe.
+Hay que volver a publicar para que el build los anote (`recursos.json`) y queden sin conexión.
+
+## Loops de frotado
+
+`frotar_<herramienta>.mp3`, en loop (que el principio y el final empalmen sin clic). El volumen y un poco el tono
+siguen la velocidad del dedo; arrancan y se apagan con fundido.
+
+`frotar_dedo`, `frotar_trapo`, `frotar_plumero`, `frotar_aguaJabon`, `frotar_detergente`, `frotar_quitamanchas`,
+`frotar_aspiradora`, `frotar_cepilloAlfombras`, `frotar_pincel`, `frotar_gamuza`, `frotar_manguera`,
+`frotar_canonEspuma`, `frotar_secadorGoma`, `frotar_ceraLustradora`
+
+## Sonidos sueltos
+
+Hasta 4 versiones de cada uno (`pop_1.mp3` … `pop_4.mp3`), o uno solo (`pop.mp3`). Cada vez suena una al azar con
+un cambio chiquito de tono.
+
+- `pop`: sacar una pieza.
+- `clic`: encastrar una pieza, elegir herramienta.
+- `pieza`: agarrar una pieza.
+- `burbuja`: limpiar con líquidos, perfumar.
+- `pista`: la herramienta no sirve para esa mugre (muy suave).
+- `destello`: una mancha quedó limpia.
+- `reluciente`: el objeto quedó reluciente.
+- `piedra`: cada piedra del pago.
+- `campanita`: entra un cliente.
+- `compra`: compra en la tienda del Lobo.
+- `persiana`: se abre la persiana.
+
+## Música
+
+`musica_taller.mp3`, en loop, tranquila y bajita (~64 kbps alcanza).
