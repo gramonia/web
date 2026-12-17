@@ -1,4 +1,4 @@
-import { LIENZO, HERRAMIENTAS, MUGRES, PIEDRAS, ETAPAS, IMAN, GARRAS, ADENTRO, ESTANTERIA } from './config.js';
+import { LIENZO, HERRAMIENTAS, MUGRES, PIEDRAS, ETAPAS, IMAN, GARRAS, ADENTRO, ESTANTERIA, EN_VENTA } from './config.js';
 import { CLIENTES, OBJETOS, objetoPorId } from './catalogo.js';
 import { pasada, nuevoTrazo, levantar, progreso, progresoDePieza, capasQueSaca, limpiarTodo } from './limpieza.js';
 import { piezaEn, sacar, encastrar, puedeSacar, sueltas, quitables, visible, lugarLibre } from './piezas.js';
@@ -287,8 +287,14 @@ function irACobro() {
 	sonido.tocar('campanita', { variacion: 0.03 });
 }
 
-function actualizarConsejo() {
+// Solo se recomienda lo que el Lobo ya tiene a la venta
+function consejoDeCompra() {
 	const consejo = herramientaQueFalta(partida);
+	return consejo && EN_VENTA.includes(consejo.id) ? consejo : null;
+}
+
+function actualizarConsejo() {
+	const consejo = consejoDeCompra();
 	$('cobro-consejo').textContent = consejo ? `El Lobo vende ${consejo.nombre.toLowerCase()} (${consejo.precio} piedras): con eso vas a poder limpiar cosas nuevas.` : '';
 }
 
@@ -310,6 +316,7 @@ function abrirPanel(id) {
 
 function cerrarPanel() {
 	juego.panel = null;
+	if (juego.escena === 'taller') armarBarra();
 	if (juego.volver === 'p-cobro') actualizarConsejo();
 	mostrar(juego.volver);
 }
@@ -317,9 +324,9 @@ function cerrarPanel() {
 function armarTienda() {
 	const lista = $('tienda-lista');
 	lista.replaceChildren();
-	const consejo = herramientaQueFalta(partida);
+	const consejo = consejoDeCompra();
 	$('tienda-consejo').textContent = consejo ? `Un consejo: con ${consejo.nombre.toLowerCase()} vas a poder atender a más vecinos.` : '';
-	for (const p of vidriera(partida)) {
+	for (const p of vidriera(partida).filter((x) => EN_VENTA.includes(x.id))) {
 		const fila = document.createElement('div');
 		fila.className = 'producto';
 		fila.dataset.estado = p.estado;
@@ -904,6 +911,7 @@ $('b-inicio-tienda').addEventListener('click', () => abrirPanel('p-tienda'));
 $('b-estanteria').addEventListener('click', () => ($('p-estanteria').hidden ? abrirPanel('p-estanteria') : cerrarPanel()));
 $('b-tienda-volver').addEventListener('click', cerrarPanel);
 $('b-estanteria-volver').addEventListener('click', cerrarPanel);
+$('b-tienda').addEventListener('click', () => (juego.panel === 'p-tienda' ? cerrarPanel() : abrirPanel('p-tienda')));
 $('b-al-objeto').addEventListener('click', () => {
 	juego.suelta = null;
 	juego.avisoSuelta = false;

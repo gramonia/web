@@ -121,6 +121,8 @@ h2 { font-size: 28px; }
 	cursor: pointer;
 }
 .redondo svg { width: 20px; height: 20px; fill: currentColor; }
+.redondo.con-lobo { overflow: hidden; padding: 0; }
+.redondo.con-lobo img { width: 130%; height: 130%; object-fit: cover; object-position: 50% 8%; }
 .redondo[aria-pressed="false"] { background: #fff; opacity: .7; text-decoration: line-through; }
 .redondo:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--contorno); }
 .redondo:focus-visible, .boton:focus-visible, .herramienta:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }

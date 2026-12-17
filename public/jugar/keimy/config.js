@@ -50,6 +50,9 @@ export const HERRAMIENTAS = {
 
 export const HERRAMIENTAS_INICIALES = ['dedo', 'trapo'];
 
+// Lo que el Lobo tiene a la venta por ahora: el resto del catálogo de abajo está cargado y se va sumando acá
+export const EN_VENTA = ['cepillo'];
+
 // Todo lo que vende el Lobo. La primera compra es el cepillo chico. `etapa`: en qué tienda aparece. Las ampliaciones desbloquean la etapa `abre`.
 // Las de arreglo están cargadas pero ocultas hasta que existan los arreglos.
 export const PRODUCTOS = [
