@@ -20,11 +20,23 @@ El juego (`public/jugar/caperucita/`) es una PWA: se puede instalar y, después 
 - Se instala desde **/juegos/**: en el celular, la tarjeta del juego tiene el botón "Descargar" (`plataformas.pwa` en `juegos.json`). Si el navegador lo ofrece (`beforeinstallprompt`), abre el diálogo de instalación; si no (iPhone, Firefox), explica cómo agregarlo a inicio. Al tocarlo también registra el service worker del juego, así queda disponible sin internet aunque todavía no se haya abierto.
 - En el menú del juego, tocar la pantalla no arranca la partida (así se puede deslizar el cartel en el celu parado): se empieza con "▶ Jugar" o con Espacio.
 
-**Versión de la caché: se genera sola.** No hay que tocar nada a mano. En `npm run build`, la integración `scripts/pwa-caperucita.mjs` completa `dist/jugar/caperucita/sw.js` con la lista de archivos y una versión que es un hash de su contenido. Si cambia cualquier archivo del juego, cambia `sw.js`; en la próxima visita el navegador baja la versión nueva, borra la caché vieja y, si quien juega está en el menú, recarga la página (en medio de una partida no: la versión nueva queda para la siguiente vez).
+**Versión de la caché: se genera sola.** No hay que tocar nada a mano. En `npm run build`, la integración `scripts/pwa-juegos.mjs` completa el `sw.js` de cada juego instalable (`dist/jugar/<juego>/sw.js`) con la lista de archivos y una versión que es un hash de su contenido. Si cambia cualquier archivo del juego, cambia `sw.js`; en la próxima visita el navegador baja la versión nueva, borra la caché vieja y, si quien juega está en el menú, recarga la página (en medio de una partida no: la versión nueva queda para la siguiente vez).
 
-Si el juego empieza a usar un archivo de fuera de su carpeta (otra imagen de `public/img/`, otra fuente), hay que sumarlo a `DE_AFUERA` en `scripts/pwa-caperucita.mjs`; si no, ese archivo no va a estar sin conexión.
+Si un juego empieza a usar un archivo de fuera de su carpeta (otra imagen de `public/img/`, otra fuente), hay que sumarlo a su `deAfuera` en `JUEGOS` de `scripts/pwa-juegos.mjs`; si no, ese archivo no va a estar sin conexión.
 
 En `npm run dev` el service worker no guarda nada (todo sale de la red).
+
+## Juego web: Taller de limpieza de Keimy (en desarrollo)
+
+Juego ASMR, vertical y para el celular (`public/jugar/keimy/`). Keimy, un osito panda, tiene un taller de limpieza: entra un cliente del canon, deja un objeto y se limpia con el dedo en primera persona. Sin login, sin ranking y sin forma de perder. El progreso queda en `localStorage` (`gramonia_keimy`).
+
+- **Ciclo:** se abre la persiana → entra el cliente → desarmar (herramienta «Desarmar»: se arrastra la pieza a la bandeja; tocándola en la bandeja se limpia de cerca), limpiar y rearmar (se arrastra de la bandeja a su lugar y encastra) → «¡Reluciente!» → el cliente paga con piedras de colores → tienda del Lobo y siguiente cliente. Lo limpio queda en la **estantería** (botón del HUD).
+- **Limpieza por capas** (`limpieza.js`): cada mancha es una grilla de celdas (`CELDA` en `config.js`) con capas. Una celda cuenta al entrar el dedo o cada `REINGRESO_MS` si se queda quieto. Lo que saca cada herramienta está en la tabla de `config.js`; si no sirve, la herramienta tiembla y avisa cuál sirve.
+- **Solo llegan objetos que se pueden limpiar con lo que hay en el taller** (`sePuedeLimpiar`): al principio, el teclado; con agua y jabón, el teléfono; con detergente, la cajita. No hay forma de quedar trabado.
+- **Modelo sin DOM y con tests** (`tests/keimy-*.test.mjs`): `limpieza.js`, `piezas.js`, `tienda.js`, `partida.js`, `guardado.js` (con `migrar()` y una partida v1 de ejemplo). Catálogo de las 3 etapas en `catalogo.js`; jugables por ahora: teclado, teléfono y cajita de música. Las piezas ya traen `rota` y `arreglos` para la etapa de arreglos.
+- **Dibujos y sonidos provisorios:** todo se dibuja por código y suena sintetizado hasta que existan los archivos. Ver `img/README.md` y `sonidos/README.md` para los nombres. El build escribe `recursos.json` con los que existen, así el juego no pide lo que falta; en `npm run dev` se prueban uno por uno (aparecen 404 en la consola, es normal).
+- `?debug=1`: `L` deja el objeto limpio, `P` suma 50 piedras, y `window.juego` en la consola.
+- Es instalable y anda sin conexión como Caperucita, pero su tarjeta de `/juegos/` no tiene «Descargar» (no lleva `plataformas.pwa`): `/juegos/` enlaza un solo manifest. Se instala desde el menú del navegador.
 
 ## Vista previa al compartir
 

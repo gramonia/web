@@ -1,9 +1,11 @@
 // Genera las imágenes para compartir (Open Graph, 1200×630 en JPG) y los íconos del juego instalable.
 // Se corre a mano cuando cambia alguna portada o entra un cuento nuevo:
 //   node scripts/imagenes-og.mjs
+// Para generar solo algunas, se nombran: node scripts/imagenes-og.mjs keimy
 // Salida (se versiona):
-//   public/img/og/{inicio,juegos,cuentos,caperucita}.jpg
-//   public/jugar/caperucita/iconos/{icono-192,icono-512,icono-maskable-512,apple-touch-icon}.png
+//   public/img/og/{inicio,juegos,cuentos,caperucita,keimy}.jpg
+//   public/jugar/{caperucita,keimy}/iconos/{icono-192,icono-512,icono-maskable-512,apple-touch-icon}.png
+//   public/img/juegos/keimy.webp (portada provisoria, hasta que esté el dibujo de Keimy)
 //
 // JPG y no webp: WhatsApp no siempre muestra la vista previa si la imagen es webp.
 // La portada de Cuentos sale del cuento más nuevo de cuentos/*.md: se baja de la CDN de Substack.
@@ -151,11 +153,10 @@ async function caperucita() {
 	);
 }
 
-// ---------- Íconos del juego instalable (a partir de la portada con Regina) ----------
-async function iconos() {
-	const dir = pub('jugar', 'caperucita', 'iconos');
+// ---------- Íconos de un juego instalable (a partir de su portada) ----------
+async function iconos(juego, portada = pub('img', 'juegos', `${juego}.webp`)) {
+	const dir = pub('jugar', juego, 'iconos');
 	mkdirSync(dir, { recursive: true });
-	const portada = pub('img', 'juegos', 'caperucita.webp');
 	// El celeste del fondo de la portada, para rellenar alrededor en el ícono maskable
 	const { data } = await sharp(portada).extract({ left: 0, top: 0, width: 1, height: 1 }).raw().toBuffer({ resolveWithObject: true });
 	const fondo = { r: data[0], g: data[1], b: data[2] };
@@ -166,7 +167,7 @@ async function iconos() {
 	await guardar(sharp(portada).resize(192, 192, { kernel: 'lanczos3' }), 'icono-192.png');
 	await guardar(sharp(portada).resize(512, 512, { kernel: 'lanczos3' }), 'icono-512.png');
 	await guardar(sharp(portada).resize(180, 180, { kernel: 'lanczos3' }), 'apple-touch-icon.png');
-	// Maskable: el sistema recorta hasta un círculo del 80 % del lado; Regina va adentro de esa zona segura
+	// Maskable: el sistema recorta hasta un círculo del 80 % del lado; el personaje va adentro de esa zona segura
 	const lado = 512;
 	const adentro = Math.round(lado * 0.78);
 	const borde = (lado - adentro) / 2;
@@ -178,9 +179,78 @@ async function iconos() {
 	);
 }
 
+// ---------- Keimy (provisorio: un panda dibujado acá y la marca "En desarrollo") ----------
+const panda = (cx, cy, e) => `
+	<g transform="translate(${cx} ${cy}) scale(${e})" stroke="${CONTORNO}" stroke-width="3">
+		<ellipse cx="-16" cy="-6" rx="10" ry="8" fill="#2a2a33" stroke="none"/>
+		<ellipse cx="16" cy="-6" rx="10" ry="8" fill="#2a2a33" stroke="none"/>
+		<ellipse cx="0" cy="-34" rx="30" ry="32" fill="#fffdf8"/>
+		<ellipse cx="-27" cy="-36" rx="9" ry="15" transform="rotate(25 -27 -36)" fill="#2a2a33" stroke="none"/>
+		<ellipse cx="27" cy="-36" rx="9" ry="15" transform="rotate(-25 27 -36)" fill="#2a2a33" stroke="none"/>
+		<rect x="-20" y="-58" width="40" height="30" rx="8" fill="#e8572a"/>
+		<circle cx="-22" cy="-104" r="11" fill="#2a2a33" stroke="none"/>
+		<circle cx="22" cy="-104" r="11" fill="#2a2a33" stroke="none"/>
+		<ellipse cx="0" cy="-84" rx="32" ry="28" fill="#fffdf8"/>
+		<ellipse cx="-12" cy="-86" rx="8" ry="10" transform="rotate(28 -12 -86)" fill="#2a2a33" stroke="none"/>
+		<ellipse cx="12" cy="-86" rx="8" ry="10" transform="rotate(-28 12 -86)" fill="#2a2a33" stroke="none"/>
+		<circle cx="-11" cy="-87" r="3" fill="#fff" stroke="none"/>
+		<circle cx="11" cy="-87" r="3" fill="#fff" stroke="none"/>
+		<ellipse cx="0" cy="-75" rx="4" ry="3" fill="#2a2a33" stroke="none"/>
+		<ellipse cx="-21" cy="-75" rx="5" ry="3" fill="#f49ac1" fill-opacity=".6" stroke="none"/>
+		<ellipse cx="21" cy="-75" rx="5" ry="3" fill="#f49ac1" fill-opacity=".6" stroke="none"/>
+	</g>`;
+const burbujas = (lista) =>
+	lista.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#bfe6ff" fill-opacity=".45" stroke="#ffffff" stroke-width="${Math.max(2, r / 8)}"/><circle cx="${x - r * 0.35}" cy="${y - r * 0.35}" r="${r * 0.22}" fill="#fff"/>`).join('');
+const enDesarrollo = (x, y, ancho, alto, tamano) => `
+	<rect x="${x}" y="${y}" width="${ancho}" height="${alto}" rx="${alto / 2}" fill="${ORO}" stroke="${CONTORNO}" stroke-width="${alto / 10}"/>
+	<text x="${x + ancho / 2}" y="${y + alto * 0.7}" text-anchor="middle" font-family="Luckiest Guy" font-size="${tamano}" fill="${CONTORNO}">EN DESARROLLO</text>`;
+
+async function keimyPortada() {
+	const lado = 512;
+	const contenido = `<svg xmlns="http://www.w3.org/2000/svg" width="${lado}" height="${lado}" viewBox="0 0 ${lado} ${lado}">
+		<defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cde9fb"/><stop offset="1" stop-color="#4fb8ec"/></linearGradient></defs>
+		<rect width="${lado}" height="${lado}" fill="url(#f)"/>
+		${burbujas([[90, 120, 38], [420, 150, 30], [400, 300, 22], [110, 330, 18]])}
+		${panda(256, 420, 2.6)}
+		${enDesarrollo(56, 420, 400, 64, 40)}
+	</svg>`;
+	const archivo = pub('img', 'juegos', 'keimy.webp');
+	await sharp(Buffer.from(contenido)).resize(256, 256).webp({ quality: 86 }).toFile(archivo);
+	console.log('✔', archivo.replace(raiz + '/', ''));
+	// Los íconos salen del dibujo a 512, no de la portada chica
+	return sharp(Buffer.from(contenido)).png().toBuffer();
+}
+
+async function keimy() {
+	await guardarJpg(
+		svg(`${fondoLila('#e9f6ff', '#9fdcff')}
+			${burbujas([[120, 120, 40], [480, 90, 26], [1100, 520, 44], [560, 560, 24], [1130, 110, 20]])}
+			<ellipse cx="300" cy="575" rx="190" ry="18" fill="${CONTORNO}" fill-opacity=".18"/>
+			${panda(300, 575, 3.6)}
+			${titulo('Taller', 800, 210, 110)}
+			${titulo('de limpieza', 800, 315, 80)}
+			${titulo('de Keimy', 800, 415, 96)}
+			${enDesarrollo(620, 470, 360, 64, 40)}`),
+		pub('img', 'og', 'keimy.jpg'),
+	);
+}
+
+const TAREAS = {
+	inicio,
+	juegos,
+	cuentos,
+	caperucita: async () => {
+		await caperucita();
+		await iconos('caperucita');
+	},
+	keimy: async () => {
+		const portada = await keimyPortada();
+		await keimy();
+		await iconos('keimy', portada);
+	},
+};
+const elegidas = process.argv.slice(2);
+for (const nombre of elegidas) if (!TAREAS[nombre]) throw new Error(`No existe la tarea "${nombre}". Hay: ${Object.keys(TAREAS).join(', ')}`);
+
 mkdirSync(pub('img', 'og'), { recursive: true });
-await inicio();
-await juegos();
-await cuentos();
-await caperucita();
-await iconos();
+for (const [nombre, tarea] of Object.entries(TAREAS)) if (!elegidas.length || elegidas.includes(nombre)) await tarea();

@@ -12,6 +12,18 @@
     }
   },
   {
+    "nombre": "Taller de limpieza de Keimy",
+    "slug": "keimy",
+    "descripcion": "Keimy, un osito panda chiquito, tiene un taller de limpieza. Los vecinos de Gramonia le traen cosas sucias y vos las dejás relucientes con el dedo.",
+    "portada": "/img/juegos/keimy.webp",
+    "tipo": "Limpiar (ASMR)",
+    "requisitos": "Se juega en el navegador, mejor en el celular",
+    "estado": "En desarrollo",
+    "plataformas": {
+      "local": "/jugar/keimy/"
+    }
+  },
+  {
     "nombre": "Gramonia a Color",
     "slug": "color",
     "descripcion": "Una mañana Gramonia amaneció en blanco y negro: Mututu se llevó sus colores. Gobi, el más chiquito de los Lobos guardianes, te pide ayuda para devolvérselos.",
