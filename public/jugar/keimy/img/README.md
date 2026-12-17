@@ -45,6 +45,9 @@ Prototipo:
 
 ## herramientas/
 
+El cepillo chico (`cepillo.webp`) sale de `temp/objetos/cepillo.png` con `scripts/sprites-keimy.mjs`. Si una
+herramienta tiene dibujo y no tiene `interfaz/herramienta_<id>`, su botón y la tienda usan ese mismo dibujo.
+
 `<herramienta>.webp` (quieta, en la garra derecha) y `<herramienta>_usando` (o cuadros) mientras frota. La punta
 que limpia va en el centro de la imagen (64 × 64 del juego).
 
@@ -62,6 +65,7 @@ están en `FRENTE`, `ADENTRO` y `ESTANTERIA` de `config.js`):
 - `adentro.webp` (de `temp/taller_desde_adentro.jpeg`): cuando llega un cliente y al cobrar. Keimy y el mostrador ya
   están dibujados; el objeto se apoya en el mostrador.
 - `banco.webp` (de `temp/objetos/banco_trabajo.png`): el banco de trabajo, abajo del objeto mientras se limpia.
+- `tienda.webp` (de `temp/tienda.jpeg`): la carpa del Lobo, de fondo de la tienda (vertical, se recorta para cubrir).
 - `estanteria.webp` (de `temp/estanteria.png`): la estantería vacía. Cada objeto del catálogo tiene su lugar fijo
   (3 por estante) y aparece ahí cuando se entrega limpio.
 

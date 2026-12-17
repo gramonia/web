@@ -7,7 +7,9 @@
 //  - la carcasa del teclado y su mugre (las migas de teclado_sucio.png, separadas por color), en el mismo encuadre;
 //  - teclado-migas.js: dónde están las migas, en unidades del objeto, para las manchas del catálogo;
 //  - los siete tipos de tecla, las migas sueltas para las partículas, Keimy y los cuadros de las garras sin fondo;
-//  - los fondos: el frente del taller, el taller por dentro (con Keimy en el mostrador), el banco y la estantería.
+//  - los fondos: el frente del taller, el taller por dentro (con Keimy en el mostrador), el banco, la estantería y la
+//    tienda del Lobo;
+//  - las herramientas dibujadas (por ahora, el cepillo chico).
 //
 // Salida: public/jugar/keimy/img/{objetos,efectos,personajes}/ (webp) y public/jugar/keimy/teclado-migas.js.
 
@@ -42,7 +44,9 @@ const CUERPO = { x: 101, y: 637, ancho: 1846, alto: 794 };
 // teclado_base.png (461 px) está dibujado con el mismo encuadre, a otra escala: así coincide con los de 2048
 const BASE = { x: 22, y: 90, escalaX: 1846 / 417, escalaY: 1032 / 232, destinoX: 101, destinoY: 399 };
 
-const MAXIMO = { teclado: 1024, personaje: 768, tecla: 128, miga: 64, fondo: 1200, frente: 1512, mueble: 900 };
+const MAXIMO = { teclado: 1024, personaje: 768, tecla: 128, miga: 64, fondo: 1200, frente: 1512, mueble: 900, herramienta: 256 };
+// Herramientas con dibujo: temp/objetos/<nombre>.png → img/herramientas/<id>.webp (en la garra, en su botón y en la tienda)
+const HERRAMIENTAS_DIBUJADAS = { cepillo: 'cepillo.png' };
 // Del frente y del taller por dentro solo se ve una franja vertical (la pantalla es angosta): se guarda esa franja,
 // en fracciones del ancho. Las medidas de FRENTE y ADENTRO en config.js son de estos recortes.
 const FRANJA = { frente: [0.3, 0.7], adentro: [0.12, 0.82] };
@@ -303,6 +307,17 @@ async function muebles() {
 	await guardar(sharp(banco).resize({ width: MAXIMO.mueble, withoutEnlargement: true }), 'fondos/banco.webp');
 }
 
+async function tienda() {
+	await guardar(sharp(path.join(maestrosFondos, 'tienda.jpeg')).resize({ height: MAXIMO.fondo, withoutEnlargement: true }), 'fondos/tienda.webp');
+}
+
+async function herramientas() {
+	for (const [id, archivo] of Object.entries(HERRAMIENTAS_DIBUJADAS)) {
+		const recorte = await sharp(path.join(maestros, archivo)).trim({ threshold: 1 }).png().toBuffer();
+		await guardar(sharp(recorte).resize(MAXIMO.herramienta, MAXIMO.herramienta, { fit: 'inside', withoutEnlargement: true }), `herramientas/${id}.webp`);
+	}
+}
+
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
 
 const PASOS = [
@@ -313,6 +328,8 @@ const PASOS = [
 	[migasSueltas, ['teclado_sucio.png']],
 	[fondos, ['../fondo_taller.jpeg', '../taller_desde_adentro.jpeg']],
 	[muebles, ['../estanteria.png', 'banco_trabajo.png']],
+	[tienda, ['../tienda.jpeg']],
+	[herramientas, Object.values(HERRAMIENTAS_DIBUJADAS)],
 ];
 
 console.log('Maestros:', maestros);

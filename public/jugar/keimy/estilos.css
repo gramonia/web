@@ -155,6 +155,15 @@ h2 { font-size: 28px; }
 	cursor: pointer;
 }
 .herramienta canvas { width: 40px; height: 40px; }
+.herramienta.nueva { animation: herramienta-nueva .9s cubic-bezier(.2, 1.6, .5, 1) both; }
+@keyframes herramienta-nueva {
+	0% { transform: translateY(30px) scale(.4); opacity: 0; }
+	60% { box-shadow: 0 0 0 6px var(--oro), 0 4px 0 var(--contorno); }
+	100% { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.herramienta.nueva { animation: none; }
+}
 .herramienta[aria-pressed="true"] { background: var(--oro); transform: translateY(-4px); box-shadow: 0 7px 0 var(--contorno); }
 
 .flotante {
@@ -269,6 +278,23 @@ h2 { font-size: 28px; }
 .cabecera-panel img { width: 72px; height: 72px; object-fit: contain; flex: none; }
 .panel > h2, .panel > .ayuda { text-align: center; }
 .lista { flex: 1; overflow: auto; margin-top: 10px; display: grid; gap: 8px; touch-action: pan-y; }
+
+/* La tienda del Lobo: su carpa dibujada de fondo, el Lobo parado atrás y la lista abajo */
+.pantalla.tienda {
+	align-items: end;
+	background: #5b4330 url(img/fondos/tienda.webp) center / cover no-repeat;
+}
+.tienda .tendero {
+	position: absolute;
+	right: 6%;
+	bottom: min(60%, calc(100% - 210px));
+	height: min(30%, 230px);
+	width: auto;
+	pointer-events: none;
+	filter: drop-shadow(0 6px 4px rgba(30, 18, 8, .45));
+}
+.tienda .cartel { position: relative; max-height: 62%; background: rgba(251, 247, 255, .94); }
+.tienda .cartel h2 { margin: 0; }
 
 .producto {
 	display: grid;

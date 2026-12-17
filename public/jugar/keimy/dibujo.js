@@ -776,7 +776,12 @@ export function iconoHerramienta(lienzo, id) {
 	c.lineWidth = 2.5;
 	c.strokeStyle = CONTORNO;
 	const img = imagen(`interfaz/herramienta_${id}`);
+	const dibujada = img ? null : imagen(`herramientas/${id}`);
 	if (img) c.drawImage(img, 0, 0, 64, 64);
+	else if (dibujada) {
+		const s = 60 / Math.max(dibujada.width, dibujada.height);
+		c.drawImage(dibujada, 32 - (dibujada.width * s) / 2, 32 - (dibujada.height * s) / 2, dibujada.width * s, dibujada.height * s);
+	}
 	else if (id === 'mano') {
 		c.translate(32, 36);
 		c.fillStyle = NEGRO;

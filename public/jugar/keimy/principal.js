@@ -71,6 +71,7 @@ const juego = {
 	avisoSuelta: false,
 	avisoGrupo: false,
 	recienGuardado: null,
+	herramientaNueva: null,
 };
 
 const burbujasFrasco = Array.from({ length: 9 }, (_, i) => ({ x: 0.15 + ((i * 0.37) % 0.7), r: 1.5 + (i % 3), vel: 0.18 + (i % 4) * 0.07, fase: i * 0.29 }));
@@ -156,7 +157,8 @@ function armarBarra() {
 	for (const id of lista) {
 		const b = document.createElement('button');
 		b.type = 'button';
-		b.className = 'herramienta';
+		// La recién comprada aparece con un saltito al lado de las otras
+		b.className = 'herramienta' + (id === juego.herramientaNueva ? ' nueva' : '');
 		b.dataset.herramienta = id;
 		b.setAttribute('aria-pressed', String(id === juego.herramienta));
 		const icono = document.createElement('canvas');
@@ -168,6 +170,7 @@ function armarBarra() {
 		b.addEventListener('click', () => elegirHerramienta(id));
 		barra.append(b);
 	}
+	juego.herramientaNueva = null;
 }
 
 function elegirHerramienta(id) {
@@ -347,6 +350,7 @@ function armarTienda() {
 		boton.addEventListener('click', () => {
 			const r = comprar(partida, p.id);
 			if (!r.ok) return;
+			if (p.tipo === 'herramienta') juego.herramientaNueva = p.id;
 			guardarYa();
 			juego.piedrasMostradas = partida.piedras.total;
 			actualizarHud();
@@ -952,6 +956,12 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', guardarYa);
 
 alCargar((url) => url.endsWith('_mugre.webp') && marcarTodo());
+// Los íconos de los botones se pintan una vez: si llega el dibujo de una herramienta, se vuelven a armar
+alCargar((url) => {
+	if (!url.includes('/herramientas/')) return;
+	if (!$('herramientas').hidden) armarBarra();
+	if (juego.panel === 'p-tienda') armarTienda();
+});
 
 try {
 	await cargarRecursos();
