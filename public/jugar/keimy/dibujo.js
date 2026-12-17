@@ -1,7 +1,7 @@
 // Figuras provisorias dibujadas por código. Cada una usa su archivo de img/ si existe (ver img/README.md).
 import { imagen, cuadroDe, cuadros } from './imagenes.js';
 import { caja } from './formas.js';
-import { GARRAS } from './config.js';
+import { GARRAS, FRENTE, ADENTRO } from './config.js';
 import { CLIENTES } from './catalogo.js';
 
 export const CONTORNO = '#3b2a14';
@@ -328,8 +328,38 @@ export function fondoTaller(ctx, ancho, alto, t = 0) {
 	ctx.fillRect(0, mesa - 2, ancho, 4);
 }
 
-// La puerta y el piso quedan siempre en el mismo lugar: el dibujo de fondos/frente.webp tiene que respetarlos
+// Una imagen a (x0, y0) con tamaño (w, h), cubriendo de 0 a `alto`: arriba estira la primera fila; abajo repite la
+// franja final (`banda`, fracción del alto de la imagen) o, sin banda, estira la última fila.
+function cubrirAlto(ctx, img, x0, y0, w, h, alto, banda = 0) {
+	ctx.drawImage(img, x0, y0, w, h);
+	if (y0 > 0) ctx.drawImage(img, 0, 0, img.width, 2, x0, 0, w, y0 + 0.5);
+	if (banda > 0) {
+		const sh = img.height * banda;
+		for (let y = y0 + h; y < alto; y += h * banda - 0.5) ctx.drawImage(img, 0, img.height - sh, img.width, sh, x0, y, w, h * banda);
+	} else if (y0 + h < alto) ctx.drawImage(img, 0, img.height - 2, img.width, 2, x0, y0 + h - 0.5, w, alto - y0 - h + 0.5);
+}
+
+const enPantalla = (r, x0, y0, w, h) => ({ x: x0 + r.x * w, y: y0 + r.y * h, ancho: r.ancho * w, alto: r.alto * h });
+const enImagen = (r, img) => ({ sx: r.x * img.width, sy: r.y * img.height, sw: r.ancho * img.width, sh: r.alto * img.height });
+
+// Con el dibujo del frente, la puerta es la del dibujo (centrada; el dibujo, apoyado abajo). Sin él, la puerta y el piso
+// de la figura provisoria.
 export function frenteTienda(ctx, ancho, alto, t = 0) {
+	const dibujo = imagen('fondos/frente');
+	if (dibujo) {
+		const h = alto * FRENTE.alto;
+		const w = (dibujo.width * h) / dibujo.height;
+		const x0 = ancho / 2 - (FRENTE.puerta.x + FRENTE.puerta.ancho / 2) * w;
+		const y0 = alto - h;
+		cubrirAlto(ctx, dibujo, x0, y0, w, h, alto);
+		const puerta = enPantalla(FRENTE.puerta, x0, y0, w, h);
+		return {
+			puerta,
+			piso: puerta.y + puerta.alto,
+			tapa: { img: dibujo, ...enImagen(FRENTE.puerta, dibujo) },
+			cartel: { img: dibujo, ...enImagen(FRENTE.cartel, dibujo), ...enPantalla(FRENTE.cartel, x0, y0, w, h) },
+		};
+	}
 	const piso = alto * 0.78;
 	const puerta = { x: 60, y: alto * 0.2 + 54, ancho: ancho - 120, alto: piso - alto * 0.2 - 54 };
 	if (fondoDibujado(ctx, 'frente', ancho, alto, t)) return { puerta, piso };
@@ -371,7 +401,28 @@ export function frenteTienda(ctx, ancho, alto, t = 0) {
 	return { puerta, piso };
 }
 
-export function persiana(ctx, puerta, apertura) {
+// Lo que se ve por la puerta abierta: el taller por dentro, con Keimy en el mostrador. False si no está el dibujo.
+export function adentroPorLaPuerta(ctx, puerta) {
+	const img = imagen('fondos/adentro');
+	if (!img) return false;
+	const r = enImagen(ADENTRO.puerta, img);
+	ctx.drawImage(img, r.sx, r.sy, r.sw, r.sh, puerta.x, puerta.y, puerta.ancho, puerta.alto);
+	return true;
+}
+
+export function cartelDelFrente(ctx, c) {
+	ctx.drawImage(c.img, c.sx, c.sy, c.sw, c.sh, c.x, c.y, c.ancho, c.alto);
+}
+
+// Con el dibujo del frente (`tapa`), la puerta de madera se abre hacia adentro; si no, sube la persiana
+export function persiana(ctx, puerta, apertura, tapa = null) {
+	if (tapa) {
+		const ancho = puerta.ancho * (1 - apertura * 0.85);
+		ctx.drawImage(tapa.img, tapa.sx, tapa.sy, tapa.sw, tapa.sh, puerta.x, puerta.y, ancho, puerta.alto);
+		ctx.fillStyle = `rgba(40,25,10,${apertura * 0.45})`;
+		ctx.fillRect(puerta.x, puerta.y, ancho, puerta.alto);
+		return;
+	}
 	const alto = puerta.alto * (1 - apertura);
 	if (alto <= 1) return;
 	const img = imagen('fondos/persiana');
@@ -396,6 +447,25 @@ export function persiana(ctx, puerta, apertura) {
 	ctx.restore();
 	ctx.fillStyle = '#7c7f8b';
 	ctx.fillRect(puerta.x - 4, puerta.y + alto - 6, puerta.ancho + 8, 8);
+}
+
+// El taller por dentro, con Keimy y el mostrador ya dibujados: el borde del mostrador queda en `piso`. False si falta.
+export function fondoAdentro(ctx, ancho, alto, piso) {
+	const img = imagen('fondos/adentro');
+	if (!img) return false;
+	const h = piso / ADENTRO.mostrador;
+	const w = (img.width * h) / img.height;
+	cubrirAlto(ctx, img, ancho / 2 - ADENTRO.centro * w, 0, w, h, alto, ADENTRO.frenteMostrador);
+	return true;
+}
+
+// El banco de trabajo, abajo del objeto: cubre por lo menos `anchoMin` × `altoMin` alrededor de (x, y)
+export function banco(ctx, x, y, anchoMin, altoMin) {
+	const img = imagen('fondos/banco');
+	if (!img) return;
+	const w = Math.max(anchoMin, (altoMin * img.width) / img.height);
+	const h = (w * img.height) / img.width;
+	ctx.drawImage(img, x - w / 2, y - h * 0.46, w, h);
 }
 
 export function mostrador(ctx, ancho, y) {

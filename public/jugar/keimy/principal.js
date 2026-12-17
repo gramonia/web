@@ -1,4 +1,4 @@
-import { LIENZO, HERRAMIENTAS, MUGRES, PIEDRAS, ETAPAS, IMAN, GARRAS } from './config.js';
+import { LIENZO, HERRAMIENTAS, MUGRES, PIEDRAS, ETAPAS, IMAN, GARRAS, ADENTRO, ESTANTERIA } from './config.js';
 import { CLIENTES, OBJETOS, objetoPorId } from './catalogo.js';
 import { pasada, nuevoTrazo, levantar, progreso, progresoDePieza, capasQueSaca, limpiarTodo } from './limpieza.js';
 import { piezaEn, sacar, encastrar, puedeSacar, sueltas, quitables, visible, lugarLibre } from './piezas.js';
@@ -70,6 +70,7 @@ const juego = {
 	panel: null,
 	avisoSuelta: false,
 	avisoGrupo: false,
+	recienGuardado: null,
 };
 
 const burbujasFrasco = Array.from({ length: 9 }, (_, i) => ({ x: 0.15 + ((i * 0.37) % 0.7), r: 1.5 + (i % 3), vel: 0.18 + (i % 4) * 0.07, fase: i * 0.29 }));
@@ -266,8 +267,10 @@ function mostrarReluciente(festejar = true) {
 }
 
 function irACobro() {
+	const objetoEntregado = encargo()?.objeto;
 	const res = entregar(partida, new Date().toISOString().slice(0, 10));
 	if (!res) return;
+	juego.recienGuardado = objetoEntregado;
 	guardarYa();
 	juego.escena = 'cobro';
 	juego.llegada = 1;
@@ -356,7 +359,8 @@ function armarTienda() {
 	}
 }
 
-function miniatura(lienzoChico, objeto, silueta) {
+// `apoyado`: el objeto queda abajo de todo, como sobre un estante
+function miniatura(lienzoChico, objeto, silueta, apoyado = false) {
 	const c = lienzoChico.getContext('2d');
 	const W = lienzoChico.width, H = lienzoChico.height;
 	c.clearRect(0, 0, W, H);
@@ -370,7 +374,7 @@ function miniatura(lienzoChico, objeto, silueta) {
 	}
 	const s = Math.min((W * 0.9) / objeto.ancho, (H * 0.9) / objeto.alto);
 	c.save();
-	c.translate((W - objeto.ancho * s) / 2, (H - objeto.alto * s) / 2);
+	c.translate((W - objeto.ancho * s) / 2, apoyado ? H - objeto.alto * s : (H - objeto.alto * s) / 2);
 	c.scale(s, s);
 	for (const p of objeto.piezas) dibujo.dibujarPieza(c, objeto, p);
 	c.restore();
@@ -382,42 +386,55 @@ function miniatura(lienzoChico, objeto, silueta) {
 	}
 }
 
+// Cada objeto del catálogo tiene su lugar fijo en la estantería: los limpios aparecen ahí, apoyados en su estante
 function armarEstanteria() {
 	const cont = $('estantes');
 	cont.replaceChildren();
-	for (const etapa of Object.keys(ETAPAS).map(Number)) {
-		if (etapa > partida.etapa + 1) break;
-		const estante = document.createElement('section');
-		estante.className = 'estante' + (etapa > partida.etapa ? ' cerrado' : '');
-		const titulo = document.createElement('h3');
-		titulo.textContent = etapa > partida.etapa ? `${ETAPAS[etapa].nombre} 🔒` : ETAPAS[etapa].nombre;
-		const fila = document.createElement('div');
-		fila.className = 'fila';
-		for (const objeto of OBJETOS.filter((o) => o.etapa === etapa)) {
-			const guardado = partida.estanteria.find((e) => e.objeto === objeto.id);
-			const item = document.createElement('div');
-			item.className = 'recuerdo' + (guardado ? '' : ' falta');
-			const c = document.createElement('canvas');
-			c.width = 168;
-			c.height = 128;
-			miniatura(c, objeto, !guardado);
-			const nombre = document.createElement('b');
-			const de = document.createElement('span');
-			if (guardado) {
-				nombre.textContent = objeto.nombre;
-				de.textContent = `de ${nombreCliente(guardado.cliente)}` + (guardado.veces > 1 ? ` · ×${guardado.veces}` : '');
-			} else {
-				nombre.textContent = '¿?';
-				de.textContent = objeto.jugable ? 'Todavía no' : 'Próximamente';
-			}
-			item.append(c, nombre, de);
-			fila.append(item);
-		}
-		estante.append(titulo, fila);
-		cont.append(estante);
-	}
+	const mueble = document.createElement('div');
+	mueble.className = 'mueble';
+	const fondo = document.createElement('img');
+	fondo.src = 'img/fondos/estanteria.webp';
+	fondo.alt = '';
+	fondo.onerror = () => {
+		fondo.remove();
+		mueble.classList.add('sin-dibujo');
+	};
+	mueble.append(fondo);
+	const [x0, x1] = ESTANTERIA.x;
+	const ancho = (x1 - x0) / ESTANTERIA.porEstante;
+	OBJETOS.forEach((objeto, i) => {
+		const guardado = partida.estanteria.find((e) => e.objeto === objeto.id);
+		const estante = ESTANTERIA.estantes[Math.floor(i / ESTANTERIA.porEstante)];
+		if (!guardado || !estante) return;
+		const [techo, piso] = estante;
+		const item = document.createElement('button');
+		item.type = 'button';
+		item.className = 'recuerdo' + (juego.recienGuardado === objeto.id ? ' nuevo' : '');
+		Object.assign(item.style, {
+			left: `${(x0 + (i % ESTANTERIA.porEstante) * ancho) * 100}%`,
+			width: `${ancho * 100}%`,
+			top: `${techo * 100}%`,
+			height: `${(piso - techo) * 100}%`,
+		});
+		const detalle = `${objeto.nombre}, de ${nombreCliente(guardado.cliente)}` + (guardado.veces > 1 ? ` · ×${guardado.veces}` : '');
+		item.setAttribute('aria-label', detalle);
+		const c = document.createElement('canvas');
+		c.width = 168;
+		c.height = 128;
+		miniatura(c, objeto, false, true);
+		item.append(c);
+		item.addEventListener('click', () => {
+			$('estanteria-ayuda').textContent = detalle;
+			sonido.tocar('clic');
+		});
+		mueble.append(item);
+	});
+	juego.recienGuardado = null;
+	$('estanteria-ayuda').textContent = partida.estanteria.length
+		? 'Todo lo que dejaste reluciente. Tocá un objeto para ver de quién era.'
+		: 'Todavía está vacía: lo que dejes reluciente va a quedar acá.';
+	cont.append(mueble);
 }
-
 
 function enCasilla(p) {
 	return casillasBandeja(objetoActual()).find((c) => p.x >= c.x && p.x <= c.x + c.ancho && p.y >= c.y && p.y <= c.y + c.alto) ?? null;
@@ -714,6 +731,8 @@ function dibujarTaller() {
 	const pieza = juego.suelta ? objeto.piezas.find((p) => p.id === juego.suelta) : null;
 	const base = pieza ? caja(pieza.forma) : { x: 0, y: 0, ancho: objeto.ancho, alto: objeto.alto };
 	const garra = desdeObjeto(T, base.x + base.ancho * 0.12, base.y + base.alto);
+	const medio = desdeObjeto(T, base.x + base.ancho / 2, base.y + base.alto / 2);
+	dibujo.banco(ctx, medio.x, medio.y, Math.max(LIENZO.ancho * 1.06, base.ancho * T.s * 1.25), base.alto * T.s * 1.45);
 	dibujarObjeto(ctx, objeto, estado, T, { suelta: juego.suelta, arrastrando: juego.arrastre?.origen === 'objeto' && juego.arrastre.movido ? juego.arrastre.pieza : null });
 	const frotaAhora = Boolean(juego.frotando && juego.puntero);
 	const anchoGarras = LIENZO.ancho * GARRAS.ancho;
@@ -749,9 +768,12 @@ function dibujarTaller() {
 function escenaMostrador() {
 	const A = vista.alto;
 	const piso = A * 0.5;
-	dibujo.fondoTaller(ctx, LIENZO.ancho, A, juego.t);
-	dibujo.keimy(ctx, 96, piso + 36, 150, juego.t, juego.llegada >= 1 ? 'saluda' : 'quieto');
-	dibujo.mostrador(ctx, 250, piso);
+	const adentro = dibujo.fondoAdentro(ctx, LIENZO.ancho, A, piso);
+	if (!adentro) {
+		dibujo.fondoTaller(ctx, LIENZO.ancho, A, juego.t);
+		dibujo.keimy(ctx, 96, piso + 36, 150, juego.t, juego.llegada >= 1 ? 'saluda' : 'quieto');
+		dibujo.mostrador(ctx, 250, piso);
+	}
 	// Cobrado, el cliente se va con su objeto
 	const salida = juego.escena === 'cobro' ? Math.min(1, Math.max(0, juego.t - juego.cobro.inicio - juego.cobro.piedras.length * 0.22 - 1.6)) : 0;
 	const cx = 290 + (1 - juego.llegada) * 120 + salida * 120;
@@ -759,7 +781,7 @@ function escenaMostrador() {
 	const objeto = objetoPorId(encargo()?.objeto ?? juego.cobro?.objeto);
 	if (objeto?.piezas) {
 		const s = Math.min(110 / objeto.ancho, 80 / objeto.alto);
-		const T = { s, ox: 150 - (objeto.ancho * s) / 2 + salida * 180, oy: piso - objeto.alto * s + 4 };
+		const T = { s, ox: (adentro ? ADENTRO.objeto : 150) - (objeto.ancho * s) / 2 + salida * 180, oy: piso - objeto.alto * s + 4 };
 		if (juego.escena === 'cobro') {
 			ctx.save();
 			ctx.translate(T.ox, T.oy);
@@ -775,18 +797,22 @@ function escenaMostrador() {
 
 function dibujarInicio() {
 	const A = vista.alto;
-	const { puerta, piso } = dibujo.frenteTienda(ctx, LIENZO.ancho, A, juego.t);
+	const frente = dibujo.frenteTienda(ctx, LIENZO.ancho, A, juego.t);
+	const { puerta, piso } = frente;
 	ctx.save();
 	ctx.beginPath();
 	ctx.rect(puerta.x, puerta.y, puerta.ancho, puerta.alto);
 	ctx.clip();
-	ctx.fillStyle = '#f6eee2';
-	ctx.fillRect(puerta.x, puerta.y, puerta.ancho, puerta.alto);
-	ctx.fillStyle = '#c99a6b';
-	ctx.fillRect(puerta.x, piso - 40, puerta.ancho, 40);
-	dibujo.keimy(ctx, LIENZO.ancho / 2, piso - 8, 130, juego.t, juego.persiana >= 1 ? 'saluda' : 'quieto');
+	if (!dibujo.adentroPorLaPuerta(ctx, puerta)) {
+		ctx.fillStyle = '#f6eee2';
+		ctx.fillRect(puerta.x, puerta.y, puerta.ancho, puerta.alto);
+		ctx.fillStyle = '#c99a6b';
+		ctx.fillRect(puerta.x, piso - 40, puerta.ancho, 40);
+		dibujo.keimy(ctx, puerta.x + puerta.ancho / 2, piso - 8, Math.min(130, puerta.alto * 0.62), juego.t, juego.persiana >= 1 ? 'saluda' : 'quieto');
+	}
 	ctx.restore();
-	dibujo.persiana(ctx, puerta, juego.persiana);
+	dibujo.persiana(ctx, puerta, juego.persiana, frente.tapa);
+	if (frente.cartel) dibujo.cartelDelFrente(ctx, frente.cartel);
 }
 
 function dibujar() {

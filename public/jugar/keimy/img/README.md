@@ -53,10 +53,22 @@ que limpia va en el centro de la imagen (64 × 64 del juego).
 
 ## fondos/
 
+Los de Keimy salen de los maestros de `temp/` con `node scripts/sprites-keimy.mjs` (las medidas que usa el juego
+están en `FRENTE`, `ADENTRO` y `ESTANTERIA` de `config.js`):
+
+- `frente.webp` (de `temp/fondo_taller.jpeg`): la pantalla de inicio. Se ve muy ampliado, centrado en la puerta, que
+  se abre hacia adentro; el cartel queda adelante. Por la puerta abierta se ve Keimy en el mostrador (un pedazo de
+  `adentro`).
+- `adentro.webp` (de `temp/taller_desde_adentro.jpeg`): cuando llega un cliente y al cobrar. Keimy y el mostrador ya
+  están dibujados; el objeto se apoya en el mostrador.
+- `banco.webp` (de `temp/objetos/banco_trabajo.png`): el banco de trabajo, abajo del objeto mientras se limpia.
+- `estanteria.webp` (de `temp/estanteria.png`): la estantería vacía. Cada objeto del catálogo tiene su lugar fijo
+  (3 por estante) y aparece ahí cuando se entrega limpio.
+
+Sin esos dibujos, quedan las figuras provisorias:
+
 - `taller` (o cuadros): la mesa de trabajo, vertical (360 de ancho, se recorta arriba si sobra).
-- `frente` (o cuadros): el frente de la tienda. La puerta va entre x 60 y 300, desde el 20 % del alto + 54 hasta el
-  piso (78 % del alto).
-- `persiana.webp`: la persiana cerrada, del tamaño de la puerta.
+- `persiana.webp`: la persiana cerrada, del tamaño de la puerta provisoria.
 - `mostrador.webp`: el mostrador donde los clientes dejan las cosas.
 
 ## efectos/

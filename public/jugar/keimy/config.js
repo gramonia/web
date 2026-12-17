@@ -121,4 +121,24 @@ export const PARTICULAS = {
 // el ancho en pantalla (en fracción del lienzo) y desde qué altura del dibujo se estira el brazo
 export const GARRAS = { porSegundo: 10, ancla: { x: 0.47, y: 0.42 }, seguimiento: 18, ancho: 1.3, brazo: 0.72 };
 
+// Fondos dibujados (img/fondos/, los recorta scripts/sprites-keimy.mjs). Las medidas son fracciones de cada imagen.
+// Frente: alto en pantalla (fracción del alto del lienzo; va apoyado abajo y centrado en la puerta), la puerta y el
+// cartel que cuelga encima (queda adelante cuando la puerta se abre).
+export const FRENTE = {
+	alto: 1.51,
+	puerta: { x: 0.42, y: 0.496, ancho: 0.1581, alto: 0.2394 },
+	cartel: { x: 0.4014, y: 0.5159, ancho: 0.1935, alto: 0.078 },
+};
+// Taller por dentro: Keimy ya está dibujado detrás del mostrador. El borde del mostrador queda en el piso de la escena
+// del cliente y, más abajo, se repite el frente del mostrador (`frenteMostrador`, la franja de abajo del dibujo);
+// `puerta` es el pedazo con Keimy que se ve al abrir la puerta del frente.
+export const ADENTRO = { mostrador: 0.76, frenteMostrador: 0.14, centro: 0.5, objeto: 215, puerta: { x: 0.2657, y: 0.19, ancho: 0.2253, alto: 0.6 } };
+// Estantería: dónde empiezan y terminan los estantes a lo ancho y, para cada estante, el techo y el piso donde se
+// apoyan los objetos. Cada objeto del catálogo tiene su lugar fijo, en orden, POR_ESTANTE por estante.
+export const ESTANTERIA = {
+	x: [0.11, 0.89],
+	porEstante: 3,
+	estantes: [[0.07, 0.236], [0.255, 0.416], [0.43, 0.595], [0.61, 0.765], [0.78, 0.93]],
+};
+
 export const MUSICA = 'sonidos/musica_taller.mp3';

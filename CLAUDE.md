@@ -38,7 +38,7 @@ cuentos/                   # Copia en Markdown de cada cuento de Substack (front
 scripts/
   descargar-juegos.mjs     # Prebuild: baja y descomprime los builds web de los Releases
   sprites-caperucita.mjs   # Genera los sprites del juego Caperucita a partir del arte original
-  sprites-keimy.mjs        # Genera los dibujos de Keimy (teclado, teclas, migas, Keimy, garras) desde temp/objetos/ (a mano)
+  sprites-keimy.mjs        # Genera los dibujos de Keimy (teclado, teclas, migas, Keimy, garras, fondos) desde temp/ (a mano)
   imagenes-og.mjs          # Genera las imágenes de public/img/og/ y los íconos de los juegos instalables (a mano; se pueden nombrar tareas: `node scripts/imagenes-og.mjs keimy`)
   pwa-juegos.mjs           # Integración de Astro: completa versión y archivos del sw.js de cada juego instalable (y el recursos.json de Keimy) en el build
   ranking.mjs              # Moderación del ranking: listar y borrar entradas (wrangler d1 execute)

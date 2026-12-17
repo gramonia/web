@@ -287,22 +287,36 @@ h2 { font-size: 28px; }
 .producto[data-estado="candado"] { opacity: .6; background: #eee8f3; }
 .producto[data-estado="comprado"] { background: #e9f7e6; }
 
-.estante { padding: 8px 6px 0; }
-.estante h3 { margin: 0 0 4px; font: 800 15px/1.2 "Nunito", system-ui, sans-serif; color: var(--lila); }
-.estante .fila {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-	gap: 6px;
-	padding: 4px 4px 10px;
-	border-bottom: 10px solid #b4845a;
-	border-radius: 0 0 6px 6px;
-	box-shadow: 0 3px 0 var(--contorno);
+.mueble {
+	position: relative;
+	width: min(100%, 44dvh);
+	aspect-ratio: 652 / 900;
+	margin: 10px auto 0;
 }
-.recuerdo { display: grid; justify-items: center; text-align: center; font-size: 12px; line-height: 1.15; }
-.recuerdo canvas { width: 84px; height: 64px; }
-.recuerdo b { font-size: 13px; }
-.recuerdo.falta { color: #9a8c7a; }
-.estante.cerrado { opacity: .6; }
+.mueble > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mueble.sin-dibujo {
+	background: repeating-linear-gradient(#c99a6b 0 calc(18% - 10px), #8a5a3c calc(18% - 10px) 18%) #c99a6b;
+	border: 8px solid #8a5a3c;
+	border-radius: 6px;
+}
+.recuerdo {
+	position: absolute;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+}
+.recuerdo canvas { display: block; width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
+.recuerdo:focus-visible { outline: 3px solid var(--lila); outline-offset: 2px; border-radius: 6px; }
+.recuerdo.nuevo { animation: recien-guardado 1.2s ease-out 0.2s both; }
+@keyframes recien-guardado {
+	0% { transform: translateY(-40%) scale(0.6); opacity: 0; }
+	60% { transform: translateY(4%) scale(1.06); opacity: 1; }
+	100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.recuerdo.nuevo { animation: none; }
+}
 
 #girar { display: none; background: var(--papel); z-index: 9; }
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
