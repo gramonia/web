@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validarApodo, apodoAlAzar, esApodoValido, APODO } from '../public/jugar/caperucita/apodos.js';
+import { validarApodo, APODO } from '../public/jugar/caperucita/apodos.js';
 import { tienePalabraFea } from '../public/jugar/caperucita/palabras-prohibidas.js';
 
 // Formas disfrazadas: números como letras, letras sueltas, repetidas, ortografía de oído, palabras partidas
@@ -46,11 +46,4 @@ test('se rechazan apodos cortos, largos, con números o símbolos', () => {
 
 test('se rechazan apodos con palabras feas', () => {
 	assert.ok('error' in validarApodo('Dragon Puto'));
-});
-
-test('las sugerencias del dado siempre son apodos válidos', () => {
-	for (let i = 0; i < 500; i++) {
-		const apodo = apodoAlAzar();
-		assert.ok(esApodoValido(apodo), `sugerencia inválida: ${apodo}`);
-	}
 });

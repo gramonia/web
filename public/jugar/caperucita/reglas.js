@@ -8,7 +8,7 @@
 //   racha           flores (o telas) seguidas sin perder un corazón
 //   pluma           si ya agarró la pluma del Rocanón
 //   fase            en el vuelo: cuántas veces cambió el cielo (día, tarde, noche, día…)
-import { VIDAS, PUNTOS, BONUS, VUELO, velocidadDeVuelo } from './config.js';
+import { VIDAS, PUNTOS, BONUS, VUELO, velocidadDeVuelo, floresPorFase } from './config.js';
 
 const TRAMO_FINAL = 8;
 const FASES = VUELO.fases.length;
@@ -34,6 +34,7 @@ export const diaDeVuelo = (e) => 1 + Math.floor(e.fase / FASES);
 export const faseDelCielo = (e) => e.fase % FASES;
 export const escenariosRecorridos = (e) => Math.floor((diaDeVuelo(e) - 1) / VUELO.diasPorEscenario);
 export const escenarioDeVuelo = (e) => escenariosRecorridos(e) % VUELO.escenarios.length;
+export const floresDeLaFase = (e) => floresPorFase(diaDeVuelo(e));
 export const velocidadActualDeVuelo = (e) => velocidadDeVuelo(escenariosRecorridos(e));
 
 // Hasta dónde llegó, para el ranking: 0 tutorial, 1..7 colores, 8 tramo final, 9 + (día − 1) volando
@@ -48,8 +49,8 @@ export function empezarVuelo(e) {
 
 function revisarFase(e) {
 	if (e.nivel !== VUELO.nivel) return;
-	while (e.contador >= VUELO.floresPorFase) {
-		e.contador -= VUELO.floresPorFase;
+	while (e.contador >= floresPorFase(diaDeVuelo(e))) {
+		e.contador -= floresPorFase(diaDeVuelo(e));
 		e.fase++;
 	}
 }

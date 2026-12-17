@@ -5,7 +5,7 @@
 // (semilla + nivel), así lo que se genera de un nivel no depende de cuánto se adelantó a generar el anterior
 // (eso depende del ancho de la pantalla). Lo usa el Worker para verificar las partidas del ranking
 // (verificar-partida.js). Cada objeto tiene un `id` único: nivel · 1 000 000 + orden en que se creó en ese nivel.
-import { MUNDO, DIFICULTAD, COLORES, PERSONAJE, PODER, PUNTOS, BONUS, TRAMO_FINAL, META_TELA, META_FLORES, VUELO, velocidadDeVuelo } from './config.js';
+import { MUNDO, DIFICULTAD, COLORES, PERSONAJE, PODER, PUNTOS, BONUS, TRAMO_FINAL, META_TELA, META_FLORES, VUELO, velocidadDeVuelo, diaConFlores } from './config.js';
 import { salto } from './fisica.js';
 
 const ALTO_PINCHO = 22;
@@ -297,7 +297,7 @@ export class Mundo {
 		const flores = this.floresDeVuelo + FLORES_POR_TRAMO;
 		const puntos = flores * (PODER.multiplicador * PUNTOS.objetivo + BONUS.racha / BONUS.cadaFlores) + this.corazonesDeVuelo * PUNTOS.corazon;
 		const contadas = PODER.multiplicador * flores + PUNTOS.bonusCorazon * (this.corazonesDeVuelo + Math.ceil(puntos / PUNTOS.vidaCada) + 1);
-		return velocidadDeVuelo(Math.floor(contadas / (VUELO.floresPorFase * VUELO.fases.length * VUELO.diasPorEscenario)));
+		return velocidadDeVuelo(Math.floor((diaConFlores(contadas) - 1) / VUELO.diasPorEscenario));
 	}
 
 	distanciaPara(dy) {

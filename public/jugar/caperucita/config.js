@@ -127,7 +127,8 @@ export const FONDOS = {
 export const TRAMO_FINAL = { distancia: 19000 };
 
 // Después de la pluma, Regina sigue volando abrazada al Rocanón. No termina: solo se acaba sin corazones.
-// Cada `floresPorFase` flores cambia el cielo (día → tarde → noche) y al amanecer suma un día.
+// Cada tantas flores cambia el cielo (día → tarde → noche) y al amanecer suma un día. Las flores de cada momento
+// del día: `flores.primerDia` el día 1 y `flores.porDia` más cada día siguiente (150, 175, 200…).
 // Cada `diasPorEscenario` días cambia el escenario, en el orden de `escenarios`; después del último vuelve al
 // primero. Para sumar un escenario: sus tres fondos en img/fondos.json (scripts/sprites-caperucita.mjs) y una
 // entrada en `escenarios`, en el lugar de la fila que le toque.
@@ -151,7 +152,7 @@ export const VUELO = {
 	arranque: 1.2,
 	cadaPoder: 9000,
 	vigasMoviles: { desdeDia: 2, amplitud: 32, velocidad: 1.5, aumento: 0.35, maxima: 4.5, entrada: 1.5 },
-	floresPorFase: 250,
+	flores: { primerDia: 150, porDia: 25 },
 	fases: [
 		{ icono: '☀️', aviso: '¡Amaneció!' },
 		{ icono: '🌇', aviso: '¡Cae la tarde!' },
@@ -170,6 +171,18 @@ export const VUELO = {
 export const velocidadDeVigas = (dia) => {
 	const m = VUELO.vigasMoviles;
 	return dia < m.desdeDia ? 0 : Math.min(m.maxima, m.velocidad + m.aumento * (dia - m.desdeDia));
+};
+
+// Flores que hay que juntar en cada momento (mañana, tarde o noche) del día `dia` del vuelo
+export const floresPorFase = (dia) => VUELO.flores.primerDia + VUELO.flores.porDia * (dia - 1);
+// Flores que hacen falta para terminar `dias` días enteros
+export const floresHastaElDia = (dias) =>
+	VUELO.fases.length * (dias * VUELO.flores.primerDia + (VUELO.flores.porDia * dias * (dias - 1)) / 2);
+// Día del vuelo en el que se está con `flores` contadas desde el despegue
+export const diaConFlores = (flores) => {
+	let dia = 1;
+	while (floresHastaElDia(dia) <= flores) dia++;
+	return dia;
 };
 
 export const velocidadDeVuelo = (escenariosRecorridos) => Math.min(VUELO.maxima, VUELO.velocidad + VUELO.porEscenario * escenariosRecorridos);

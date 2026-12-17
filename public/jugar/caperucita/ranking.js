@@ -1,7 +1,7 @@
 // Ranking: el formulario "¿Guardar en el ranking?" del final de la partida y la tabla del top 20.
 // Si no hay red o algo falla, se avisa con un mensaje amable y el juego sigue igual.
 import { RANKING, COLORES } from './config.js';
-import { apodoAlAzar, validarApodo, APODO } from './apodos.js';
+import { validarApodo, APODO } from './apodos.js';
 import { leerUltimoApodo, guardarUltimoApodo } from './guardado.js';
 
 const SIN_RED = 'No pudimos conectarnos con el ranking. ¡No pasa nada! Podés seguir jugando y probar más tarde.';
@@ -160,8 +160,6 @@ function mensajeDeError(res) {
 	return 'No se pudo guardar el puntaje. Probá de nuevo.';
 }
 
-const sugerencia = apodoAlAzar;
-
 // Arma el formulario en `contenedor` para la partida recién terminada. `registro` es lo que anotó el juego
 // ({ partida, nivelInicial, eventos, prueba }); el puntaje lo recalcula el servidor. `alVerRanking(posicion)` abre la tabla.
 export function ofrecerGuardado(contenedor, { registro, puntaje, alVerRanking }) {
@@ -178,7 +176,7 @@ export function ofrecerGuardado(contenedor, { registro, puntaje, alVerRanking })
 	if (!registro.partida) return nota(sinConexion() ? `${SIN_CONEXION} Esta partida no va al ranking: empezó sin internet.` : 'Esta partida no se puede guardar en el ranking: no había conexión cuando empezó.');
 
 	const guardado = leerUltimoApodo();
-	const inicial = guardado && !('error' in validarApodo(guardado)) ? guardado : sugerencia();
+	const inicial = guardado && !('error' in validarApodo(guardado)) ? guardado : '';
 	const form = document.createElement('form');
 	form.className = 'guardar-ranking';
 	form.noValidate = true;
@@ -187,7 +185,6 @@ export function ofrecerGuardado(contenedor, { registro, puntaje, alVerRanking })
 		<p class="puntos-partida">Tus puntos: <strong></strong></p>
 		<div class="apodo-campos">
 			<label class="apodo-texto"><span>Tu apodo</span><input name="apodo" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="send" minlength="${APODO.min}" maxlength="${APODO.max}" /></label>
-			<button type="button" class="apodo-numero" title="Sugerir un apodo" aria-label="Sugerir un apodo">🎲</button>
 		</div>
 		<p class="apodo-vista">No pongas tu nombre real.</p>
 		<div class="turnstile"></div>
@@ -201,7 +198,6 @@ export function ofrecerGuardado(contenedor, { registro, puntaje, alVerRanking })
 
 	const $ = (sel) => form.querySelector(sel);
 	const campo = $('[name=apodo]');
-	const dado = $('.apodo-numero');
 	const vista = $('.apodo-vista');
 	const estado = $('.ranking-estado');
 	const enviar = $('[type=submit]');
@@ -218,15 +214,11 @@ export function ofrecerGuardado(contenedor, { registro, puntaje, alVerRanking })
 		const malo = 'error' in r && campo.value.trim().length >= APODO.min;
 		vista.textContent = malo ? r.error : 'No pongas tu nombre real.';
 		vista.classList.toggle('error', malo);
-		campo.setAttribute('aria-invalid', String('error' in r));
+		campo.setAttribute('aria-invalid', String('error' in r && campo.value.trim() !== ''));
 		return !('error' in r);
 	};
 	revisar();
 	campo.addEventListener('input', revisar);
-	dado.addEventListener('click', () => {
-		campo.value = sugerencia();
-		revisar();
-	});
 	ver.addEventListener('click', () => alVerRanking(posicion));
 
 	form.addEventListener('submit', async (e) => {
@@ -235,6 +227,7 @@ export function ofrecerGuardado(contenedor, { registro, puntaje, alVerRanking })
 		if (!revisar()) {
 			vista.textContent = validarApodo(campo.value).error;
 			vista.classList.add('error');
+			campo.setAttribute('aria-invalid', 'true');
 			campo.focus();
 			return;
 		}
