@@ -1,0 +1,297 @@
+// Genera los dibujos del Taller de limpieza de Keimy a partir de los maestros de temp/objetos/.
+//
+//   node scripts/sprites-keimy.mjs [carpeta de maestros]   (por defecto, temp/objetos)
+//
+// Se corre a mano cuando cambia un maestro, no en el build. Usa sharp (ya viene con Astro) y ag-psd (dependencia de
+// desarrollo) para leer los .psd. Hace:
+//  - la carcasa del teclado y su mugre (las migas de teclado_sucio.png, separadas por color), en el mismo encuadre;
+//  - teclado-migas.js: dónde están las migas, en unidades del objeto, para las manchas del catálogo;
+//  - los siete tipos de tecla, las migas sueltas para las partículas, Keimy y los cuadros de las garras sin fondo.
+//
+// Salida: public/jugar/keimy/img/{objetos,efectos,personajes}/ (webp) y public/jugar/keimy/teclado-migas.js.
+
+import sharp from 'sharp';
+import agPsd from 'ag-psd';
+import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+
+const { readPsd, initializeCanvas } = agPsd;
+// ag-psd solo necesita crear los buffers de píxeles: sin canvas
+initializeCanvas(
+	() => {
+		throw new Error('sin canvas');
+	},
+	(width, height) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
+);
+
+const raiz = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const maestros = path.resolve(process.argv[2] ?? path.join(raiz, 'temp/objetos'));
+const dirImg = path.join(raiz, 'public/jugar/keimy/img');
+const CALIDAD = 80;
+
+// Encuadre del teclado en los maestros de 2048 px (teclado_sucio.png y teclado_armado.png): es el lienzo del objeto
+// en el juego, de 300 × 170 unidades (ver TECLADO en catalogo.js).
+const ENCUADRE = { x: 90, y: 380, ancho: 1870, alto: 1060 };
+const UNIDADES = 300;
+const ESCALA = ENCUADRE.ancho / UNIDADES;
+// Cuerpo del teclado (sin el cable): solo ahí hay migas
+const CUERPO = { x: 101, y: 637, ancho: 1846, alto: 794 };
+// teclado_base.png (461 px) está dibujado con el mismo encuadre, a otra escala: así coincide con los de 2048
+const BASE = { x: 22, y: 90, escalaX: 1846 / 417, escalaY: 1032 / 232, destinoX: 101, destinoY: 399 };
+
+const MAXIMO = { teclado: 1024, personaje: 768, tecla: 128, miga: 64 };
+const TECLAS = ['tecla_chica_blanca', 'tecla_chica_color', 'tecla_chica_morada', 'tecla_chica_amarilla', 'tecla_media', 'tecla_media_rosada', 'tecla_larga'];
+const MIGAS_SUELTAS = 8;
+
+const escritos = [];
+let migasDelSucio = null;
+
+async function guardar(img, relativa) {
+	const archivo = path.join(dirImg, relativa);
+	await mkdir(path.dirname(archivo), { recursive: true });
+	await img.webp({ quality: CALIDAD, alphaQuality: 90, effort: 6 }).toFile(archivo);
+	escritos.push({ relativa, peso: (await stat(archivo)).size });
+}
+
+const crudo = (px, ancho, alto) => sharp(Buffer.from(px.buffer, px.byteOffset, px.byteLength), { raw: { width: ancho, height: alto, channels: 4 } });
+
+async function leerRgba(archivo, opciones = {}) {
+	const { data, info } = await sharp(archivo, opciones).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+	return { px: data, ancho: info.width, alto: info.height };
+}
+
+function leerPsd(archivo, { capa = false } = {}) {
+	return readFile(archivo).then((buf) => {
+		const psd = readPsd(buf, { useImageData: true, skipThumbnail: true });
+		const img = capa ? psd.children[0].imageData : psd.imageData;
+		return { px: Buffer.from(img.data.buffer), ancho: img.width, alto: img.height };
+	});
+}
+
+function hsv(r, g, b) {
+	const max = Math.max(r, g, b), min = Math.min(r, g, b);
+	const s = max ? (max - min) / max : 0;
+	let h = 0;
+	if (max !== min) {
+		if (max === r) h = ((g - b) / (max - min)) % 6;
+		else if (max === g) h = (b - r) / (max - min) + 2;
+		else h = (r - g) / (max - min) + 4;
+		h *= 60;
+		if (h < 0) h += 360;
+	}
+	return [h, s, max];
+}
+
+// Las migas de queso son amarillo-naranja y saturadas; la carcasa es crema (poco saturada) y los huecos, marrones
+const esMiga = (r, g, b) => {
+	const [h, s, v] = hsv(r, g, b);
+	return s > 0.42 && h > 30 && h < 60 && v > 150;
+};
+
+const dentro = (x, y, c) => x >= c.x && x < c.x + c.ancho && y >= c.y && y < c.y + c.alto;
+
+// Saca el fondo blanco conectado a los bordes. `blanco`: desde qué valor (en los tres canales) un píxel es fondo.
+// El contorno queda con alfa según qué tan blanco es, para que no quede un halo.
+function sacarFondo({ px, ancho, alto }, blanco) {
+	const esFondo = (k) => px[k * 4] >= blanco && px[k * 4 + 1] >= blanco && px[k * 4 + 2] >= blanco;
+	const fondo = new Uint8Array(ancho * alto);
+	const pila = [];
+	const empujar = (k) => {
+		if (fondo[k] || !esFondo(k)) return;
+		fondo[k] = 1;
+		pila.push(k);
+	};
+	for (let x = 0; x < ancho; x++) {
+		empujar(x);
+		empujar((alto - 1) * ancho + x);
+	}
+	for (let y = 0; y < alto; y++) {
+		empujar(y * ancho);
+		empujar(y * ancho + ancho - 1);
+	}
+	while (pila.length) {
+		const k = pila.pop();
+		const x = k % ancho;
+		if (x > 0) empujar(k - 1);
+		if (x < ancho - 1) empujar(k + 1);
+		if (k >= ancho) empujar(k - ancho);
+		if (k < ancho * (alto - 1)) empujar(k + ancho);
+	}
+	for (let k = 0; k < ancho * alto; k++) {
+		const i = k * 4;
+		if (fondo[k]) {
+			px[i + 3] = 0;
+			continue;
+		}
+		const x = k % ancho;
+		const tocaFondo = (x > 0 && fondo[k - 1]) || (x < ancho - 1 && fondo[k + 1]) || fondo[k - ancho] || fondo[k + ancho];
+		if (tocaFondo) {
+			const m = Math.min(px[i], px[i + 1], px[i + 2]);
+			px[i + 3] = Math.min(px[i + 3], Math.max(0, Math.min(255, Math.round(((255 - m) / 50) * 255))));
+		}
+	}
+}
+
+// Componentes conexas de los píxeles visibles (alfa ≥ umbral): cajas y áreas
+function manchas({ px, ancho, alto }, umbral = 40) {
+	const visto = new Uint8Array(ancho * alto);
+	const lista = [];
+	for (let k0 = 0; k0 < ancho * alto; k0++) {
+		if (visto[k0] || px[k0 * 4 + 3] < umbral) continue;
+		const pila = [k0];
+		visto[k0] = 1;
+		let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1, area = 0, sx = 0, sy = 0;
+		while (pila.length) {
+			const k = pila.pop();
+			const x = k % ancho, y = (k / ancho) | 0;
+			area++;
+			sx += x;
+			sy += y;
+			x0 = Math.min(x0, x);
+			y0 = Math.min(y0, y);
+			x1 = Math.max(x1, x);
+			y1 = Math.max(y1, y);
+			for (const v of [x > 0 ? k - 1 : -1, x < ancho - 1 ? k + 1 : -1, k - ancho, k + ancho]) {
+				if (v < 0 || v >= ancho * alto || visto[v] || px[v * 4 + 3] < umbral) continue;
+				visto[v] = 1;
+				pila.push(v);
+			}
+		}
+		lista.push({ x0, y0, x1, y1, area, cx: sx / area, cy: sy / area });
+	}
+	return lista;
+}
+
+async function teclado() {
+	// Carcasa: teclado_base.png llevado al encuadre de los maestros de 2048
+	const base = sharp(path.join(maestros, 'teclado_base.png'));
+	const { width, height } = await base.metadata();
+	const ancho = Math.round(width * BASE.escalaX), alto = Math.round(height * BASE.escalaY);
+	const corrimientoX = Math.round(BASE.destinoX - BASE.x * BASE.escalaX);
+	const corrimientoY = Math.round(BASE.destinoY - BASE.y * BASE.escalaY);
+	const grande = await base.resize(ancho, alto, { kernel: 'lanczos3' }).toBuffer();
+	const enMarco = await sharp({ create: { width: 2048 + 200, height: 2048 + 200, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+		.composite([{ input: grande, left: corrimientoX + 100, top: corrimientoY + 100 }])
+		.png()
+		.toBuffer();
+	// La carcasa limpia es chica (461 px): se guarda a su resolución, sin agrandarla
+	const anchoCarcasa = Math.min(MAXIMO.teclado, Math.round(ENCUADRE.ancho / BASE.escalaX));
+	await guardar(
+		sharp(await sharp(enMarco).extract({ left: ENCUADRE.x + 100, top: ENCUADRE.y + 100, width: ENCUADRE.ancho, height: ENCUADRE.alto }).toBuffer()).resize(anchoCarcasa),
+		'objetos/teclado.webp',
+	);
+
+	// Mugre: solo las migas de teclado_sucio.png, en el mismo encuadre
+	const sucio = await leerRgba(path.join(maestros, 'teclado_sucio.png'));
+	const migas = { px: Buffer.alloc(ENCUADRE.ancho * ENCUADRE.alto * 4), ancho: ENCUADRE.ancho, alto: ENCUADRE.alto };
+	for (let y = 0; y < ENCUADRE.alto; y++) {
+		for (let x = 0; x < ENCUADRE.ancho; x++) {
+			const mx = x + ENCUADRE.x, my = y + ENCUADRE.y;
+			const i = (my * sucio.ancho + mx) * 4;
+			const o = (y * ENCUADRE.ancho + x) * 4;
+			if (!dentro(mx, my, CUERPO) || !esMiga(sucio.px[i], sucio.px[i + 1], sucio.px[i + 2])) continue;
+			migas.px[o] = sucio.px[i];
+			migas.px[o + 1] = sucio.px[i + 1];
+			migas.px[o + 2] = sucio.px[i + 2];
+			migas.px[o + 3] = 255;
+		}
+	}
+	// Las chispitas de pocos píxeles son bordes de los huecos, no migas
+	const islas = manchas(migas).filter((m) => m.area >= 60);
+	const limpio = Buffer.alloc(migas.px.length);
+	for (const m of islas) {
+		for (let y = m.y0; y <= m.y1; y++) {
+			for (let x = m.x0; x <= m.x1; x++) {
+				const o = (y * migas.ancho + x) * 4;
+				if (migas.px[o + 3]) migas.px.copy(limpio, o, o, o + 4);
+			}
+		}
+	}
+	migasDelSucio = { px: limpio, ancho: migas.ancho, alto: migas.alto };
+	const suave = await crudo(limpio, migas.ancho, migas.alto).blur(0.8).raw().toBuffer();
+	await guardar(crudo(suave, migas.ancho, migas.alto).resize(MAXIMO.teclado), 'objetos/teclado_mugre.webp');
+
+	// Cada miga es un punto de la mancha. El radio mínimo asegura que caiga al menos una celda de la grilla (CELDA = 10)
+	const puntos = islas.map((m) => {
+		const r = Math.sqrt(m.area / Math.PI) / ESCALA + 1.5;
+		return [m.cx / ESCALA, m.cy / ESCALA, Math.max(7.2, r)].map((n) => Math.round(n * 10) / 10);
+	});
+	await writeFile(
+		path.join(raiz, 'public/jugar/keimy/teclado-migas.js'),
+		`// Generado por scripts/sprites-keimy.mjs a partir de teclado_sucio.png: no editar a mano.\n` +
+			`// Migas de queso del teclado de Kiribiki: [x, y, radio] en unidades del objeto (300 × 170).\n` +
+			`export const MIGAS_TECLADO = ${JSON.stringify(puntos)};\n`,
+	);
+	console.log(`  teclado-migas.js: ${puntos.length} migas`);
+}
+
+async function teclas() {
+	for (const nombre of TECLAS) {
+		const { px, ancho, alto } = await leerPsd(path.join(maestros, `${nombre}.psd`));
+		const recorte = await crudo(px, ancho, alto).trim({ threshold: 10 }).png().toBuffer();
+		await guardar(sharp(recorte).resize({ height: MAXIMO.tecla, withoutEnlargement: true }), `objetos/${nombre}.webp`);
+	}
+}
+
+async function migasSueltas() {
+	// migas.psd es una hoja de migas en una sola capa, más grande que el lienzo: se usa la capa entera.
+	// Sin ella, las migas más grandes del teclado sucio.
+	const psd = path.join(maestros, 'migas.psd');
+	const hoja = existsSync(psd) ? await leerPsd(psd, { capa: true }) : migasDelSucio;
+	if (!existsSync(psd)) console.log('  (sin migas.psd: las migas sueltas salen de teclado_sucio.png)');
+	const grandes = manchas(hoja, 60)
+		.filter((m) => m.x1 - m.x0 >= 24 && m.y1 - m.y0 >= 24)
+		.sort((a, b) => b.area - a.area)
+		.slice(0, MIGAS_SUELTAS);
+	let n = 0;
+	for (const m of grandes) {
+		const margen = 4;
+		const left = Math.max(0, m.x0 - margen), top = Math.max(0, m.y0 - margen);
+		const width = Math.min(hoja.ancho - left, m.x1 - m.x0 + 1 + 2 * margen), height = Math.min(hoja.alto - top, m.y1 - m.y0 + 1 + 2 * margen);
+		const recorte = await crudo(hoja.px, hoja.ancho, hoja.alto).extract({ left, top, width, height }).png().toBuffer();
+		await guardar(sharp(recorte).resize(MAXIMO.miga, MAXIMO.miga, { fit: 'inside', withoutEnlargement: true }), `efectos/miga_${++n}.webp`);
+	}
+}
+
+async function keimy() {
+	const img = await leerRgba(path.join(maestros, 'keimy.jpeg'));
+	sacarFondo(img, 246);
+	const recorte = await crudo(img.px, img.ancho, img.alto).trim({ threshold: 1 }).png().toBuffer();
+	await guardar(sharp(recorte).resize(MAXIMO.personaje, MAXIMO.personaje, { fit: 'inside' }), 'personajes/keimy.webp');
+}
+
+async function garras() {
+	const gif = sharp(path.join(maestros, 'garras_animadas.gif'), { animated: true });
+	const { pages, pageHeight } = await gif.metadata();
+	const { data, info } = await gif.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+	const tam = info.width * pageHeight * 4;
+	// Si el GIF nuevo tiene menos cuadros, no tienen que quedar los viejos
+	const dir = path.join(dirImg, 'personajes');
+	for (const f of await readdir(dir).catch(() => [])) if (/^garras_\d+\.webp$/.test(f)) await rm(path.join(dir, f));
+	for (let p = 0; p < pages; p++) {
+		const cuadro = { px: Buffer.from(data.subarray(p * tam, (p + 1) * tam)), ancho: info.width, alto: pageHeight };
+		sacarFondo(cuadro, 250);
+		const nombre = `personajes/garras_${String(p + 1).padStart(2, '0')}.webp`;
+		await guardar(crudo(cuadro.px, cuadro.ancho, cuadro.alto).resize(MAXIMO.personaje, MAXIMO.personaje, { fit: 'inside', withoutEnlargement: true }), nombre);
+	}
+}
+
+const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
+
+const PASOS = [
+	[garras, ['garras_animadas.gif']],
+	[keimy, ['keimy.jpeg']],
+	[teclado, ['teclado_base.png', 'teclado_sucio.png']],
+	[teclas, TECLAS.map((t) => `${t}.psd`)],
+	[migasSueltas, ['teclado_sucio.png']],
+];
+
+console.log('Maestros:', maestros);
+for (const [paso, necesita] of PASOS) {
+	const faltan = necesita.filter((f) => !existsSync(path.join(maestros, f)));
+	if (faltan.length) console.log(`✘ ${paso.name}: falta ${faltan.join(', ')}; se saltea (queda lo que había)`);
+	else await paso();
+}
+for (const { relativa, peso } of escritos) console.log(`  ${relativa.padEnd(38)} ${kb(peso)}`);
+console.log(`Total: ${escritos.length} archivos, ${kb(escritos.reduce((a, e) => a + e.peso, 0))}`);

@@ -9,3 +9,6 @@ dist/
 public/juegos/
 .dev.vars
 !.env.example
+
+# Maestros de arte (no se publican)
+temp/
