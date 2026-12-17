@@ -48,7 +48,7 @@ Prototipo:
 `<herramienta>.webp` (quieta, en la garra derecha) y `<herramienta>_usando` (o cuadros) mientras frota. La punta
 que limpia va en el centro de la imagen (64 × 64 del juego).
 
-`dedo`, `trapo`, `plumero`, `aguaJabon`, `detergente`, `quitamanchas`, `aspiradora`, `cepilloAlfombras`, `pincel`,
+`dedo`, `trapo`, `cepillo`, `plumero`, `aguaJabon`, `detergente`, `quitamanchas`, `aspiradora`, `cepilloAlfombras`, `pincel`,
 `gamuza`, `manguera`, `canonEspuma`, `secadorGoma`, `ceraLustradora`, `mano`
 
 ## fondos/

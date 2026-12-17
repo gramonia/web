@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nuevaPartida } from '../public/jugar/keimy/partida.js';
 import { comprar, vidriera, pago, sumarPiedras, gastar, azar } from '../public/jugar/keimy/tienda.js';
-import { PRODUCTOS } from '../public/jugar/keimy/config.js';
+import { PRODUCTOS, HERRAMIENTAS } from '../public/jugar/keimy/config.js';
 
 const suma = (p) => Object.values(p.piedras.porColor).reduce((a, b) => a + b, 0);
 const conPiedras = (n) => {
@@ -75,4 +75,20 @@ test('gastar saca del color del que hay más', () => {
 	gastar(p, 2);
 	assert.equal(p.piedras.porColor.azul, 1);
 	assert.equal(p.piedras.porColor.rojo, 1);
+});
+
+test('una partida nueva arranca solo con el trapo y el dedo: el cepillo chico hay que comprarlo', () => {
+	const p = nuevaPartida(3);
+	assert.deepEqual([...p.herramientas].sort(), ['dedo', 'trapo']);
+	assert.equal(p.herramientas.includes('cepillo'), false);
+	assert.equal(vidriera(p).filter((x) => x.tipo === 'herramienta')[0].id, 'cepillo');
+});
+
+test('comprar el cepillo chico descuenta 4 piedras y lo habilita', () => {
+	const p = conPiedras(6);
+	assert.ok(comprar(p, 'cepillo').ok);
+	assert.equal(p.piedras.total, 2);
+	assert.equal(suma(p), 2);
+	assert.ok(p.herramientas.includes('cepillo'));
+	assert.deepEqual(HERRAMIENTAS.cepillo.saca, { tierra: 2, migas: 2, arenaAlgas: 2, telarana: 1 });
 });

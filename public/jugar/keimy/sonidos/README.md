@@ -8,7 +8,8 @@ Hay que volver a publicar para que el build los anote (`recursos.json`) y queden
 `frotar_<herramienta>.mp3`, en loop (que el principio y el final empalmen sin clic). El volumen y un poco el tono
 siguen la velocidad del dedo; arrancan y se apagan con fundido.
 
-`frotar_dedo`, `frotar_trapo`, `frotar_plumero`, `frotar_aguaJabon`, `frotar_detergente`, `frotar_quitamanchas`,
+`frotar_dedo`, `frotar_trapo`, `cepillo_barrer` (el cepillo chico: un barrido de cerdas; el nombre va en `loop` de
+`HERRAMIENTAS`), `frotar_plumero`, `frotar_aguaJabon`, `frotar_detergente`, `frotar_quitamanchas`,
 `frotar_aspiradora`, `frotar_cepilloAlfombras`, `frotar_pincel`, `frotar_gamuza`, `frotar_manguera`,
 `frotar_canonEspuma`, `frotar_secadorGoma`, `frotar_ceraLustradora`
 

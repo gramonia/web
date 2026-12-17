@@ -1,6 +1,6 @@
 // Sonido con Web Audio. Cada sonido busca sus archivos en sonidos/ (ver sonidos/README.md); si no están, suena
 // una versión sintética muy suave, así el juego nunca queda mudo ni se rompe.
-import { MUSICA } from './config.js';
+import { MUSICA, HERRAMIENTAS } from './config.js';
 import { existe } from './recursos.js';
 
 let ctx = null;
@@ -26,9 +26,10 @@ const SINTETICOS = {
 };
 const RELUCIENTE = [523, 659, 784, 1047];
 
-// Banda de ruido de cada herramienta al frotar, si no hay archivo: [frecuencia, ancho (Q)]
+// Banda de ruido de cada herramienta al frotar, si no hay archivo: [frecuencia, ancho (Q), entrecortado]. El cepillo
+// suena más áspero que el trapo: más agudo y cortado al ritmo del movimiento, como cerdas que barren.
 const RUIDO = {
-	dedo: [700, 1.2], trapo: [1500, 0.8], plumero: [3200, 0.7], aguaJabon: [1100, 1.6], detergente: [1300, 1.4],
+	dedo: [700, 1.2], trapo: [1500, 0.8], cepillo: [4200, 1.6, true], plumero: [3200, 0.7], aguaJabon: [1100, 1.6], detergente: [1300, 1.4],
 	quitamanchas: [1900, 1.2], aspiradora: [380, 0.6], cepilloAlfombras: [2600, 0.9], pincel: [3600, 1], gamuza: [1200, 0.9],
 	manguera: [900, 0.5], canonEspuma: [700, 0.6], secadorGoma: [500, 1.5], ceraLustradora: [450, 0.9],
 };
@@ -140,22 +141,35 @@ let frote = null;
 export function empezarFrotar(herramienta) {
 	if (!ctx || !prefs.efectos) return;
 	pararFrotar();
-	const nombre = `frotar_${herramienta}`;
+	const nombre = HERRAMIENTAS[herramienta]?.loop ?? `frotar_${herramienta}`;
 	cargar(nombre);
 	const archivo = buffers.get(nombre)?.[0];
 	const fuente = ctx.createBufferSource();
 	fuente.buffer = archivo ?? bufferDeRuido();
 	fuente.loop = true;
 	const filtro = ctx.createBiquadFilter();
-	const [frecuencia, q] = archivo ? [8000, 0.5] : RUIDO[herramienta] ?? [1200, 1];
+	const [frecuencia, q, entrecortado] = archivo ? [8000, 0.5, false] : RUIDO[herramienta] ?? [1200, 1, false];
 	filtro.type = archivo ? 'lowpass' : 'bandpass';
 	filtro.frequency.value = frecuencia;
 	filtro.Q.value = q;
 	const g = ctx.createGain();
 	g.gain.value = 0;
-	fuente.connect(filtro).connect(g).connect(efectos);
+	let corte = null;
+	if (entrecortado) {
+		const pulso = ctx.createGain();
+		pulso.gain.value = 0.5;
+		const ritmo = ctx.createOscillator();
+		ritmo.type = 'triangle';
+		ritmo.frequency.value = 4;
+		const profundidad = ctx.createGain();
+		profundidad.gain.value = 0.5;
+		ritmo.connect(profundidad).connect(pulso.gain);
+		ritmo.start();
+		fuente.connect(filtro).connect(pulso).connect(g).connect(efectos);
+		corte = ritmo;
+	} else fuente.connect(filtro).connect(g).connect(efectos);
 	fuente.start(0, Math.random() * fuente.buffer.duration);
-	frote = { fuente, filtro, g, frecuencia, archivo: Boolean(archivo) };
+	frote = { fuente, filtro, g, frecuencia, archivo: Boolean(archivo), corte };
 }
 
 export function velocidadFrotar(v) {
@@ -165,14 +179,16 @@ export function velocidadFrotar(v) {
 	frote.g.gain.setTargetAtTime((frote.archivo ? 0.7 : 0.16) * (0.15 + 0.85 * intensidad), t, 0.06);
 	frote.fuente.playbackRate.setTargetAtTime(0.9 + 0.2 * intensidad, t, 0.08);
 	if (!frote.archivo) frote.filtro.frequency.setTargetAtTime(frote.frecuencia * (0.85 + 0.3 * intensidad), t, 0.08);
+	frote.corte?.frequency.setTargetAtTime(3 + 15 * intensidad, t, 0.08);
 }
 
 export function pararFrotar() {
 	if (!frote) return;
-	const { fuente, g } = frote;
+	const { fuente, g, corte } = frote;
 	frote = null;
 	g.gain.setTargetAtTime(0, ctx.currentTime, 0.07);
 	fuente.stop(ctx.currentTime + 0.4);
+	corte?.stop(ctx.currentTime + 0.4);
 }
 
 let ultimaVibracion = 0;

@@ -8,19 +8,19 @@ export const REINGRESO_MS = 150;
 // Distancia (en unidades del lienzo) a la que una pieza suelta encastra sola en su lugar
 export const IMAN = 46;
 
-const COLUMNAS = ['dedo', 'trapo', 'plumero', 'aguaJabon', 'detergente', 'quitamanchas'];
+const COLUMNAS = ['dedo', 'trapo', 'cepillo', 'plumero', 'aguaJabon', 'detergente', 'quitamanchas'];
 
 // Capas que saca cada pasada de las herramientas de la tienda chica (0 = no sirve)
 const TABLA = {
-	tierra: { nombre: 'Tierra', capas: 5, saca: [1, 2, 0, 0, 0, 0] },
-	telarana: { nombre: 'Telaraña', capas: 3, saca: [0, 1, 2, 0, 0, 0] },
-	barro: { nombre: 'Barro', capas: 10, saca: [0, 0, 0, 1, 2, 3] },
-	migas: { nombre: 'Migas', capas: 3, saca: [1, 1, 2, 0, 0, 0] },
-	pegajosa: { nombre: 'Mancha pegajosa', capas: 6, saca: [0, 0, 0, 1, 2, 3] },
-	hollin: { nombre: 'Hollín', capas: 6, saca: [0, 1, 0, 1, 2, 2] },
-	cera: { nombre: 'Cera', capas: 4, saca: [0, 0, 0, 0, 1, 2] },
-	arenaAlgas: { nombre: 'Arena y algas', capas: 4, saca: [1, 1, 0, 2, 2, 2] },
-	harinaChocolate: { nombre: 'Harina y chocolate', capas: 5, saca: [0, 1, 0, 2, 2, 3] },
+	tierra: { nombre: 'Tierra', capas: 5, saca: [1, 2, 2, 0, 0, 0, 0] },
+	telarana: { nombre: 'Telaraña', capas: 3, saca: [0, 1, 1, 2, 0, 0, 0] },
+	barro: { nombre: 'Barro', capas: 10, saca: [0, 0, 0, 0, 1, 2, 3] },
+	migas: { nombre: 'Migas', capas: 3, saca: [1, 1, 2, 2, 0, 0, 0] },
+	pegajosa: { nombre: 'Mancha pegajosa', capas: 6, saca: [0, 0, 0, 0, 1, 2, 3] },
+	hollin: { nombre: 'Hollín', capas: 6, saca: [0, 1, 0, 0, 1, 2, 2] },
+	cera: { nombre: 'Cera', capas: 4, saca: [0, 0, 0, 0, 0, 1, 2] },
+	arenaAlgas: { nombre: 'Arena y algas', capas: 4, saca: [1, 1, 2, 0, 2, 2, 2] },
+	harinaChocolate: { nombre: 'Harina y chocolate', capas: 5, saca: [0, 1, 0, 0, 2, 2, 3] },
 };
 
 export const MUGRES = Object.fromEntries(Object.entries(TABLA).map(([id, m]) => [id, { id, nombre: m.nombre, capas: m.capas }]));
@@ -28,10 +28,12 @@ export const MUGRES = Object.fromEntries(Object.entries(TABLA).map(([id, m]) => 
 const sacaDeLaTabla = (columna) =>
 	Object.fromEntries(Object.entries(TABLA).map(([mugre, m]) => [mugre, m.saca[COLUMNAS.indexOf(columna)]]).filter(([, n]) => n > 0));
 
-// `radio`: el ancho de la pasada, en unidades del lienzo. `etapa`: en qué tienda se vende.
+// `radio`: el ancho de la pasada, en unidades del lienzo. `etapa`: en qué tienda se vende. `loop`: el sonido de frotado
+// (sonidos/<loop>.mp3; por defecto, frotar_<herramienta>).
 export const HERRAMIENTAS = {
 	dedo: { nombre: 'Dedo', etapa: 1, precio: 0, radio: 12, saca: sacaDeLaTabla('dedo') },
 	trapo: { nombre: 'Trapo', etapa: 1, precio: 0, radio: 20, saca: sacaDeLaTabla('trapo') },
+	cepillo: { nombre: 'Cepillo chico', etapa: 1, precio: 4, radio: 16, saca: sacaDeLaTabla('cepillo'), loop: 'cepillo_barrer' },
 	plumero: { nombre: 'Plumero', etapa: 1, precio: 5, radio: 24, saca: sacaDeLaTabla('plumero') },
 	aguaJabon: { nombre: 'Agua y jabón', etapa: 1, precio: 8, radio: 20, saca: sacaDeLaTabla('aguaJabon') },
 	detergente: { nombre: 'Detergente', etapa: 1, precio: 15, radio: 18, saca: sacaDeLaTabla('detergente') },
@@ -48,9 +50,10 @@ export const HERRAMIENTAS = {
 
 export const HERRAMIENTAS_INICIALES = ['dedo', 'trapo'];
 
-// Todo lo que vende el Lobo. `etapa`: en qué tienda aparece. Las ampliaciones desbloquean la etapa `abre`.
+// Todo lo que vende el Lobo. La primera compra es el cepillo chico. `etapa`: en qué tienda aparece. Las ampliaciones desbloquean la etapa `abre`.
 // Las de arreglo están cargadas pero ocultas hasta que existan los arreglos.
 export const PRODUCTOS = [
+	{ id: 'cepillo', tipo: 'herramienta', etapa: 1, precio: 4 },
 	{ id: 'plumero', tipo: 'herramienta', etapa: 1, precio: 5 },
 	{ id: 'aguaJabon', tipo: 'herramienta', etapa: 1, precio: 8 },
 	{ id: 'perfume', tipo: 'perfume', nombre: 'Perfume', etapa: 1, precio: 10 },

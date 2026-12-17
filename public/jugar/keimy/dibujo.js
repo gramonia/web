@@ -621,6 +621,20 @@ const DIBUJO_HERRAMIENTA = {
 		ctx.fillRect(-22, -2, 14, 12);
 		ctx.strokeRect(-22, -2, 14, 12);
 	},
+	cepillo(ctx) {
+		ctx.fillStyle = '#c98b5a';
+		ctx.beginPath();
+		ctx.roundRect(-13, -10, 26, 11, 4);
+		ctx.fill();
+		ctx.stroke();
+		ctx.strokeStyle = '#5b3418';
+		for (let i = -10; i <= 10; i += 3) {
+			ctx.beginPath();
+			ctx.moveTo(i, 1);
+			ctx.lineTo(i + (i % 2 ? 1 : -1), 10);
+			ctx.stroke();
+		}
+	},
 	cepilloAlfombras(ctx) {
 		ctx.fillStyle = '#8a5a2e';
 		ctx.beginPath();
