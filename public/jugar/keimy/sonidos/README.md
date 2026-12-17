@@ -9,7 +9,8 @@ Hay que volver a publicar para que el build los anote (`recursos.json`) y queden
 siguen la velocidad del dedo; arrancan y se apagan con fundido.
 
 `frotar_dedo`, `frotar_trapo`, `cepillo_barrer` (el cepillo chico: un barrido de cerdas; el nombre va en `loop` de
-`HERRAMIENTAS`), `frotar_plumero`, `frotar_aguaJabon`, `frotar_detergente`, `frotar_quitamanchas`,
+`HERRAMIENTAS`; sale de `temp/sonidos/cepillo_barrer.mp3`: 1,2 s del medio de una pasada, con el final cruzado con el
+principio para que empalme, nivelado y en mono a 48 kbps, de 105 KB a 8 KB), `frotar_plumero`, `frotar_aguaJabon`, `frotar_detergente`, `frotar_quitamanchas`,
 `frotar_aspiradora`, `frotar_cepilloAlfombras`, `frotar_pincel`, `frotar_gamuza`, `frotar_manguera`,
 `frotar_canonEspuma`, `frotar_secadorGoma`, `frotar_ceraLustradora`
 
