@@ -23,7 +23,7 @@ export function crearEntrada(zona, { alApretar, alSoltar, alTecla, botones }) {
 		}
 	};
 
-	const esBoton = (e) => e.target.closest('button, a, [data-sin-salto]');
+	const esBoton = (e) => e.target.closest('button, a, [data-sin-salto], #controles');
 
 	const botonesVisibles = () => botones && botones.arriba.getClientRects().length > 0;
 
@@ -38,16 +38,18 @@ export function crearEntrada(zona, { alApretar, alSoltar, alTecla, botones }) {
 		if (punteros.has(e.pointerId)) punteros.set(e.pointerId, e.clientY);
 	});
 	if (botones) {
-		for (const [boton, lista] of [[botones.arriba, enArriba], [botones.abajo, enAbajo]]) {
-			boton.addEventListener('pointerdown', (e) => {
-				if (e.pointerType === 'mouse' && e.button !== 0) return;
-				e.preventDefault();
-				lista.add(e.pointerId);
-				boton.classList.add('apretado');
-				actualizar();
-			});
-			boton.addEventListener('contextmenu', (e) => e.preventDefault());
-		}
+		// Todo el bloque escucha y decide por la altura: arriba del medio entre los dos botones es ↑, abajo es ↓.
+		// Así no hay hueco muerto entre ellos.
+		botones.contenedor.addEventListener('pointerdown', (e) => {
+			if (e.pointerType === 'mouse' && e.button !== 0) return;
+			e.preventDefault();
+			const medio = (botones.arriba.getBoundingClientRect().bottom + botones.abajo.getBoundingClientRect().top) / 2;
+			const [boton, lista] = e.clientY < medio ? [botones.arriba, enArriba] : [botones.abajo, enAbajo];
+			lista.add(e.pointerId);
+			boton.classList.add('apretado');
+			actualizar();
+		});
+		botones.contenedor.addEventListener('contextmenu', (e) => e.preventDefault());
 	}
 	const soltarBotones = (id) => {
 		const habia = enArriba.delete(id) | enAbajo.delete(id);

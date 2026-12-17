@@ -119,14 +119,16 @@ h2 { font-size: clamp(26px, 5vw, 40px); }
 .redondo:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--contorno); }
 .redondo:focus-visible, .boton:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 
-/* Controles táctiles: abajo a la izquierda, detrás de Regina (adelante vienen los obstáculos) */
+/* Controles táctiles: a la izquierda, detrás de Regina (adelante vienen los obstáculos). Lejos de los bordes:
+   abajo y al costado el celular se guarda los toques para sus gestos (barra de navegación, "atrás", inicio). */
 #controles {
 	position: absolute;
-	left: max(12px, env(safe-area-inset-left));
-	bottom: max(14px, env(safe-area-inset-bottom));
+	left: calc(env(safe-area-inset-left) + 34px);
+	bottom: calc(env(safe-area-inset-bottom) + 64px);
 	display: none;
 	flex-direction: column;
-	gap: 12px;
+	gap: 14px;
+	touch-action: none;
 }
 @media (any-pointer: coarse) {
 	#controles:not([hidden]) { display: flex; }
@@ -149,7 +151,10 @@ h2 { font-size: clamp(26px, 5vw, 40px); }
 	-webkit-touch-callout: none;
 	-webkit-tap-highlight-color: transparent;
 }
-.control svg { width: 30px; height: 30px; fill: currentColor; }
+.control { position: relative; }
+/* Zona táctil más grande que el dibujo, y sin hueco entre ↑ y ↓ */
+.control::before { content: ""; position: absolute; inset: -9px -18px; border-radius: 24px; }
+.control svg { width: 30px; height: 30px; fill: currentColor; pointer-events: none; }
 .control.apretado { transform: translateY(2px); box-shadow: 0 1px 0 var(--contorno); background: var(--oro); }
 /* Corriendo, ↓ no hace nada: queda apagado */
 #controles.corriendo #b-abajo { opacity: .35; }
@@ -233,9 +238,9 @@ h2 { font-size: clamp(26px, 5vw, 40px); }
 	.bajada { display: none; }
 	.acciones-pantalla { margin-top: 10px; }
 	.redondo { width: 38px; height: 38px; font-size: 16px; }
-	.control { width: 52px; height: 52px; }
+	.control { width: 54px; height: 54px; }
 	.control svg { width: 26px; height: 26px; }
-	#controles { gap: 10px; }
+	#controles { gap: 14px; bottom: calc(env(safe-area-inset-bottom) + 40px); }
 	.pastilla { font-size: 17px; }
 }
 

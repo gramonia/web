@@ -1021,7 +1021,7 @@ async function iniciar() {
 	}
 
 	entrada = crearEntrada($('juego'), {
-		botones: { arriba: $('b-arriba'), abajo: $('b-abajo') },
+		botones: { contenedor: $('controles'), arriba: $('b-arriba'), abajo: $('b-abajo') },
 		alApretar() {
 			activarAudio();
 			if (juego.estado === 'inicio') empezar(juego.nivel);
