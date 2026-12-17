@@ -28,6 +28,26 @@ test('el mismo mundo sale igual con cualquier ancho de pantalla', () => {
 	assert.deepEqual(angosta.eventos, ancha.eventos);
 });
 
+test('al pasar de nivel se pueden agarrar las flores que ya estaban adelante, pero no las descartadas', () => {
+	const r = correr(31, { hastaNivel: 2 });
+	const i = r.eventos.findIndex((e) => e[0] === 'n');
+	const [, paso, x] = r.eventos[i];
+	// Un mundo igual al del juego hasta el cambio de nivel, generado de más (pantalla muy ancha)
+	const m = new Mundo({ nivel: 0, semilla: 31 });
+	m.generarHasta(x + 2600);
+	const delTutorial = m.objetos.filter((o) => o.x > x + 50);
+	const corte = new Mundo({ nivel: 0, semilla: 31 });
+	corte.generarHasta(x);
+	const c = corte.pasarANivel(1, x);
+	const queda = delTutorial.find((o) => o.x < c);
+	const descartado = delTutorial.find((o) => o.x >= c);
+	const previos = r.eventos.slice(0, i + 1);
+	const llegada = (o) => paso + Math.ceil(((o.x - x) / 230) * 120);
+	const ok = verificar(31, 0, [...previos, ['o', llegada(queda), queda.id]], llegada(queda));
+	assert.ok(!('error' in ok), ok.error);
+	rechaza(verificar(31, 0, [...previos, ['o', llegada(descartado), descartado.id]], llegada(descartado)), /no existe/);
+});
+
 test('se puede empezar en cualquier nivel guardado', () => {
 	for (const nivelInicial of [1, 5, 8]) {
 		const r = correr(42, { nivelInicial, hastaNivel: Math.min(8, nivelInicial + 1) });

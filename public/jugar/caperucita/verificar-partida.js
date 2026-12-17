@@ -8,7 +8,7 @@
 //     ['o', paso, id]     agarró el objeto `id` (flor, tela, corazón, flor de fuego o pluma)
 //     ['o', paso, id, 2]  lo mismo, con la flor de fuego activa (vale doble)
 //     ['d', paso]      perdió un corazón (pincho o pozo)
-//     ['n', paso, x]   terminó el festejo y empezó el nivel siguiente con Regina en `x` (después de la pluma:
+//     ['n', paso, x]   juntó la meta y empezó el nivel siguiente con Regina en `x` (después de la pluma:
 //                      despegó con el Rocanón y empezó el vuelo, nivel 9)
 //   `paso` cuenta los pasos de física desde que empezó la partida (120 por segundo; en pausa no avanza).
 // - Acá se regenera el mundo y se repasa la lista con las mismas reglas que el juego (reglas.js: puntos,
@@ -34,8 +34,7 @@ const ULTIMO_NIVEL = 8; // tramo final
 const ALCANCE = PERSONAJE.caja.ancho / 2 + 16;
 const ALCANCE_VUELO = VUELO.caja.ancho / 2 + 16;
 const TOLERANCIA_X = 8;
-// La flor de fuego dura PODER.duracion de juego, pero el reloj se frena durante el festejo (3,2 s) y aguanta si
-// termina sobre un pozo: el doble se acepta hasta este tiempo después de agarrarla, y solo si el juego lo anotó.
+// La flor de fuego dura PODER.duracion de juego, pero aguanta si termina sobre un pozo: el doble se acepta hasta este tiempo después de agarrarla, y solo si el juego lo anotó.
 const PODER_PASOS = (PODER.duracion + 4.5) * PASOS_POR_SEGUNDO;
 
 const meta = (nivel) => (nivel === 0 ? META_TELA : nivel === ULTIMO_NIVEL ? Infinity : META_FLORES);
@@ -80,6 +79,13 @@ export function verificarPartida({ semilla, nivelInicial, eventos, segundosReale
 	const xMaxima = (paso) =>
 		e.nivel === VUELO.nivel ? xDeVuelo(paso) + TOLERANCIA_X : xRef + (DIFICULTAD[e.nivel].velocidad * (paso - pasoRef)) / PASOS_POR_SEGUNDO + TOLERANCIA_X;
 	const alcance = () => (e.nivel === VUELO.nivel ? ALCANCE_VUELO : ALCANCE);
+	// Al cambiar de nivel, el mundo descarta lo generado desde `x`: esos objetos ya no se pueden agarrar
+	const invalidarDesde = (x) => {
+		for (const lista of porNivel) {
+			if (!lista) continue;
+			for (let k = 0; k < lista.length; k++) if (lista[k] && lista[k].x >= x && !tomados.has(lista[k].id)) lista[k] = undefined;
+		}
+	};
 
 	for (let i = 0; i < eventos.length; i++) {
 		const ev = eventos[i];
@@ -126,18 +132,19 @@ export function verificarPartida({ semilla, nivelInicial, eventos, segundosReale
 			if (alVuelo ? !e.pluma : e.nivel > ULTIMO_NIVEL || e.contador < meta(e.nivel)) return { error: `evento ${i}: cambio de nivel sin completar la meta` };
 			// Al despegar, el Rocanón ya se movió un poco a la derecha de donde estaba la pluma
 			if (x > xMaxima(paso) + (alVuelo ? 400 : 0) || x < xMinima - TOLERANCIA_X) return { error: `evento ${i}: posición imposible al cambiar de nivel` };
-			// Lo mismo que terminarFestejo() (o despegar(), al vuelo): mundo del nivel siguiente desde x
-			mundo.generarHasta(x + 1500);
-			if (alVuelo) empezarVuelo(e);
-			else {
+			if (alVuelo) {
+				// Lo mismo que despegar(): el vuelo arranca desde x y lo que había adelante desaparece
+				mundo.generarHasta(x + 1500);
+				empezarVuelo(e);
+				mundo.setNivel(e.nivel);
+				mundo.reiniciarDesde(x);
+				invalidarDesde(x);
+			} else {
+				// Lo mismo que completarNivel(): sigue lo que ya estaba adelante y el nivel nuevo empieza en el corte
 				pasarDeNivel(e);
 				premiosPorPuntos(e, true);
+				invalidarDesde(mundo.pasarANivel(e.nivel, x));
 			}
-			mundo.setNivel(e.nivel);
-			mundo.reiniciarDesde(x);
-			// Los objetos del nivel anterior que estaban adelante de x desaparecen (como en reiniciarDesde)
-			const anteriores = porNivel[e.nivel - 1] ?? [];
-			for (let k = 0; k < anteriores.length; k++) if (anteriores[k] && anteriores[k].x >= x && !tomados.has(anteriores[k].id)) anteriores[k] = undefined;
 			xRef = xv = x;
 			pasoRef = pv = paso;
 			tv = 0;

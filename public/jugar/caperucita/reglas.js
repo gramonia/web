@@ -59,12 +59,14 @@ function revisarFase(e) {
 export function tomarObjeto(e, o, x = 1) {
 	const r = { tipo: o.tipo };
 	if (o.tipo === 'tela' || o.tipo === 'flor') {
-		// En el vuelo, todas las flores cuentan
-		const objetivo = o.tipo === 'tela' || e.nivel === VUELO.nivel || o.color === e.nivel - 1;
+		// En el vuelo, todas las flores cuentan. La tela cuenta solo en el tutorial: al pasar de nivel sin cortar,
+		// la que quedó adelante solo suma puntos.
+		const tela = o.tipo === 'tela';
+		const objetivo = tela ? e.nivel === 0 : e.nivel === VUELO.nivel || o.color === e.nivel - 1;
 		if (objetivo) {
 			e.contador += x;
-			e.puntos += (o.tipo === 'tela' ? PUNTOS.tela : PUNTOS.objetivo) * x;
-		} else e.puntos += PUNTOS.otraFlor * x;
+			e.puntos += (tela ? PUNTOS.tela : PUNTOS.objetivo) * x;
+		} else e.puntos += (tela ? PUNTOS.tela : PUNTOS.otraFlor) * x;
 		if (o.tipo === 'flor') r.tipo = objetivo ? 'objetivo' : 'otra';
 		// Racha: cada BONUS.cadaFlores flores seguidas sin perder un corazón
 		e.racha++;

@@ -1,15 +1,19 @@
 // Corriendo, un solo botón: saltar. Teclado (Espacio, flecha arriba), mouse y toque.
-// Toda la pantalla funciona como botón, salvo los botones de la interfaz.
-// Volando (`direccion`): tocar la mitad de arriba de la pantalla sube y la de abajo baja; con teclado,
-// Espacio / ↑ / W sube y ↓ / S baja. Sin tocar nada, el Rocanón se queda a la misma altura.
-// (El mundo va centrado en la ventana, así que su medio es el medio de la ventana.)
-export function crearEntrada(zona, { alApretar, alSoltar, alTecla }) {
+// Volando (`direccion`): con teclado, Espacio / ↑ / W sube y ↓ / S baja. Sin tocar nada, el Rocanón se queda a
+// la misma altura.
+// En pantallas táctiles se juega con los botones ↑ y ↓ (`botones`): ↑ salta o sube, ↓ baja. Mientras se ven,
+// tocar el resto de la pantalla no hace nada (con el dedo apoyado en cualquier lado se movía sin querer).
+// Con mouse, toda la pantalla funciona como botón (volando: la mitad de arriba sube y la de abajo baja; el mundo
+// va centrado en la ventana, así que su medio es el medio de la ventana).
+export function crearEntrada(zona, { alApretar, alSoltar, alTecla, botones }) {
 	const punteros = new Map(); // id → clientY
+	const enArriba = new Set(); // punteros sobre ↑
+	const enAbajo = new Set(); // punteros sobre ↓
 	let teclas = 0;
 	let apretado = false;
 
 	const actualizar = () => {
-		const ahora = punteros.size > 0 || teclas > 0;
+		const ahora = punteros.size > 0 || teclas > 0 || enArriba.size > 0;
 		if (ahora && !apretado) {
 			apretado = true;
 			alApretar();
@@ -21,8 +25,11 @@ export function crearEntrada(zona, { alApretar, alSoltar, alTecla }) {
 
 	const esBoton = (e) => e.target.closest('button, a, [data-sin-salto]');
 
+	const botonesVisibles = () => botones && botones.arriba.getClientRects().length > 0;
+
 	zona.addEventListener('pointerdown', (e) => {
 		if (esBoton(e) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+		if (e.pointerType !== 'mouse' && botonesVisibles()) return;
 		e.preventDefault();
 		punteros.set(e.pointerId, e.clientY);
 		actualizar();
@@ -30,8 +37,28 @@ export function crearEntrada(zona, { alApretar, alSoltar, alTecla }) {
 	window.addEventListener('pointermove', (e) => {
 		if (punteros.has(e.pointerId)) punteros.set(e.pointerId, e.clientY);
 	});
+	if (botones) {
+		for (const [boton, lista] of [[botones.arriba, enArriba], [botones.abajo, enAbajo]]) {
+			boton.addEventListener('pointerdown', (e) => {
+				if (e.pointerType === 'mouse' && e.button !== 0) return;
+				e.preventDefault();
+				lista.add(e.pointerId);
+				boton.classList.add('apretado');
+				actualizar();
+			});
+			boton.addEventListener('contextmenu', (e) => e.preventDefault());
+		}
+	}
+	const soltarBotones = (id) => {
+		const habia = enArriba.delete(id) | enAbajo.delete(id);
+		if (botones) {
+			botones.arriba.classList.toggle('apretado', enArriba.size > 0);
+			botones.abajo.classList.toggle('apretado', enAbajo.size > 0);
+		}
+		return habia;
+	};
 	const soltar = (e) => {
-		if (punteros.delete(e.pointerId)) actualizar();
+		if (punteros.delete(e.pointerId) | soltarBotones(e.pointerId)) actualizar();
 	};
 	window.addEventListener('pointerup', soltar);
 	window.addEventListener('pointercancel', soltar);
@@ -73,6 +100,9 @@ export function crearEntrada(zona, { alApretar, alSoltar, alTecla }) {
 	});
 	window.addEventListener('blur', () => {
 		punteros.clear();
+		enArriba.clear();
+		enAbajo.clear();
+		soltarBotones(null);
 		abajo.clear();
 		bajando.clear();
 		teclas = 0;
@@ -85,7 +115,7 @@ export function crearEntrada(zona, { alApretar, alSoltar, alTecla }) {
 		},
 		// −1 sube, 1 baja, 0 nada (o arriba y abajo a la vez)
 		get direccion() {
-			let d = (teclas > 0 ? -1 : 0) + (bajando.size > 0 ? 1 : 0);
+			let d = (teclas > 0 || enArriba.size > 0 ? -1 : 0) + (bajando.size > 0 || enAbajo.size > 0 ? 1 : 0);
 			const mitad = window.innerHeight / 2;
 			for (const y of punteros.values()) d += y < mitad ? -1 : 1;
 			return Math.sign(d);

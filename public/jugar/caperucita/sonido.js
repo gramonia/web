@@ -26,45 +26,128 @@ export function alternarSilencio() {
 	silencio = !silencio;
 	guardarSilencio(silencio);
 	if (maestro) maestro.gain.setTargetAtTime(silencio ? 0 : 0.5, ctx.currentTime, 0.02);
-	if (actual) actual.muted = silencio;
+	for (const t of temas.values()) t.audio.muted = silencio;
 	return silencio;
 }
 
-const temas = new Map();
+// Música: un <audio> por tema, cada uno con su volumen propio en Web Audio (en iPhone, `audio.volume` no hace
+// nada: sin esto el fundido sería un corte). Al cambiar de tema se encadenan: el nuevo entra mientras el
+// anterior se apaga, en FUNDIDO segundos.
+const FUNDIDO = 1.6;
+const temas = new Map(); // url → { audio, ganancia, volumen, apagando }
 let actual = null;
+let ritmo = 1;
+
+function tema(url) {
+	let t = temas.get(url);
+	if (t) return t;
+	const audio = new Audio(url);
+	audio.loop = true;
+	audio.preload = 'auto';
+	t = { audio, ganancia: null, volumen: 0.45, apagando: null };
+	if (ctx) {
+		try {
+			t.ganancia = ctx.createGain();
+			ctx.createMediaElementSource(audio).connect(t.ganancia).connect(ctx.destination);
+		} catch {
+			t.ganancia = null;
+		}
+	}
+	temas.set(url, t);
+	return t;
+}
+
+// Lleva el volumen de un tema a `v` en `seg` segundos (con Web Audio, o paso a paso con audio.volume)
+function llevarVolumen(t, v, seg) {
+	if (t.ganancia) {
+		const g = t.ganancia.gain, ahora = ctx.currentTime;
+		g.cancelScheduledValues(ahora);
+		g.setValueAtTime(g.value, ahora);
+		g.linearRampToValueAtTime(v, ahora + seg);
+		t.audio.volume = 1;
+		return;
+	}
+	clearInterval(t.rampa);
+	const desde = t.audio.volume, inicio = performance.now();
+	if (seg <= 0) return void (t.audio.volume = v);
+	t.rampa = setInterval(() => {
+		const k = Math.min(1, (performance.now() - inicio) / 1000 / seg);
+		t.audio.volume = desde + (v - desde) * k;
+		if (k >= 1) clearInterval(t.rampa);
+	}, 30);
+}
+
+function apagar(t, seg) {
+	clearTimeout(t.apagando);
+	llevarVolumen(t, 0, seg);
+	t.apagando = setTimeout(() => {
+		t.apagando = null;
+		t.audio.pause();
+		t.audio.currentTime = 0;
+	}, seg * 1000 + 50);
+}
+
+function aplicarRitmo(audio) {
+	// Más rápido y más agudo, como un disco acelerado
+	audio.preservesPitch = audio.mozPreservesPitch = audio.webkitPreservesPitch = false;
+	audio.playbackRate = ritmo;
+}
 
 export function tocarMusica(url, volumen = 0.45) {
-	let a = temas.get(url);
-	if (!a) {
-		a = new Audio(url);
-		a.loop = true;
-		a.preload = 'auto';
-		temas.set(url, a);
+	const t = tema(url);
+	t.volumen = volumen;
+	t.audio.muted = silencio;
+	aplicarRitmo(t.audio);
+	if (actual === t) {
+		if (t.audio.paused) t.audio.play().catch(() => {});
+		return;
 	}
-	a.volume = volumen;
-	a.muted = silencio;
-	if (actual && actual !== a) {
-		actual.pause();
-		actual.currentTime = 0;
-	}
-	actual = a;
+	const anterior = actual;
+	actual = t;
+	clearTimeout(t.apagando);
+	t.apagando = null;
+	// Si no venía sonando nada, entra enseguida; si había otro tema, se cruzan
+	const seg = anterior && !anterior.audio.paused ? FUNDIDO : 0.05;
+	if (anterior) apagar(anterior, seg);
+	if (t.audio.paused) llevarVolumen(t, 0, 0);
+	llevarVolumen(t, volumen, seg);
 	// play() puede fallar si el navegador todavía no dejó reproducir: no es grave
-	a.play().catch(() => {});
+	t.audio.play().catch(() => {});
+}
+
+// Flor de fuego: la música se acelera mientras dura (1 = normal)
+export function ritmoMusica(r) {
+	ritmo = r;
+	if (actual) aplicarRitmo(actual.audio);
+}
+
+// Los temas que se estaban apagando se cortan: no siguen sonando en la pausa ni en el game over
+function cortarFundidos() {
+	for (const t of temas.values()) {
+		if (!t.apagando) continue;
+		clearTimeout(t.apagando);
+		t.apagando = null;
+		t.audio.pause();
+		t.audio.currentTime = 0;
+	}
 }
 
 export function pausarMusica() {
-	actual?.pause();
+	cortarFundidos();
+	actual?.audio.pause();
 }
 
 export function seguirMusica() {
-	actual?.play().catch(() => {});
+	actual?.audio.play().catch(() => {});
 }
 
 export function pararMusica() {
+	cortarFundidos();
 	if (!actual) return;
-	actual.pause();
-	actual.currentTime = 0;
+	actual.audio.pause();
+	actual.audio.currentTime = 0;
 	actual = null;
+	ritmoMusica(1);
 }
 
 function tono(f0, f1, dur, tipo = 'sine', vol = 0.3, demora = 0) {

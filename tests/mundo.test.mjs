@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Mundo, FLORES_POR_TRAMO } from '../public/jugar/caperucita/mundo.js';
+import { Mundo, FLORES_POR_TRAMO, ADELANTE_AL_PASAR } from '../public/jugar/caperucita/mundo.js';
 import { DIFICULTAD, VUELO, velocidadDeVigas } from '../public/jugar/caperucita/config.js';
 import { volar } from './jugadores.mjs';
 
@@ -83,4 +83,40 @@ test('con las vigas moviéndose y el vuelo acelerando, siguiendo las flores no s
 	assert.equal(r.excesos, 0, 'pasos más rápidos que lo previsto');
 	assert.equal(r.errores, 0);
 	assert.equal(r.choques, 0);
+});
+
+test('corriendo, todo lo de un tramo queda antes de su fin (al pasar de nivel se corta justo ahí)', () => {
+	for (const semilla of SEMILLAS) {
+		for (let nivel = 0; nivel <= 8; nivel++) {
+			const m = new Mundo({ nivel, semilla });
+			const tramo = m.tramo.bind(m);
+			for (let i = 0; i < 300; i++) {
+				const antes = { o: m.objetos.length, p: m.plataformas.length, k: m.pinchos.length, z: m.pozos.length };
+				tramo();
+				const fin = m.cursor;
+				const nuevos = [...m.objetos.slice(antes.o), ...m.plataformas.slice(antes.p).map((p) => ({ x: p.x + p.ancho })), ...m.pinchos.slice(antes.k).map((p) => ({ x: p.x + p.ancho })), ...m.pozos.slice(antes.z).map((p) => ({ x: p.x1 }))];
+				for (const o of nuevos) assert.ok(o.x <= fin, `semilla ${semilla}, nivel ${nivel}: algo en ${o.x | 0} pasado el fin del tramo (${fin | 0})`);
+			}
+		}
+	}
+});
+
+test('al pasar de nivel, lo que estaba adelante sigue igual y el nivel nuevo no depende de cuánto se había generado', () => {
+	const x = 3000;
+	const corto = new Mundo({ nivel: 2, semilla: 9 });
+	corto.generarHasta(x + 200);
+	const largo = new Mundo({ nivel: 2, semilla: 9 });
+	largo.generarHasta(x + 2600);
+	const antes = largo.objetos.filter((o) => o.x > x && o.x < x + ADELANTE_AL_PASAR).map((o) => o.id);
+	const corteCorto = corto.pasarANivel(3, x);
+	const corteLargo = largo.pasarANivel(3, x);
+	assert.equal(corteCorto, corteLargo);
+	assert.ok(corteLargo >= x + ADELANTE_AL_PASAR);
+	for (const id of antes) assert.ok(largo.objetos.some((o) => o.id === id), `el objeto ${id} desapareció`);
+	corto.generarHasta(x + 8000);
+	largo.generarHasta(x + 8000);
+	const resumen = (m) => m.objetos.filter((o) => o.x > x).map((o) => [o.id, Math.round(o.x), Math.round(o.y)]);
+	assert.deepEqual(resumen(corto), resumen(largo));
+	assert.equal(largo.velocidadEn(x + 10), DIFICULTAD[2].velocidad);
+	assert.equal(largo.velocidadEn(corteLargo + 10), DIFICULTAD[3].velocidad);
 });

@@ -1,11 +1,10 @@
 // Jugadores simulados: generan las mismas listas de eventos que anota el juego (principal.js → anotar()).
 import { Mundo, VUELO_Y_MIN, VUELO_Y_MAX, ALTO_PINCHO, GROSOR_PLATAFORMA } from '../public/jugar/caperucita/mundo.js';
-import { DIFICULTAD, META_TELA, META_FLORES, PERSONAJE, PODER, VUELO, velocidadDeVigas } from '../public/jugar/caperucita/config.js';
+import { META_TELA, META_FLORES, PERSONAJE, PODER, VUELO, velocidadDeVigas } from '../public/jugar/caperucita/config.js';
 import { PASOS_POR_SEGUNDO } from '../public/jugar/caperucita/verificar-partida.js';
 import { nuevoEstado, empezarVuelo, tomarObjeto, premiosPorPuntos, perderCorazon, velocidadActualDeVuelo, diaDeVuelo } from '../public/jugar/caperucita/reglas.js';
 
 const DT = 1 / PASOS_POR_SEGUNDO;
-const FESTEJO = Math.round(3.2 * PASOS_POR_SEGUNDO);
 
 // Corre sin saltar ni perder corazones y agarra todo lo que pasa a su alcance en x, hasta la pluma.
 export function correr(semilla, { nivelInicial = 0, ancho = 800, hastaNivel = 8 } = {}) {
@@ -13,31 +12,27 @@ export function correr(semilla, { nivelInicial = 0, ancho = 800, hastaNivel = 8 
 	const alcance = PERSONAJE.caja.ancho / 2 + 16;
 	const meta = (n) => (n === 0 ? META_TELA : n === 8 ? Infinity : META_FLORES);
 	const eventos = [];
-	let nivel = nivelInicial, x = 0, paso = 0, contador = 0, festejo = 0, poder = 0;
+	let nivel = nivelInicial, x = 0, paso = 0, contador = 0, poder = 0;
 	while (paso < PASOS_POR_SEGUNDO * 3600) {
 		paso++;
-		if (festejo > 0) {
-			if (--festejo === 0) {
-				eventos.push(['n', paso, x]);
-				nivel++;
-				contador = 0;
-				m.setNivel(nivel);
-				m.reiniciarDesde(x);
-				if (nivel > hastaNivel) break;
-			}
-		} else {
-			x += DIFICULTAD[nivel].velocidad * DT;
-			if (poder > 0) poder--;
-			for (const o of m.objetos) {
-				if (o.tomado || Math.abs(o.x - x) >= alcance - 1) continue;
-				o.tomado = true;
-				o.borrar = true;
-				eventos.push(poder > 0 ? ['o', paso, o.id, PODER.multiplicador] : ['o', paso, o.id]);
-				if (o.tipo === 'poder') poder = PODER.duracion * PASOS_POR_SEGUNDO;
-				if (o.tipo === 'pluma') return { eventos, paso, pluma: true };
-				if (o.tipo === 'tela' || (o.tipo === 'flor' && o.color === nivel - 1)) contador++;
-			}
-			if (contador >= meta(nivel)) festejo = FESTEJO;
+		x += m.velocidadEn(x) * DT;
+		if (poder > 0) poder--;
+		for (const o of m.objetos) {
+			if (o.tomado || Math.abs(o.x - x) >= alcance - 1) continue;
+			o.tomado = true;
+			o.borrar = true;
+			eventos.push(poder > 0 ? ['o', paso, o.id, PODER.multiplicador] : ['o', paso, o.id]);
+			if (o.tipo === 'poder') poder = PODER.duracion * PASOS_POR_SEGUNDO;
+			if (o.tipo === 'pluma') return { eventos, paso, pluma: true };
+			if ((o.tipo === 'tela' && nivel === 0) || (o.tipo === 'flor' && o.color === nivel - 1)) contador++;
+		}
+		// Como completarNivel() en principal.js: sin frenar, lo que ya estaba adelante sigue ahí
+		if (contador >= meta(nivel)) {
+			eventos.push(['n', paso, x]);
+			nivel++;
+			contador = 0;
+			if (nivel > hastaNivel) break;
+			m.pasarANivel(nivel, x);
 		}
 		m.generarHasta(x + ancho + 600);
 		if (paso % 50 === 0) m.descartarAntes(x - ancho * 0.24 - 300);
