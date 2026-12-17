@@ -1,4 +1,4 @@
-import { LIENZO, HERRAMIENTAS, MUGRES, PIEDRAS, ETAPAS, IMAN } from './config.js';
+import { LIENZO, HERRAMIENTAS, MUGRES, PIEDRAS, ETAPAS, IMAN, GARRAS } from './config.js';
 import { CLIENTES, OBJETOS, objetoPorId } from './catalogo.js';
 import { pasada, nuevoTrazo, levantar, progreso, progresoDePieza, capasQueSaca, limpiarTodo } from './limpieza.js';
 import { piezaEn, sacar, encastrar, puedeSacar, sueltas, quitables, visible, lugarLibre } from './piezas.js';
@@ -706,7 +706,18 @@ function dibujarTaller() {
 	const base = pieza ? caja(pieza.forma) : { x: 0, y: 0, ancho: objeto.ancho, alto: objeto.alto };
 	const garra = desdeObjeto(T, base.x + base.ancho * 0.12, base.y + base.alto);
 	dibujarObjeto(ctx, objeto, estado, T, { suelta: juego.suelta, arrastrando: juego.arrastre?.origen === 'objeto' && juego.arrastre.movido ? juego.arrastre.pieza : null });
-	const conGarras = dibujo.garras(ctx, LIENZO.ancho, z.bandeja.y + 24, juego.t, juego.frotando && juego.puntero && !particulas.pocoMovimiento());
+	const frotaAhora = Boolean(juego.frotando && juego.puntero);
+	const anchoGarras = LIENZO.ancho * GARRAS.ancho;
+	const reposo = dibujo.garrasEnReposo(anchoGarras, z.bandeja.y + 24);
+	reposo.x += (LIENZO.ancho - anchoGarras) / 2;
+	const destino = frotaAhora ? juego.puntero : reposo;
+	const dt = Math.min(0.1, juego.t - (juego.tGarras ?? juego.t));
+	juego.tGarras = juego.t;
+	juego.posGarras ??= { ...reposo };
+	const k = particulas.pocoMovimiento() ? 1 : 1 - Math.exp(-dt * GARRAS.seguimiento);
+	juego.posGarras.x += (destino.x - juego.posGarras.x) * k;
+	juego.posGarras.y += (destino.y - juego.posGarras.y) * k;
+	const conGarras = dibujo.garras(ctx, anchoGarras, juego.posGarras.x, juego.posGarras.y, z.bandeja.y + 24, juego.t, frotaAhora && !particulas.pocoMovimiento());
 	if (!conGarras) dibujo.garraIzquierda(ctx, garra.x, garra.y, 0.8);
 	ctx.fillStyle = dibujo.CONTORNO;
 	ctx.font = '800 15px Nunito, system-ui, sans-serif';

@@ -631,15 +631,30 @@ function patita(ctx, dedo) {
 	}
 }
 
-// Las dos garras de Keimy en primera persona, abajo de la pantalla: se mueven mientras frota y quedan en el primer
-// cuadro si no. Devuelve false si no están los dibujos (queda la garra izquierda provisoria).
-export function garras(ctx, ancho, abajo, t, frota) {
+// Las dos garras de Keimy en primera persona: el punto entre las dos (GARRAS.ancla) va en (x, y). Se mueven mientras
+// frota y quedan en el primer cuadro si no. Si suben, el tramo de abajo de los brazos (desde GARRAS.brazo) se estira
+// hasta `piso`, que queda detrás de la bandeja: así no se ve dónde termina el dibujo.
+// Devuelve false si no están los dibujos (queda la garra izquierda provisoria).
+export function garras(ctx, ancho, x, y, piso, t, frota) {
 	const lista = cuadros('personajes/garras');
 	if (!lista.length) return false;
 	const img = frota ? lista[Math.floor(t * GARRAS.porSegundo) % lista.length] : lista[0];
 	const alto = (ancho * img.height) / img.width;
-	ctx.drawImage(img, 0, abajo - alto, ancho, alto);
+	const x0 = x - ancho * GARRAS.ancla.x;
+	const y0 = y - alto * GARRAS.ancla.y;
+	const corte = GARRAS.brazo;
+	ctx.drawImage(img, 0, 0, img.width, img.height * corte, x0, y0, ancho, alto * corte);
+	const desde = y0 + alto * corte;
+	const hasta = Math.max(y0 + alto, piso);
+	ctx.drawImage(img, 0, img.height * corte, img.width, img.height * (1 - corte), x0, desde - 0.5, ancho, hasta - desde + 0.5);
 	return true;
+}
+
+// Dónde quedan las garras quietas: abajo, con el borde del dibujo en `abajo`
+export function garrasEnReposo(ancho, abajo) {
+	const img = cuadros('personajes/garras')[0];
+	const alto = img ? (ancho * img.height) / img.width : ancho * 0.5625;
+	return { x: ancho * GARRAS.ancla.x, y: abajo - alto * (1 - GARRAS.ancla.y) };
 }
 
 // La herramienta en la garra derecha, con la punta en (x, y): se mueve al usarla y tiembla si no sirve.

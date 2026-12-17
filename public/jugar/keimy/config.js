@@ -116,7 +116,9 @@ export const PARTICULAS = {
 	porHerramienta: { aguaJabon: 'burbujas', detergente: 'burbujas', quitamanchas: 'burbujas', manguera: 'gotas', canonEspuma: 'burbujas' },
 };
 
-// Las garras en primera persona (img/personajes/garras_01.webp…): cuadros por segundo mientras se frota
-export const GARRAS = { porSegundo: 10 };
+// Las garras en primera persona (img/personajes/garras_01.webp…): cuadros por segundo mientras se frota, el punto
+// del dibujo que sigue al dedo (entre las dos garras, en fracción del ancho y del alto), qué tan rápido lo alcanza,
+// el ancho en pantalla (en fracción del lienzo) y desde qué altura del dibujo se estira el brazo
+export const GARRAS = { porSegundo: 10, ancla: { x: 0.47, y: 0.42 }, seguimiento: 18, ancho: 1.3, brazo: 0.72 };
 
 export const MUSICA = 'sonidos/musica_taller.mp3';
