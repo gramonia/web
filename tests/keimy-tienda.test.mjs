@@ -1,0 +1,78 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { nuevaPartida } from '../public/jugar/keimy/partida.js';
+import { comprar, vidriera, pago, sumarPiedras, gastar, azar } from '../public/jugar/keimy/tienda.js';
+import { PRODUCTOS } from '../public/jugar/keimy/config.js';
+
+const suma = (p) => Object.values(p.piedras.porColor).reduce((a, b) => a + b, 0);
+const conPiedras = (n) => {
+	const p = nuevaPartida(7);
+	sumarPiedras(p, Array.from({ length: n }, (_, i) => ['rojo', 'azul', 'verde'][i % 3]));
+	return p;
+};
+
+test('el dedo y el trapo vienen con la tienda', () => {
+	assert.deepEqual(nuevaPartida().herramientas, ['dedo', 'trapo']);
+});
+
+test('comprar descuenta piedras y la cuenta por color sigue sumando el total', () => {
+	const p = conPiedras(20);
+	assert.ok(comprar(p, 'detergente').ok);
+	assert.equal(p.piedras.total, 5);
+	assert.equal(suma(p), 5);
+	assert.ok(p.herramientas.includes('detergente'));
+	assert.equal(comprar(p, 'detergente').motivo, 'comprado');
+});
+
+test('sin piedras suficientes no se compra', () => {
+	const p = conPiedras(4);
+	const r = comprar(p, 'plumero');
+	assert.equal(r.ok, false);
+	assert.equal(r.faltan, 1);
+	assert.equal(p.piedras.total, 4);
+});
+
+test('lo de la etapa siguiente va con candado hasta comprar la ampliación', () => {
+	const p = conPiedras(100);
+	assert.equal(vidriera(p).find((x) => x.id === 'aspiradora').estado, 'candado');
+	assert.equal(vidriera(p).some((x) => x.id === 'manguera'), false);
+	assert.equal(comprar(p, 'aspiradora').motivo, 'candado');
+	assert.ok(comprar(p, 'etapa2').ok);
+	assert.equal(p.etapa, 2);
+	assert.equal(vidriera(p).find((x) => x.id === 'aspiradora').estado, 'disponible');
+	assert.equal(vidriera(p).find((x) => x.id === 'manguera').estado, 'candado');
+});
+
+test('las herramientas de arreglo están en el catálogo pero no se ven ni se venden', () => {
+	const p = conPiedras(100);
+	assert.ok(PRODUCTOS.some((x) => x.id === 'destornillador'));
+	assert.equal(vidriera(p).some((x) => x.tipo === 'arreglo'), false);
+	assert.equal(comprar(p, 'destornillador').ok, false);
+});
+
+test('el pago respeta el rango de cada etapa y el perfume suma una piedra', () => {
+	const p = nuevaPartida(3);
+	for (let i = 0; i < 200; i++) {
+		const n1 = pago(p, 1).length, n2 = pago(p, 2).length, n3 = pago(p, 3).length;
+		assert.ok(n1 >= 3 && n1 <= 6);
+		assert.ok(n2 >= 8 && n2 <= 12);
+		assert.ok(n3 >= 15 && n3 <= 25);
+		const conPerfume = pago(p, 1, true).length;
+		assert.ok(conPerfume >= 4 && conPerfume <= 7);
+	}
+});
+
+test('con la misma semilla sale el mismo pago', () => {
+	assert.deepEqual(pago(nuevaPartida(42), 2), pago(nuevaPartida(42), 2));
+	const p = nuevaPartida(1);
+	const valores = Array.from({ length: 50 }, () => azar(p));
+	assert.ok(valores.every((v) => v >= 0 && v < 1));
+});
+
+test('gastar saca del color del que hay más', () => {
+	const p = nuevaPartida();
+	sumarPiedras(p, ['rojo', 'azul', 'azul', 'azul']);
+	gastar(p, 2);
+	assert.equal(p.piedras.porColor.azul, 1);
+	assert.equal(p.piedras.porColor.rojo, 1);
+});
