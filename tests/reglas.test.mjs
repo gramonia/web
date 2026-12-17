@@ -17,6 +17,13 @@ test('la flor del color buscado suma a la meta; las otras, solo puntos', () => {
 	assert.equal(e.puntos, PUNTOS.objetivo + PUNTOS.otraFlor);
 });
 
+test('la tela que quedó adelante al pasar el tutorial solo suma puntos', () => {
+	const e = nuevoEstado(1);
+	tomarObjeto(e, { tipo: 'tela' });
+	assert.equal(e.contador, 0);
+	assert.equal(e.puntos, PUNTOS.tela);
+});
+
 test('con la flor de fuego todo vale doble', () => {
 	const e = nuevoEstado(1);
 	tomarObjeto(e, flor(ROJO), 2);

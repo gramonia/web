@@ -101,7 +101,8 @@ export const BONUS = { cadaFlores: 25, racha: 50, nivelSinDano: 250, partidaPerf
 // Flor de fuego (multicolor): aparece pocas veces y da unos segundos de inmortalidad:
 // no se pincha, no cae a los pozos, atraviesa las vigas y cada flor vale doble.
 // Aparecen como máximo `porNivel` por nivel (repartidas a lo largo del recorrido que lleva juntar las flores).
-export const PODER = { duracion: 8, porNivel: 3, multiplicador: 2 };
+// `ritmoMusica`: mientras dura, la música va así de rápido (1 = normal), más aguda, como un disco acelerado.
+export const PODER = { duracion: 8, porNivel: 3, multiplicador: 2, ritmoMusica: 1.3 };
 
 // Flor base de los siete colores (acuarela amarilla). Se cambia el tono de los pétalos y de su halo;
 // el centro naranja queda igual. `luzBase` es la luz típica de los pétalos.
@@ -145,8 +146,8 @@ export const VUELO = {
 	nivel: 9,
 	velocidad: 400, porEscenario: 100, maxima: 1200,
 	subida: 300, aceleracion: 2400,
-	escala: 0.55, ancla: [0.6, 0.5],
-	caja: { ancho: 80, alto: 54 },
+	escala: 0.42, ancla: [0.6, 0.5],
+	caja: { ancho: 62, alto: 42 },
 	arranque: 1.2,
 	cadaPoder: 9000,
 	vigasMoviles: { desdeDia: 2, amplitud: 32, velocidad: 1.5, aumento: 0.35, maxima: 4.5, entrada: 1.5 },

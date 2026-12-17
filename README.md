@@ -4,7 +4,11 @@ Sitio oficial de Gramonia: cuentos, juegos y más
 
 ## Juego web: Regina y las flores del arcoíris
 
-Juego de plataformas con scroll automático. Regina corre sola; el único control es **saltar**. Si se mantiene apretado, el salto es más alto.
+Juego de plataformas con scroll automático. Regina corre sola; el único control es **saltar**. Si se mantiene apretado, el salto es más alto. Después de la pluma se vuela con el Rocanón: **subir** y **bajar**.
+
+- En pantallas táctiles se juega con dos botones abajo a la izquierda: ↑ salta (o sube, volando) y ↓ baja. Mientras se ven, tocar el resto de la pantalla no hace nada. En la compu: Espacio / ↑ y ↓, o clic en la pantalla.
+- Al juntar la meta de un nivel no se frena: la caperuza cambia de color corriendo y lo que ya estaba adelante sigue ahí (`Mundo.pasarANivel`). El nivel nuevo empieza en un punto fijo (el primer fin de tramo después de `ADELANTE_AL_PASAR`), así el Worker genera el mismo mundo sin importar el ancho de la pantalla.
+- La música se encadena al cambiar de tema (fundido cruzado) y se acelera mientras dura la flor de fuego (`PODER.ritmoMusica`).
 
 ### Instalable y sin internet
 

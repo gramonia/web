@@ -4,12 +4,13 @@ import { Mundo, ALTO_PINCHO, GROSOR_PLATAFORMA, VUELO_Y_MIN, VUELO_Y_MAX, probar
 import { cargarSheets, cargarImagen, tintarCaperuza, tintarFlor, arcoirisPorMatiz, cuadroADataUrl } from './sprites.js';
 import { crearDibujo } from './dibujo.js';
 import { crearEntrada } from './entrada.js';
-import { activarAudio, alternarSilencio, estaSilenciado, sonidos, tocarMusica, pausarMusica, seguirMusica, pararMusica } from './sonido.js';
+import { activarAudio, alternarSilencio, estaSilenciado, sonidos, tocarMusica, pausarMusica, seguirMusica, pararMusica, ritmoMusica } from './sonido.js';
 import { leerProgreso, guardarNivel, guardarRecord, guardarCompleto } from './guardado.js';
 import { nuevoEstado, tomarObjeto, perderCorazon, pasarDeNivel, premiosPorPuntos, empezarVuelo, diaDeVuelo, faseDelCielo, escenarioDeVuelo, velocidadActualDeVuelo, sumarFlores } from './reglas.js';
 import { ofrecerGuardado, mostrarTop, prepararPartida, tomarPartida } from './ranking.js';
 
 const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
+const tactil = () => matchMedia('(any-pointer: coarse)').matches;
 const PASO = 1 / 120; // Pasos fijos: el servidor repite la partida paso a paso para verificar el puntaje
 const $ = (id) => document.getElementById(id);
 
@@ -49,7 +50,6 @@ const juego = {
 	t: 0,
 	temblor: 0,
 	particulas: [],
-	festejo: null,
 	final: null,
 	rocanon: null,
 	tVuelo: 0,
@@ -216,7 +216,7 @@ function mostrar(id) {
 		$('aviso').hidden = true;
 		avisoHasta = 0;
 	}
-	$('hud').hidden = !['jugando', 'pausa', 'festejo', 'final', 'llorando'].includes(juego.estado);
+	$('hud').hidden = !['jugando', 'pausa', 'final', 'llorando'].includes(juego.estado);
 }
 
 function aviso(texto, detalle = '', segundos = 2.6) {
@@ -313,7 +313,8 @@ function empezarNivel(nivel) {
 	mostrar(null);
 	actualizarHud();
 	tocarMusica(musicaDeNivel(nivel), MUSICA.volumen);
-	if (nivel === 0) aviso(`Juntá ${META_TELA} pedazos de tela`, 'Tocá o apretá Espacio para saltar. Si lo mantenés, saltás más alto.', 4);
+	pretintarSiguiente();
+	if (nivel === 0) aviso(`Juntá ${META_TELA} pedazos de tela`, tactil() ? 'Tocá ↑ para saltar. Si lo mantenés, saltás más alto.' : 'Hacé clic o apretá Espacio para saltar. Si lo mantenés, saltás más alto.', 4);
 	else if (nivel === 8) avisoTramoFinal();
 	else if (nivel === VUELO.nivel) avisoVuelo();
 	else aviso(`¡A juntar flores ${COLORES[nivel - 1].plural}!`, `Necesitás ${META_FLORES}. Las de otros colores suman puntos.`, 3.2);
@@ -450,7 +451,7 @@ function llorar() {
 // Después de caer en un pozo: una nube segura un poco más arriba, larga hasta pasar el pozo
 function reaparecer() {
 	const m = juego.mundo;
-	const v = m.dif.velocidad;
+	const v = m.velocidadEn(regina.x);
 	let x0 = regina.x - 60;
 	let x1 = regina.x + Math.max(220, v * 1.3);
 	for (const p of m.pozos) if (p.x1 > x0 && p.x0 < x1 + 40) x1 = Math.max(x1, p.x1 + 80);
@@ -488,7 +489,7 @@ function tomar(o) {
 	if (r.tipo === 'tela') {
 		sonidos.tela();
 		brillos(o.x, o.y, '#fff', 6);
-		pulsarContador();
+		if (juego.nivel === 0) pulsarContador();
 	} else if (r.tipo === 'objetivo' || r.tipo === 'otra') {
 		if (r.tipo === 'objetivo') {
 			sonidos.flor(o.color);
@@ -524,52 +525,35 @@ function pulsarContador() {
 	hud.contador.classList.add('festeja');
 }
 
-function empezarFestejo() {
+// Sin frenar: Regina sigue corriendo, la caperuza cambia de color en el momento y lo que ya se ve sigue ahí
+function completarNivel() {
 	const n = juego.nivel;
 	const nueva = n === 0 ? 'blanca' : n - 1;
-	// Cambio de color píxel por píxel: se tintan ahora los sheets que se van a usar
-	tintarCaperuza(recursos.regina.correr_caperuza, nueva);
-	tintarCaperuza(recursos.regina.frente_caperuza, nueva);
-	juego.estado = 'festejo';
-	juego.festejo = { t: 0, dur: 3.2, nueva, cambiada: false };
-	regina.anim = n === 0 ? 'quieta' : 'quietaCaperuza';
-	regina.cuadro = 0;
+	regina.caperuza = nueva;
+	brillos(regina.x, regina.y - 60, nueva === 'blanca' ? '#fff' : COLORES[nueva].css, 24);
+	brillos(regina.x, regina.y - 60, '#f6b73c', 10);
 	sonidos.festejo();
-	if (n === 0) aviso('¡Regina tiene su caperuza!', 'Ahora, a buscar los colores del arcoíris.', 3.2);
-	else if (n < 7) aviso(`¡Caperuza ${COLORES[n - 1].nombre}!`, `Ahora tocan las flores ${COLORES[n].plural}.`, 3.2);
-	else aviso('¡Completaste el arcoíris!', 'Ahora corré hasta la pluma del Rocanón. ¡Ojo, que se pone difícil!', 3.2);
-}
-
-function pasoFestejo(dt) {
-	const f = juego.festejo;
-	f.t += dt;
-	regina.saltito = -Math.abs(Math.sin(f.t * 7)) * 16 * Math.max(0, 1 - f.t / f.dur);
-	if (!f.cambiada && f.t > 0.7) {
-		f.cambiada = true;
-		regina.caperuza = f.nueva;
-		regina.anim = 'quietaCaperuza';
-		brillos(regina.x, regina.y - 60, f.nueva === 'blanca' ? '#fff' : COLORES[f.nueva].css, 24);
-		brillos(regina.x, regina.y - 60, '#f6b73c', 10);
-	}
-	if (f.t >= f.dur) terminarFestejo();
-}
-
-function terminarFestejo() {
-	const n = juego.nivel;
-	regina.saltito = 0;
-	regina.anim = 'correrCaperuza';
-	juego.estado = 'jugando';
 	const sinDano = pasarDeNivel(juego);
 	guardarNivel(juego.nivel);
 	anotar('n', juego.pasos, regina.x);
-	juego.mundo.setNivel(juego.nivel);
-	juego.mundo.reiniciarDesde(regina.x);
+	juego.mundo.pasarANivel(juego.nivel, regina.x);
 	if (juego.nivel === MUSICA.desdeNivel) tocarMusica(musicaDeNivel(juego.nivel), MUSICA.volumen);
-	if (sinDano) {
-		aviso(`+${BONUS.nivelSinDano} puntos`, `¡Pasaste ${n === 0 ? 'el tutorial' : 'el nivel'} sin perder corazones!`, 2.2);
-		brillos(regina.x, regina.y - 60, '#f6b73c', 16);
-	}
+	const premio = sinDano ? ` ¡+${BONUS.nivelSinDano} puntos por no perder corazones!` : '';
+	if (sinDano) brillos(regina.x, regina.y - 60, '#f6b73c', 16);
+	if (n === 0) aviso('¡Regina tiene su caperuza!', `Ahora, a buscar los colores del arcoíris.${premio}`, 3.2);
+	else if (n < 7) aviso(`¡Caperuza ${COLORES[n - 1].nombre}!`, `Ahora tocan las flores ${COLORES[n].plural}.${premio}`, 3.2);
+	else aviso('¡Completaste el arcoíris!', `Ahora corré hasta la pluma del Rocanón. ¡Ojo, que se pone difícil!${premio}`, 3.4);
 	actualizarHud();
+	pretintarSiguiente();
+}
+
+// Teñir la caperuza lleva un momento: se hace de antemano con el color que viene, no justo al cambiar
+function pretintarSiguiente() {
+	const siguiente = juego.nivel >= 1 && juego.nivel <= 7 ? juego.nivel - 1 : null;
+	if (siguiente == null) return;
+	setTimeout(() => {
+		for (const k of ['correr_caperuza', 'triste']) if (recursos.regina[k]) tintarCaperuza(recursos.regina[k], siguiente);
+	}, 300);
 }
 
 function avisoTramoFinal() {
@@ -604,7 +588,7 @@ function empezarFinal() {
 }
 
 function avisoVuelo() {
-	aviso('¡A volar con el Rocanón!', `Tocá arriba para subir y abajo para bajar (o ↑ y ↓). Cada ${VUELO.floresPorFase} flores cambia el cielo.`, 4.5);
+	aviso('¡A volar con el Rocanón!', `${tactil() ? 'Tocá ↑ para subir y ↓ para bajar.' : 'Con ↑ y ↓ subís y bajás (o con clic arriba o abajo).'} Cada ${VUELO.floresPorFase} flores cambia el cielo.`, 4.5);
 }
 
 // Desde acá vuela quien juega. El vuelo solo termina al quedarse sin corazones.
@@ -723,7 +707,7 @@ function pasoJugando(dt) {
 	if (regina.vuelo) return pasoVuelo(dt);
 	const m = juego.mundo;
 	const c = regina;
-	const v = m.dif.velocidad;
+	const v = m.velocidadEn(c.x);
 	const triste = c.triste > 0;
 	c.triste -= dt;
 	c.memoria -= dt;
@@ -794,7 +778,7 @@ function pasoJugando(dt) {
 		if (hud.cuenta.textContent !== pct) hud.cuenta.textContent = pct;
 	}
 
-	if (juego.contador >= meta() && c.enPiso) empezarFestejo();
+	if (juego.contador >= meta()) completarNivel();
 }
 
 // Las vigas se pueden pisar desde arriba; chocarlas de frente o de abajo, o tocar un pincho, cuesta un corazón.
@@ -889,12 +873,21 @@ function seguirCamara(dt) {
 	}
 }
 
+// Los botones táctiles solo durante la partida; corriendo, ↓ queda apagado
+const controles = $('controles');
+function actualizarControles() {
+	const ver = juego.estado === 'jugando';
+	if (controles.hidden === ver) controles.hidden = !ver;
+	const corriendo = !regina.vuelo;
+	if (controles.classList.contains('corriendo') !== corriendo) controles.classList.toggle('corriendo', corriendo);
+}
+
+let musicaRapida = false;
 function paso(dt) {
 	juego.t += dt;
 	juego.pasos++;
 	juego.temblor = Math.max(0, juego.temblor - dt);
 	if (juego.estado === 'jugando') pasoJugando(dt);
-	else if (juego.estado === 'festejo') pasoFestejo(dt);
 	else if (juego.estado === 'final') pasoFinal(dt);
 	else if (juego.estado === 'llorando') {
 		regina.tAnim += dt;
@@ -904,6 +897,12 @@ function paso(dt) {
 	} else if (juego.estado === 'gameover') regina.tAnim += dt;
 	if (juego.mundo) seguirCamara(dt);
 	pasoParticulas(dt);
+	actualizarControles();
+	const rapida = juego.estado === 'jugando' && regina.poder > 0;
+	if (rapida !== musicaRapida) {
+		musicaRapida = rapida;
+		ritmoMusica(rapida ? PODER.ritmoMusica : 1);
+	}
 	if (avisoHasta && juego.t > avisoHasta) {
 		avisoHasta = 0;
 		$('aviso').hidden = true;
@@ -988,9 +987,10 @@ function cerrarRanking() {
 
 let estadoAntesDePausa = null;
 function pausar() {
-	if (!['jugando', 'festejo', 'final'].includes(juego.estado)) return;
+	if (!['jugando', 'final'].includes(juego.estado)) return;
 	estadoAntesDePausa = juego.estado;
 	juego.estado = 'pausa';
+	actualizarControles();
 	pausarMusica();
 	mostrar('p-pausa');
 	$('b-seguir').focus();
@@ -1021,6 +1021,7 @@ async function iniciar() {
 	}
 
 	entrada = crearEntrada($('juego'), {
+		botones: { arriba: $('b-arriba'), abajo: $('b-abajo') },
 		alApretar() {
 			activarAudio();
 			if (juego.estado === 'inicio') empezar(juego.nivel);

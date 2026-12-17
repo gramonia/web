@@ -17,6 +17,9 @@ const TECHO = 96; // la superficie más alta de una plataforma (y): deja lugar a
 export const VUELO_Y_MIN = VUELO.caja.alto / 2 + 6;
 export const VUELO_Y_MAX = MUNDO.pisoY - 6 - VUELO.caja.alto / 2;
 const PASILLO = VUELO.caja.alto + 34; // alto mínimo libre para pasar entre obstáculos
+// Al pasar de nivel corriendo, lo generado hasta acá adelante de Regina se queda (más que el ancho visible más
+// grande: así nada desaparece de la pantalla). Lo que viene después ya es del nivel nuevo.
+export const ADELANTE_AL_PASAR = 1300;
 export const FLORES_POR_TRAMO = 60; // más de las que puede crear un tramo del vuelo (lo comprueban los tests)
 
 export class Mundo {
@@ -29,6 +32,8 @@ export class Mundo {
 		this.plataformas = [];
 		this.objetos = [];
 		this.cursor = 0;
+		this.finesDeTramo = [];
+		this.velocidadPrevia = null;
 		this.floresDeVuelo = 0;
 		this.corazonesDeVuelo = 0;
 		this.plumaPuesta = false;
@@ -103,10 +108,42 @@ export class Mundo {
 		this.pinchos = this.pinchos.filter(filtro((p) => p.x + p.ancho));
 		this.plataformas = this.plataformas.filter(filtro((p) => p.x + p.ancho));
 		this.objetos = this.objetos.filter((o) => o.x > x && !o.borrar);
+		this.finesDeTramo = this.finesDeTramo.filter((f) => f > x);
 	}
 
-	// Al pasar de nivel se regenera lo que viene adelante con la dificultad nueva, después de un tramo tranquilo.
+	// Corriendo, el nivel pasa sin cortar: lo que ya se ve sigue ahí (flores, corazones, vigas) y se recorre a la
+	// velocidad con la que se generó. El nivel nuevo empieza en el primer fin de tramo después de
+	// x + ADELANTE_AL_PASAR: no depende de cuánto adelantó a generar la pantalla, así el Worker llega al mismo mundo.
+	// Lo que se haya generado más allá se descarta (no se llegó a ver). Devuelve dónde empieza el nivel nuevo.
+	pasarANivel(nivel, x) {
+		const desde = x + ADELANTE_AL_PASAR;
+		let corte = this.finesDeTramo.find((f) => f >= desde);
+		if (corte == null) {
+			this.generarHasta(desde);
+			corte = this.cursor;
+		}
+		this.pozos = this.pozos.filter((p) => p.x0 < corte);
+		this.pinchos = this.pinchos.filter((p) => p.x < corte);
+		this.plataformas = this.plataformas.filter((p) => p.x < corte);
+		this.objetos = this.objetos.filter((o) => o.x < corte);
+		this.finesDeTramo = [];
+		this.velocidadPrevia = { hasta: corte, velocidad: this.dif.velocidad };
+		this.cursor = corte;
+		this.setNivel(nivel);
+		this.prepararFinal();
+		this.programarPoderes();
+		return corte;
+	}
+
+	velocidadEn(x) {
+		const p = this.velocidadPrevia;
+		return p && x < p.hasta ? p.velocidad : this.dif.velocidad;
+	}
+
+	// Al despegar con el Rocanón se regenera lo que viene adelante para el vuelo, después de un tramo tranquilo.
 	reiniciarDesde(x) {
+		this.finesDeTramo = [];
+		this.velocidadPrevia = null;
 		this.pozos = this.pozos.filter((p) => p.x1 < x || p.x0 < x);
 		this.pinchos = this.pinchos.filter((p) => p.x + p.ancho < x);
 		this.plataformas = this.plataformas.filter((p) => p.x <= x);
@@ -139,6 +176,7 @@ export class Mundo {
 			this.poderesPuestos++;
 			this.proximoPoder = this.cursor + this.cadaPoder * this.azar(0.8, 1.2);
 		}
+		this.finesDeTramo.push(this.cursor);
 	}
 
 	tramoLlano() {
