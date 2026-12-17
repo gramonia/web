@@ -445,6 +445,15 @@ function alApoyar(p) {
 		sonido.tocar('pieza', { volumen: 0.6 });
 		return;
 	}
+	// Apretar una tecla con el dedo hace su clic, como un teclado de verdad
+	if (!juego.suelta) {
+		const o = aObjeto(T, p);
+		const apretada = piezaEn(estado, objeto, o.x, o.y);
+		if (apretada?.sonido) {
+			sonido.tocar(apretada.sonido, { volumen: 0.9 });
+			sonido.vibrar(6);
+		}
+	}
 	juego.frotando = true;
 	juego.ultimo = aObjeto(T, p);
 	sonido.empezarFrotar(juego.herramienta);
@@ -486,7 +495,7 @@ function alSoltar(p) {
 		const r = encastrar(estado, objeto, lugar);
 		if (!r.ok) return avisar(`Primero va: ${nombre(r.antes).toLowerCase()}.`);
 		juego.rebote = { pieza: lugar, t0: juego.t };
-		sonido.tocar('clic', { volumen: 1.4 });
+		sonido.tocar(objeto.piezas.find((x) => x.id === lugar).sonido ?? 'clic', { volumen: 1.4 });
 		sonido.vibrar(12);
 		const w = desdeObjeto(T, c.x, c.y);
 		particulas.soltar('destellos', w.x, w.y, 6);

@@ -4,6 +4,7 @@
 // Pieza: `forma`, `color`, `estilo` (detalles del dibujo provisorio), `quitable`, `debajoDe` (otra pieza que la tapa:
 // no se ve ni se alcanza hasta sacar esa) y `manchas`. Otros nombres de dibujo: `imagen` y `imagenMugre` (del lienzo
 // entero) o `dibujo` (solo la pieza, estirada por el medio). Las piezas con el mismo `grupo` son intercambiables.
+// `sonido`: el que hace al encastrar y al apretarla con el dedo (si no, `clic` al encastrar).
 // Para los arreglos (segunda etapa de desarrollo) una pieza puede traer `rota: true` y
 // `arreglos: ['tornilloFlojo', 'teclaFaltante', 'rayon', 'lenteRayado']`.
 // Mancha: `mugre` (ver MUGRES en config.js), `forma` y, si hace falta, `capas`, `debajoDe` e `intensidad` (de 0 a 1:
@@ -71,6 +72,7 @@ const teclas = FILAS_DE_TECLAS.flatMap(([y, tipos, xs], fila) =>
 			estilo: 'tecla',
 			dibujo: `objetos/${tipo.dibujo}`,
 			grupo: tipo.dibujo,
+			sonido: 'tecla',
 			quitable: true,
 			manchas: n % TIERRA_CADA === 3 ? [{ id: 'tierra', mugre: 'tierra', forma, intensidad: 0.45 }] : [],
 		};

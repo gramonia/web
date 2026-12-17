@@ -19,6 +19,8 @@ un cambio chiquito de tono.
 
 - `pop`: sacar una pieza.
 - `clic`: encastrar una pieza, elegir herramienta.
+- `tecla`: encastrar una tecla del teclado y apretarla con el dedo (el `sonido` de la pieza en `catalogo.js`).
+  Sale de `temp/musica/tecla.mp3`, recortado a 0,3 s y en mono (48 kbps): pasa de 27 KB a 2,5 KB.
 - `pieza`: agarrar una pieza.
 - `burbuja`: limpiar con líquidos, perfumar.
 - `pista`: la herramienta no sirve para esa mugre (muy suave).

@@ -15,6 +15,7 @@ const SINTETICOS = {
 	pop: ['sine', 520, 980, 0.09, 0.22],
 	burbuja: ['sine', 480, 1150, 0.07, 0.12],
 	clic: ['square', 1300, 900, 0.035, 0.08],
+	tecla: ['square', 1600, 1100, 0.03, 0.07],
 	pieza: ['triangle', 380, 300, 0.08, 0.18],
 	pista: ['triangle', 240, 200, 0.14, 0.12],
 	destello: ['sine', 1500, 2300, 0.25, 0.12],
