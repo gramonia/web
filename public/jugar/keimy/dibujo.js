@@ -1,5 +1,7 @@
 // Figuras provisorias dibujadas por código. Cada una usa su archivo de img/ si existe (ver img/README.md).
-import { imagen, cuadroDe } from './imagenes.js';
+import { imagen, cuadroDe, cuadros } from './imagenes.js';
+import { caja } from './formas.js';
+import { GARRAS } from './config.js';
 import { CLIENTES } from './catalogo.js';
 
 export const CONTORNO = '#3b2a14';
@@ -93,6 +95,21 @@ const ESTILOS = {
 		ctx.arc(f.x + f.ancho / 2, f.y + f.alto / 2, 8, 0, Math.PI * 2);
 		ctx.fill();
 	},
+	tecla(ctx, p) {
+		const f = p.forma;
+		ctx.fillStyle = 'rgba(255,255,255,.45)';
+		ctx.beginPath();
+		ctx.roundRect(f.x + 2.5, f.y + 1.5, f.ancho - 5, f.alto - 6, 2);
+		ctx.fill();
+	},
+	carcasaTeclado(ctx, p) {
+		ctx.fillStyle = '#8a5a3c';
+		for (const h of p.huecos) {
+			ctx.beginPath();
+			ctx.roundRect(h.x + 1, h.y + 1, h.ancho - 2, h.alto - 3, 2);
+			ctx.fill();
+		}
+	},
 	bailarina(ctx, p) {
 		const { x, y } = p.forma;
 		ctx.fillStyle = '#fbe3d2';
@@ -114,9 +131,25 @@ const ESTILOS = {
 	},
 };
 
-// En coordenadas del objeto. Si existe img/objetos/<objeto>_<pieza>.png (lienzo del objeto entero), se usa ese.
+// Estira el dibujo a lo ancho por el medio y deja las puntas como están: una tecla larga no se deforma
+function estirarPorElMedio(ctx, img, x, y, ancho, alto) {
+	const puntaOrigen = Math.min(img.width / 2, img.height * 0.45);
+	const punta = Math.min(ancho / 2, (puntaOrigen * alto) / img.height);
+	ctx.drawImage(img, 0, 0, puntaOrigen, img.height, x, y, punta, alto);
+	ctx.drawImage(img, puntaOrigen, 0, img.width - 2 * puntaOrigen, img.height, x + punta, y, ancho - 2 * punta, alto);
+	ctx.drawImage(img, img.width - puntaOrigen, 0, puntaOrigen, img.height, x + ancho - punta, y, punta, alto);
+}
+
+// En coordenadas del objeto. Usa el dibujo de la pieza si existe: `dibujo` (solo la pieza) o `imagen`
+// (img/objetos/<objeto>_<pieza>.webp por defecto, del lienzo del objeto entero).
 export function dibujarPieza(ctx, objeto, pieza) {
-	const img = imagen(`objetos/${objeto.id}_${pieza.id}`);
+	const propio = pieza.dibujo ? imagen(pieza.dibujo) : null;
+	if (propio) {
+		const f = pieza.forma;
+		estirarPorElMedio(ctx, propio, f.x, f.y, f.ancho, f.alto);
+		return;
+	}
+	const img = imagen(pieza.imagen ?? `objetos/${objeto.id}_${pieza.id}`);
 	if (img) {
 		ctx.drawImage(img, 0, 0, objeto.ancho, objeto.alto);
 		return;
@@ -129,7 +162,7 @@ export function dibujarPieza(ctx, objeto, pieza) {
 	ESTILOS[pieza.estilo]?.(ctx, pieza);
 	ctx.restore();
 	trazarForma(ctx, pieza.forma);
-	ctx.lineWidth = 3;
+	ctx.lineWidth = Math.min(3, caja(pieza.forma).ancho / 12);
 	ctx.strokeStyle = CONTORNO;
 	ctx.stroke();
 }
@@ -295,7 +328,7 @@ export function fondoTaller(ctx, ancho, alto, t = 0) {
 	ctx.fillRect(0, mesa - 2, ancho, 4);
 }
 
-// La puerta y el piso quedan siempre en el mismo lugar: el dibujo de fondos/frente.png tiene que respetarlos
+// La puerta y el piso quedan siempre en el mismo lugar: el dibujo de fondos/frente.webp tiene que respetarlos
 export function frenteTienda(ctx, ancho, alto, t = 0) {
 	const piso = alto * 0.78;
 	const puerta = { x: 60, y: alto * 0.2 + 54, ancho: ancho - 120, alto: piso - alto * 0.2 - 54 };
@@ -598,8 +631,21 @@ function patita(ctx, dedo) {
 	}
 }
 
-// La herramienta en la garra derecha, con la punta en (x, y): se mueve al usarla y tiembla si no sirve
-export function herramienta(ctx, id, x, y, s, t, { frota = false, temblor = 0 } = {}) {
+// Las dos garras de Keimy en primera persona, abajo de la pantalla: se mueven mientras frota y quedan en el primer
+// cuadro si no. Devuelve false si no están los dibujos (queda la garra izquierda provisoria).
+export function garras(ctx, ancho, abajo, t, frota) {
+	const lista = cuadros('personajes/garras');
+	if (!lista.length) return false;
+	const img = frota ? lista[Math.floor(t * GARRAS.porSegundo) % lista.length] : lista[0];
+	const alto = (ancho * img.height) / img.width;
+	ctx.drawImage(img, 0, abajo - alto, ancho, alto);
+	return true;
+}
+
+// La herramienta en la garra derecha, con la punta en (x, y): se mueve al usarla y tiembla si no sirve.
+// `sinPatita`: con las garras dibujadas, la herramienta va sola (y el dedo no se dibuja: es la garra).
+export function herramienta(ctx, id, x, y, s, t, { frota = false, temblor = 0, sinPatita = false } = {}) {
+	if (sinPatita && id === 'dedo') return;
 	const img = cuadroDe(`herramientas/${id}${frota ? '_usando' : ''}`, t) ?? imagen(`herramientas/${id}`);
 	ctx.save();
 	ctx.translate(x + (temblor ? Math.sin(t * 90) * 3 * temblor : 0), y);
@@ -610,11 +656,13 @@ export function herramienta(ctx, id, x, y, s, t, { frota = false, temblor = 0 } 
 	} else {
 		ctx.lineWidth = 2.5;
 		ctx.strokeStyle = CONTORNO;
-		ctx.save();
-		ctx.translate(18, 30);
-		ctx.rotate(-0.5);
-		patita(ctx, false);
-		ctx.restore();
+		if (!sinPatita) {
+			ctx.save();
+			ctx.translate(18, 30);
+			ctx.rotate(-0.5);
+			patita(ctx, false);
+			ctx.restore();
+		}
 		if (id === 'dedo') patita(ctx, true);
 		else DIBUJO_HERRAMIENTA[id]?.(ctx, t, frota);
 	}

@@ -49,6 +49,23 @@ export function cercaDeSuLugar(objeto, id, x, y) {
 	return Math.hypot(x - c.x, y - c.y) <= IMAN;
 }
 
+// Las piezas del mismo grupo son intercambiables: la que se suelta entra en el lugar libre de su grupo más cercano
+export function lugarLibre(estado, objeto, id, x, y) {
+	const grupo = pieza(objeto, id)?.grupo;
+	let mejor = null;
+	let distancia = IMAN;
+	for (const p of objeto.piezas) {
+		if (montada(estado, p.id) || (p.id !== id && (!grupo || p.grupo !== grupo))) continue;
+		const c = centro(p.forma);
+		const d = Math.hypot(x - c.x, y - c.y);
+		if (d <= distancia) {
+			mejor = p.id;
+			distancia = d;
+		}
+	}
+	return mejor;
+}
+
 export function encastrar(estado, objeto, id) {
 	const r = puedeEncastrar(estado, objeto, id);
 	if (r.ok) estado.piezas[id].montada = true;

@@ -25,7 +25,7 @@ function pedir(url) {
 	return e;
 }
 
-const ruta = (nombre) => (nombre.startsWith('/') ? nombre : `img/${nombre}.png`);
+const ruta = (nombre) => (nombre.startsWith('/') ? nombre : `img/${nombre}.webp`);
 
 // Prueba los nombres en orden y devuelve la primera imagen que cargó (o null). Un nombre que falta deja pasar al siguiente.
 export function imagen(...nombres) {
@@ -37,7 +37,7 @@ export function imagen(...nombres) {
 	return null;
 }
 
-// Animaciones: un archivo por cuadro (cepillo_01.png, cepillo_02.png…). Se van pidiendo de a uno hasta que falta uno.
+// Animaciones: un archivo por cuadro (cepillo_01.webp, cepillo_02.webp…). Se van pidiendo de a uno hasta que falta uno.
 export function cuadros(nombre) {
 	const lista = [];
 	for (let i = 1; i < 60; i++) {

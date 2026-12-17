@@ -35,10 +35,10 @@ test('limpio pero desarmado todavía no está reluciente', () => {
 	const p = nuevaPartida(1);
 	const e = nuevoEncargo(p);
 	empezarLimpieza(p);
-	sacar(e.limpieza, objetoPorId(e.objeto), 'teclas2');
+	sacar(e.limpieza, objetoPorId(e.objeto), 'tecla2_1');
 	limpiarTodo(e.limpieza);
 	assert.equal(revisar(p), 'limpiando');
-	e.limpieza.piezas.teclas2.montada = true;
+	e.limpieza.piezas.tecla2_1.montada = true;
 	assert.equal(revisar(p), 'reluciente');
 });
 

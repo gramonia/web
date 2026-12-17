@@ -1,6 +1,6 @@
 // La mugre de cada pieza se pinta en un lienzo aparte: cada celda es un punto difuso con la opacidad de sus capas
 // (así se ve suave, no cuadriculada), y esa máscara se rellena con la textura de la mugre o con el dibujo
-// <objeto>_<pieza>_mugre.png si existe. Solo se vuelve a pintar la pieza que cambió.
+// <objeto>_<pieza>_mugre.webp (o el `imagenMugre` de la pieza) si existe. Solo se vuelve a pintar la pieza que cambió.
 import { CELDA, COLORES_MUGRE, MUGRES } from './config.js';
 import { celdas, capasDe } from './limpieza.js';
 import { montada } from './piezas.js';
@@ -99,7 +99,7 @@ function pintar(c, estado, objeto, pieza, suelta) {
 	const m = mascara.getContext('2d');
 	const dot = puntoDifuso();
 	const lado = CELDA * 2.3 * RESOLUCION;
-	const mugrePropia = imagen(`objetos/${objeto.id}_${pieza.id}_mugre`);
+	const mugrePropia = imagen(pieza.imagenMugre ?? `objetos/${objeto.id}_${pieza.id}_mugre`);
 	for (const mancha of pieza.manchas) {
 		if (!suelta && mancha.debajoDe && montada(estado, mancha.debajoDe)) continue;
 		const quedan = estado.piezas[pieza.id].manchas[mancha.id];
@@ -109,7 +109,7 @@ function pintar(c, estado, objeto, pieza, suelta) {
 		const total = capasDe(mancha);
 		celdas(pieza, mancha).forEach(([x, y], i) => {
 			if (quedan[i] <= 0) return;
-			m.globalAlpha = Math.min(1, (quedan[i] / total) * 1.1);
+			m.globalAlpha = Math.min(1, (quedan[i] / total) * 1.1) * (mancha.intensidad ?? 1);
 			m.drawImage(dot, x * RESOLUCION - lado / 2, y * RESOLUCION - lado / 2, lado, lado);
 		});
 		m.globalAlpha = 1;
@@ -131,6 +131,7 @@ function pintar(c, estado, objeto, pieza, suelta) {
 }
 
 export function dibujarMugre(ctx, estado, objeto, pieza, suelta = false) {
+	if (!pieza.manchas.length) return;
 	const k = clave(objeto, pieza) + (suelta ? '#suelta' : '');
 	let capa = capas.get(k);
 	if (!capa) {

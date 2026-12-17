@@ -111,7 +111,12 @@ export const PARTICULAS = {
 		tierra: 'polvo', telarana: 'hilos', barro: 'gotas', migas: 'migas', pegajosa: 'gotas',
 		hollin: 'polvo', cera: 'escamas', arenaAlgas: 'polvo', harinaChocolate: 'polvo',
 	},
+	// Migas sueltas dibujadas: img/efectos/miga_1.webp … miga_N.webp
+	dibujosDeMiga: 8,
 	porHerramienta: { aguaJabon: 'burbujas', detergente: 'burbujas', quitamanchas: 'burbujas', manguera: 'gotas', canonEspuma: 'burbujas' },
 };
+
+// Las garras en primera persona (img/personajes/garras_01.webp…): cuadros por segundo mientras se frota
+export const GARRAS = { porSegundo: 10 };
 
 export const MUSICA = 'sonidos/musica_taller.mp3';

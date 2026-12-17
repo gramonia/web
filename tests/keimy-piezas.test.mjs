@@ -1,13 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nuevaLimpieza } from '../public/jugar/keimy/limpieza.js';
-import { sacar, encastrar, puedeSacar, armado, sueltas, piezaEn, cercaDeSuLugar, visible, arreglosPendientes } from '../public/jugar/keimy/piezas.js';
+import { sacar, encastrar, puedeSacar, armado, sueltas, piezaEn, cercaDeSuLugar, visible, arreglosPendientes, lugarLibre } from '../public/jugar/keimy/piezas.js';
 import { objetoPorId } from '../public/jugar/keimy/catalogo.js';
-import { centro } from '../public/jugar/keimy/formas.js';
+import { centro, caja } from '../public/jugar/keimy/formas.js';
 import { IMAN } from '../public/jugar/keimy/config.js';
 
 const cajita = objetoPorId('cajita');
 const telefono = objetoPorId('telefono');
+const teclado = objetoPorId('teclado');
 
 test('las piezas fijas no se sacan', () => {
 	const e = nuevaLimpieza(telefono);
@@ -57,4 +58,32 @@ test('el modelo ya guarda piezas rotas y arreglos, aunque todavía no se usen', 
 	e.piezas.pantalla.rota = true;
 	e.piezas.pantalla.arreglos.push('rayon');
 	assert.deepEqual(arreglosPendientes(e), [{ pieza: 'pantalla', arreglo: 'rayon' }]);
+});
+
+test('una tecla entra en el hueco libre de su tipo más cercano, y en ninguno de otro tipo', () => {
+	const e = nuevaLimpieza(teclado);
+	const [a, b] = teclado.piezas.filter((p) => p.grupo === 'tecla_chica_blanca');
+	const otra = teclado.piezas.find((p) => p.grupo && p.grupo !== a.grupo);
+	for (const p of [a, b, otra]) sacar(e, teclado, p.id);
+	const cb = centro(b.forma);
+	assert.equal(lugarLibre(e, teclado, a.id, cb.x, cb.y), b.id);
+	const co = centro(otra.forma);
+	assert.notEqual(lugarLibre(e, teclado, a.id, co.x, co.y), otra.id);
+	assert.equal(lugarLibre(e, teclado, a.id, -200, -200), null);
+	encastrar(e, teclado, b.id);
+	const ca = centro(a.forma);
+	assert.equal(lugarLibre(e, teclado, a.id, cb.x, cb.y), Math.hypot(ca.x - cb.x, ca.y - cb.y) <= IMAN ? a.id : null);
+});
+
+test('las teclas caen dentro de la carcasa y no se pisan entre sí', () => {
+	const carcasa = caja(teclado.piezas[0].forma);
+	const teclas = teclado.piezas.filter((p) => p.grupo).map((p) => ({ id: p.id, ...caja(p.forma) }));
+	for (const t of teclas) {
+		assert.ok(t.x >= carcasa.x && t.y >= carcasa.y && t.x + t.ancho <= carcasa.x + carcasa.ancho && t.y + t.alto <= carcasa.y + carcasa.alto, t.id);
+		for (const u of teclas) {
+			if (u === t) continue;
+			const pisa = t.x < u.x + u.ancho && u.x < t.x + t.ancho && t.y < u.y + u.alto && u.y < t.y + t.alto;
+			assert.ok(!pisa, `${t.id} pisa ${u.id}`);
+		}
+	}
 });

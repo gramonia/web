@@ -1,5 +1,5 @@
 import { PARTICULAS, COLORES_MUGRE } from './config.js';
-import { cuadroDe } from './imagenes.js';
+import { cuadroDe, imagen } from './imagenes.js';
 
 const movimientoReducido = matchMedia('(prefers-reduced-motion: reduce)');
 export const pocoMovimiento = () => movimientoReducido.matches;
@@ -25,12 +25,16 @@ export function soltar(tipo, x, y, cantidad = 1, color = null) {
 		const angulo = al(0, Math.PI * 2);
 		const vel = al(0.3, 1) * t.vel;
 		const vida = al(...t.vida);
-		lista.push({ tipo, x, y, vx: Math.cos(angulo) * vel, vy: Math.sin(angulo) * vel - (tipo === 'migas' ? 60 : 0), vida, total: vida, tam: al(...t.tam), giro: al(-4, 4), color });
+		const variante = tipo === 'migas' ? 1 + Math.floor(Math.random() * PARTICULAS.dibujosDeMiga) : 0;
+		lista.push({ tipo, x, y, vx: Math.cos(angulo) * vel, vy: Math.sin(angulo) * vel - (tipo === 'migas' ? 60 : 0), vida, total: vida, tam: al(...t.tam), giro: al(-4, 4), color, variante });
 	}
 }
 
 export function soltarDeMugre(mugre, herramienta, x, y) {
-	soltar(PARTICULAS.porHerramienta[herramienta] ?? PARTICULAS.porMugre[mugre], x, y, 2, COLORES_MUGRE[mugre]?.base);
+	const tipo = PARTICULAS.porHerramienta[herramienta] ?? PARTICULAS.porMugre[mugre];
+	soltar(tipo, x, y, 2, COLORES_MUGRE[mugre]?.base);
+	// Las migas saltan siempre, también con la espuma
+	if (PARTICULAS.porMugre[mugre] === 'migas' && tipo !== 'migas') soltar('migas', x, y, 1, COLORES_MUGRE[mugre]?.base);
 }
 
 export function avanzar(dt) {
@@ -65,6 +69,16 @@ export function dibujar(ctx) {
 	for (const p of lista) {
 		const f = p.vida / p.total;
 		ctx.globalAlpha = Math.min(1, f * 1.5);
+		const miga = p.variante ? imagen(`efectos/miga_${p.variante}`) : null;
+		if (miga) {
+			const lado = p.tam * 3.2;
+			ctx.save();
+			ctx.translate(p.x, p.y);
+			ctx.rotate(p.giro * (1 - f));
+			ctx.drawImage(miga, -lado / 2, -lado / 2, lado, lado);
+			ctx.restore();
+			continue;
+		}
 		const img = cuadroDe(`efectos/${p.tipo}`, 1 - f, 1 / p.total * 8);
 		if (img) {
 			const lado = p.tam * 2.4;

@@ -1,7 +1,7 @@
 import { LIENZO, HERRAMIENTAS, MUGRES, PIEDRAS, ETAPAS, IMAN } from './config.js';
 import { CLIENTES, OBJETOS, objetoPorId } from './catalogo.js';
 import { pasada, nuevoTrazo, levantar, progreso, progresoDePieza, capasQueSaca, limpiarTodo } from './limpieza.js';
-import { piezaEn, sacar, encastrar, puedeSacar, sueltas, quitables, visible } from './piezas.js';
+import { piezaEn, sacar, encastrar, puedeSacar, sueltas, quitables, visible, lugarLibre } from './piezas.js';
 import { nuevoEncargo, empezarLimpieza, revisar, perfumar, entregar, herramientaQueFalta } from './partida.js';
 import { vidriera, comprar, sumarPiedras } from './tienda.js';
 import { cargar, guardar } from './guardado.js';
@@ -69,6 +69,7 @@ const juego = {
 	volver: null,
 	panel: null,
 	avisoSuelta: false,
+	avisoGrupo: false,
 };
 
 const burbujasFrasco = Array.from({ length: 9 }, (_, i) => ({ x: 0.15 + ((i * 0.37) % 0.7), r: 1.5 + (i % 3), vel: 0.18 + (i % 4) * 0.07, fase: i * 0.29 }));
@@ -130,9 +131,17 @@ function transformacion(objeto) {
 const aObjeto = (T, p) => ({ x: (p.x - T.ox) / T.s, y: (p.y - T.oy) / T.s });
 const desdeObjeto = (T, x, y) => ({ x: T.ox + x * T.s, y: T.oy + y * T.s });
 
+// Las piezas intercambiables (las teclas de un mismo tipo) se apilan en una sola casilla
 function casillasBandeja(objeto) {
 	const { bandeja } = zonas();
-	return sueltas(encargo().limpieza, objeto).map((p, i) => ({ pieza: p, x: bandeja.x + 8 + i * 74, y: bandeja.y + 5, ancho: 68, alto: bandeja.alto - 10 }));
+	const pilas = new Map();
+	for (const p of sueltas(encargo().limpieza, objeto)) {
+		const k = p.grupo ?? p.id;
+		if (pilas.has(k)) pilas.get(k).cantidad++;
+		else pilas.set(k, { pieza: p, cantidad: 1 });
+	}
+	const ancho = Math.min(68, (bandeja.ancho - 16) / Math.max(1, pilas.size) - 6);
+	return [...pilas.values()].map((pila, i) => ({ ...pila, x: bandeja.x + 8 + i * (ancho + 6), y: bandeja.y + 5, ancho, alto: bandeja.alto - 10 }));
 }
 
 
@@ -220,6 +229,7 @@ function irATaller() {
 	juego.suelta = null;
 	juego.arrastre = null;
 	juego.festejo = 0;
+	juego.avisoGrupo = false;
 	olvidar();
 	particulas.vaciar();
 	mostrar(null);
@@ -470,11 +480,12 @@ function alSoltar(p) {
 			return;
 		}
 		const o = aObjeto(T, p);
-		const c = centro(objeto.piezas.find((x) => x.id === a.pieza).forma);
-		if (Math.hypot(o.x - c.x, o.y - c.y) > IMAN) return;
-		const r = encastrar(estado, objeto, a.pieza);
+		const lugar = lugarLibre(estado, objeto, a.pieza, o.x, o.y);
+		if (!lugar) return;
+		const c = centro(objeto.piezas.find((x) => x.id === lugar).forma);
+		const r = encastrar(estado, objeto, lugar);
 		if (!r.ok) return avisar(`Primero va: ${nombre(r.antes).toLowerCase()}.`);
-		juego.rebote = { pieza: a.pieza, t0: juego.t };
+		juego.rebote = { pieza: lugar, t0: juego.t };
 		sonido.tocar('clic', { volumen: 1.4 });
 		sonido.vibrar(12);
 		const w = desdeObjeto(T, c.x, c.y);
@@ -485,13 +496,18 @@ function alSoltar(p) {
 	}
 	if (a.origen === 'objeto' && a.movido) {
 		const o = aObjeto(T, p);
-		if (Math.hypot(o.x - a.inicioObjeto.x, o.y - a.inicioObjeto.y) < IMAN * 0.6) return;
+		// Una pieza chica (una tecla) sale con un tirón corto
+		const c = caja(objeto.piezas.find((x) => x.id === a.pieza).forma);
+		if (Math.hypot(o.x - a.inicioObjeto.x, o.y - a.inicioObjeto.y) < Math.min(IMAN * 0.6, Math.max(c.ancho, c.alto))) return;
 		sacar(estado, objeto, a.pieza);
 		sonido.tocar('pop');
 		marcarTodo();
 		despuesDeCambio();
 		const debajo = objeto.piezas.some((x) => x.manchas.some((m) => m.debajoDe === a.pieza) || x.debajoDe === a.pieza);
-		if (debajo) avisar('¡Mirá lo que había abajo!');
+		const grupo = objeto.piezas.find((x) => x.id === a.pieza).grupo;
+		if (grupo && juego.avisoGrupo) return;
+		if (grupo) juego.avisoGrupo = true;
+		if (debajo || grupo) avisar('¡Mirá lo que había abajo!');
 		else avisar('Tocala en la bandeja para limpiarla de cerca.');
 	}
 }
@@ -617,8 +633,10 @@ function dibujarObjeto(c, objeto, estado, T, { suelta = null, arrastrando = null
 function dibujarArrastre(objeto, estado, T) {
 	const a = juego.arrastre;
 	if (!a?.movido || !juego.puntero || juego.suelta) return;
-	const pieza = objeto.piezas.find((p) => p.id === a.pieza);
 	const o = aObjeto(T, juego.puntero);
+	// Desde la bandeja se ve la pieza que va a entrar en el lugar libre más cercano
+	const id = (a.origen === 'bandeja' && lugarLibre(estado, objeto, a.pieza, o.x, o.y)) || a.pieza;
+	const pieza = objeto.piezas.find((p) => p.id === id);
 	const desplazamiento = a.origen === 'objeto' ? { x: o.x - a.inicioObjeto.x, y: o.y - a.inicioObjeto.y } : { x: o.x - centro(pieza.forma).x, y: o.y - centro(pieza.forma).y };
 	ctx.save();
 	ctx.translate(T.ox + desplazamiento.x * T.s, T.oy + desplazamiento.y * T.s - 6);
@@ -650,7 +668,8 @@ function dibujarBandeja(objeto, estado) {
 		ctx.fillText(quitables(objeto) ? 'Bandeja: con «Desarmar», arrastrá piezas acá' : 'Este objeto no se desarma', bandeja.x + bandeja.ancho / 2, bandeja.y + bandeja.alto / 2 + 5);
 	}
 	for (const cas of casillas) {
-		if (juego.arrastre?.pieza === cas.pieza.id && juego.arrastre.movido && !juego.suelta) continue;
+		const enMano = juego.arrastre?.pieza === cas.pieza.id && juego.arrastre.movido && !juego.suelta;
+		if (enMano && cas.cantidad === 1) continue;
 		ctx.fillStyle = juego.suelta === cas.pieza.id ? '#fff3c4' : '#fffaf2';
 		ctx.lineWidth = 2;
 		ctx.beginPath();
@@ -665,6 +684,13 @@ function dibujarBandeja(objeto, estado) {
 		dibujo.dibujarPieza(ctx, objeto, cas.pieza);
 		dibujarMugre(ctx, estado, objeto, cas.pieza, true);
 		ctx.restore();
+		const quedan = cas.cantidad - (enMano ? 1 : 0);
+		if (quedan > 1) {
+			ctx.fillStyle = dibujo.CONTORNO;
+			ctx.font = '800 12px Nunito, system-ui, sans-serif';
+			ctx.textAlign = 'right';
+			ctx.fillText(`×${quedan}`, cas.x + cas.ancho - 3, cas.y + cas.alto - 4);
+		}
 	}
 	ctx.restore();
 }
@@ -680,7 +706,8 @@ function dibujarTaller() {
 	const base = pieza ? caja(pieza.forma) : { x: 0, y: 0, ancho: objeto.ancho, alto: objeto.alto };
 	const garra = desdeObjeto(T, base.x + base.ancho * 0.12, base.y + base.alto);
 	dibujarObjeto(ctx, objeto, estado, T, { suelta: juego.suelta, arrastrando: juego.arrastre?.origen === 'objeto' && juego.arrastre.movido ? juego.arrastre.pieza : null });
-	dibujo.garraIzquierda(ctx, garra.x, garra.y, 0.8);
+	const conGarras = dibujo.garras(ctx, LIENZO.ancho, z.bandeja.y + 24, juego.t, juego.frotando && juego.puntero && !particulas.pocoMovimiento());
+	if (!conGarras) dibujo.garraIzquierda(ctx, garra.x, garra.y, 0.8);
 	ctx.fillStyle = dibujo.CONTORNO;
 	ctx.font = '800 15px Nunito, system-ui, sans-serif';
 	ctx.textAlign = 'left';
@@ -694,7 +721,7 @@ function dibujarTaller() {
 	if (encargo().fase === 'limpiando' && !juego.arrastre) {
 		const frota = juego.frotando && juego.puntero;
 		const punto = frota ? juego.puntero : { x: LIENZO.ancho - 52, y: z.bandeja.y - 62 };
-		dibujo.herramienta(ctx, juego.herramienta, punto.x, punto.y, 1, juego.t, { frota: Boolean(frota), temblor: particulas.pocoMovimiento() ? 0 : juego.temblor / 0.3 });
+		dibujo.herramienta(ctx, juego.herramienta, punto.x, punto.y, 1, juego.t, { frota: Boolean(frota), temblor: particulas.pocoMovimiento() ? 0 : juego.temblor / 0.3, sinPatita: conGarras });
 	}
 	particulas.dibujar(ctx);
 }
@@ -878,7 +905,7 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('pagehide', guardarYa);
 
-alCargar((url) => url.endsWith('_mugre.png') && marcarTodo());
+alCargar((url) => url.endsWith('_mugre.webp') && marcarTodo());
 
 try {
 	await cargarRecursos();

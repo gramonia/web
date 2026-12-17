@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nuevaLimpieza, pasada, nuevoTrazo, levantar, progreso, celdas, capasQueSaca } from '../public/jugar/keimy/limpieza.js';
 import { sacar } from '../public/jugar/keimy/piezas.js';
+import { contiene } from '../public/jugar/keimy/formas.js';
 import { objetoPorId } from '../public/jugar/keimy/catalogo.js';
 import { REINGRESO_MS, MUGRES, HERRAMIENTAS } from '../public/jugar/keimy/config.js';
 
@@ -74,26 +75,29 @@ test('una herramienta que no sirve no saca nada y avisa', () => {
 	assert.equal(bien.noSirve, false);
 });
 
-test('las migas de abajo de las teclas no se alcanzan hasta sacar la fila', () => {
+test('las migas de abajo de una tecla no se alcanzan hasta sacarla', () => {
 	const estado = nuevaLimpieza(teclado);
 	const carcasa = teclado.piezas[0];
-	const migas = carcasa.manchas.find((m) => m.id === 'migas1');
-	const [x, y] = celdas(carcasa, migas)[0];
+	const migas = carcasa.manchas.find((m) => m.id === 'migas');
+	const centros = celdas(carcasa, migas);
+	const i = centros.findIndex(([x, y]) => teclado.piezas.some((p) => p.grupo && contiene(p.forma, x, y)));
+	const [x, y] = centros[i];
+	const tecla = teclado.piezas.find((p) => p.grupo && contiene(p.forma, x, y));
 	frotar(estado, teclado, nuevoTrazo(), 'plumero', { x, y }, 0);
-	assert.ok(estado.piezas.carcasa.manchas.migas1.every((n) => n === MUGRES.migas.capas));
-	assert.ok(sacar(estado, teclado, 'teclas1').ok);
+	assert.equal(estado.piezas.carcasa.manchas.migas[i], MUGRES.migas.capas);
+	assert.ok(sacar(estado, teclado, tecla.id).ok);
 	frotar(estado, teclado, nuevoTrazo(), 'plumero', { x, y }, 0);
-	assert.ok(estado.piezas.carcasa.manchas.migas1[0] < MUGRES.migas.capas);
+	assert.ok(estado.piezas.carcasa.manchas.migas[i] < MUGRES.migas.capas);
 });
 
 test('una pieza suelta se limpia sola, sin tocar lo que queda en el objeto', () => {
 	const estado = nuevaLimpieza(teclado);
-	sacar(estado, teclado, 'teclas1');
-	const fila = teclado.piezas.find((p) => p.id === 'teclas1');
-	const [x, y] = celdas(fila, fila.manchas[0])[0];
-	const r = frotar(estado, teclado, nuevoTrazo(), 'trapo', { x, y }, 0, 'teclas1');
+	const tecla = teclado.piezas.find((p) => p.grupo && p.manchas.length);
+	sacar(estado, teclado, tecla.id);
+	const [x, y] = celdas(tecla, tecla.manchas[0])[0];
+	const r = frotar(estado, teclado, nuevoTrazo(), 'trapo', { x, y }, 0, tecla.id);
 	assert.ok(r.tocadas.length > 0);
-	assert.ok(r.tocadas.every((t) => t.pieza === 'teclas1'));
+	assert.ok(r.tocadas.every((t) => t.pieza === tecla.id));
 });
 
 test('el progreso va de 0 a 1 y termina cuando no queda ninguna capa', () => {

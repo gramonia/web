@@ -28,8 +28,8 @@ test('guardar y abrir da la misma partida, con el encargo a medio limpiar', () =
 	const p = nuevaPartida(77);
 	const e = nuevoEncargo(p);
 	empezarLimpieza(p);
-	sacar(e.limpieza, objetoPorId(e.objeto), 'teclas1');
-	e.limpieza.piezas.carcasa.manchas.migas1[0] = 1;
+	sacar(e.limpieza, objetoPorId(e.objeto), 'tecla1_1');
+	e.limpieza.piezas.carcasa.manchas.migas[0] = 1;
 	assert.deepEqual(deserializar(serializar(p)), p);
 });
 
@@ -74,8 +74,8 @@ test('un encargo cuyo objeto cambió en el catálogo vuelve a empezar sucio', ()
 	const p = nuevaPartida(1);
 	const e = nuevoEncargo(p);
 	empezarLimpieza(p);
-	e.limpieza.piezas.carcasa.manchas.migas1 = [0];
+	e.limpieza.piezas.carcasa.manchas.migas = [0];
 	const abierta = deserializar(serializar(p));
 	assert.equal(abierta.encargo.fase, 'llega');
-	assert.ok(abierta.encargo.limpieza.piezas.carcasa.manchas.migas1.length > 1);
+	assert.ok(abierta.encargo.limpieza.piezas.carcasa.manchas.migas.length > 1);
 });
