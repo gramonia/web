@@ -287,7 +287,7 @@ const platos = {
 	alto: 200,
 	soloLimpias: true,
 	pila: { orden: ['cucharon', 'cuchillo', 'tenedor', 'cucharita', 'taza', 'platoHondo', 'platoPlayo'], dibujo: 'objetos/platos_pila', zona: rect(8, 40, 150, 150 * VAJILLA.pila.aspecto) },
-	apilado: { x: CENTRO_LIMPIA.x, y: 186, ancho: 130 },
+	apilado: { x: CENTRO_LIMPIA.x, y: 150, ancho: 130 },
 	piezas: [
 		vajilla('platoPlayo', 'Plato playo', { ancho: 124, forma: 'elipse', mugre: 'pegajosa', migas: true }),
 		vajilla('platoHondo', 'Plato hondo', { ancho: 110, forma: 'elipse', mugre: 'grasa' }),

@@ -1,18 +1,20 @@
-import { LIENZO, HERRAMIENTAS, MUGRES, PIEDRAS, ETAPAS, IMAN, GARRAS, ADENTRO, ESTANTERIA, EN_VENTA } from './config.js';
+import { LIENZO, HERRAMIENTAS, MUGRES, PIEDRAS, ETAPAS, IMAN, GARRAS, ADENTRO, ESTANTERIA, EN_VENTA, PRODUCTOS } from './config.js';
 import { CLIENTES, OBJETOS, objetoPorId } from './catalogo.js';
-import { pasada, nuevoTrazo, levantar, progreso, progresoDePieza, capasQueSaca, limpiarTodo } from './limpieza.js';
-import { piezaEn, sacar, encastrar, puedeSacar, sueltas, quitables, visible, lugarLibre } from './piezas.js';
-import { nuevoEncargo, empezarLimpieza, revisar, perfumar, entregar, productoQueFalta } from './partida.js';
-import { vidriera, comprar, sumarPiedras } from './tienda.js';
+import { pasada, nuevoTrazo, levantar, progreso, progresoDePieza, capasQueSaca, limpiarTodo, aLaVista } from './limpieza.js';
+import { piezaEn, puedeSacar, sueltas, quitables, visible, lugarLibre, montada, enLaPila, tomarDeLaPila } from './piezas.js';
+import * as arreglos from './arreglos.js';
+import { fraccionDeVuelta } from './gestos.js';
+import { nuevoEncargo, empezarLimpieza, revisar, perfumar, entregar, productoQueFalta, apartar, puedeApartar } from './partida.js';
+import { vidriera, comprar, sumarPiedras, nombreDeProducto } from './tienda.js';
 import { cargar, guardar } from './guardado.js';
 import * as sonido from './sonido.js';
 import * as particulas from './particulas.js';
 import { dibujarMugre, marcarSucia, marcarTodo, olvidar } from './mugre.js';
 import * as dibujo from './dibujo.js';
 import { crearEntrada } from './entrada.js';
-import { caja, centro } from './formas.js';
+import { caja, centro, contiene } from './formas.js';
 import { cargarRecursos } from './recursos.js';
-import { alCargar } from './imagenes.js';
+import { alCargar, imagen } from './imagenes.js';
 
 const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
 const $ = (id) => document.getElementById(id);
@@ -72,6 +74,11 @@ const juego = {
 	avisoGrupo: false,
 	recienGuardado: null,
 	herramientaNueva: null,
+	// El gesto de arreglo en curso: { tipo: 'girar' | 'trazar' | 'apretar', pieza, … }
+	gesto: null,
+	tFinal: 0,
+	avisos: new Set(),
+	ultimoBrillo: 0,
 };
 
 const burbujasFrasco = Array.from({ length: 9 }, (_, i) => ({ x: 0.15 + ((i * 0.37) % 0.7), r: 1.5 + (i % 3), vel: 0.18 + (i % 4) * 0.07, fase: i * 0.29 }));
@@ -79,10 +86,34 @@ const burbujasFrasco = Array.from({ length: 9 }, (_, i) => ({ x: 0.15 + ((i * 0.
 const encargo = () => partida.encargo;
 const objetoActual = () => (encargo() ? objetoPorId(encargo().objeto) : null);
 const nombreCliente = (id) => CLIENTES[id]?.nombre ?? 'Un vecino';
+const plural = (id, una, varias) => (CLIENTES[id]?.plural ? varias : una);
 const conMayuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function mostrar(id) {
 	for (const p of PANTALLAS) $(p).hidden = p !== id;
+}
+
+// Un globito del cliente del encargo, con el borde de su color
+function avisarCliente(texto, ms = 3000) {
+	const id = encargo()?.cliente;
+	avisar(`${conMayuscula(nombreCliente(id))}: «${texto}»`, ms);
+	const a = $('aviso');
+	a.classList.add('del-cliente');
+	a.style.setProperty('--color-cliente', CLIENTES[id]?.color ?? '');
+}
+
+// Una sola vez por encargo (se olvidan al volver al taller)
+function avisarUnaVez(clave, texto, ms) {
+	if (juego.avisos.has(clave)) return;
+	juego.avisos.add(clave);
+	avisar(texto, ms);
+}
+
+// Al arreglo le falta algo de la tienda: candado y globito del cliente
+function avisarFalta(falta) {
+	const p = PRODUCTOS.find((x) => x.id === (falta.herramienta ?? falta.repuesto));
+	sonido.tocar('pista', { volumen: 0.8 });
+	avisarCliente(`Esto lo arregla el Lobo… digo, lo vende el Lobo.${p ? ` (${nombreDeProducto(p)})` : ''}`, 3400);
 }
 
 const visibleAhora = () => PANTALLAS.find((p) => !$(p).hidden) ?? null;
@@ -90,6 +121,7 @@ const visibleAhora = () => PANTALLAS.find((p) => !$(p).hidden) ?? null;
 let avisoHasta = 0;
 function avisar(texto, ms = 2200) {
 	const a = $('aviso');
+	a.classList.remove('del-cliente');
 	a.textContent = texto;
 	a.hidden = false;
 	a.style.animation = 'none';
@@ -142,8 +174,13 @@ function casillasBandeja(objeto) {
 		if (pilas.has(k)) pilas.get(k).cantidad++;
 		else pilas.set(k, { pieza: p, cantidad: 1 });
 	}
-	const ancho = Math.min(68, (bandeja.ancho - 16) / Math.max(1, pilas.size) - 6);
-	return [...pilas.values()].map((pila, i) => ({ ...pila, x: bandeja.x + 8 + i * (ancho + 6), y: bandeja.y + 5, ancho, alto: bandeja.alto - 10 }));
+	const lista = [...pilas.values()];
+	// Un repuesto que no es pieza (la cuerda nueva) tiene su casilla, con cuántos hay
+	for (const a of arreglos.pendientes(encargo().limpieza, objeto)) {
+		if (a.paso === 'poner' && a.def.repuesto && a.def.tipo !== 'reemplazar') lista.push({ pieza: null, repuesto: a.def.repuesto, objetivo: a.pieza, cantidad: partida.repuestos[a.def.repuesto] ?? 0 });
+	}
+	const ancho = Math.min(68, (bandeja.ancho - 16) / Math.max(1, lista.length) - 6);
+	return lista.map((pila, i) => ({ ...pila, x: bandeja.x + 8 + i * (ancho + 6), y: bandeja.y + 5, ancho, alto: bandeja.alto - 10 }));
 }
 
 
@@ -151,7 +188,8 @@ function armarBarra() {
 	const barra = $('herramientas');
 	barra.replaceChildren();
 	const objeto = objetoActual();
-	const lista = ORDEN_HERRAMIENTAS.filter((h) => partida.herramientas.includes(h));
+	const pedidas = new Set(objeto ? objeto.piezas.flatMap((p) => (p.arreglos ?? []).map((a) => a.herramienta)) : []);
+	const lista = ORDEN_HERRAMIENTAS.filter((h) => partida.herramientas.includes(h) && (!HERRAMIENTAS[h].arreglo || pedidas.has(h)));
 	if (objeto && quitables(objeto)) lista.unshift('mano');
 	if (!lista.includes(juego.herramienta)) juego.herramienta = 'dedo';
 	for (const id of lista) {
@@ -166,6 +204,7 @@ function armarBarra() {
 		dibujo.iconoHerramienta(icono, id);
 		const texto = document.createElement('span');
 		texto.textContent = id === 'mano' ? 'Desarmar' : HERRAMIENTAS[id].nombre;
+		b.title = texto.textContent;
 		b.append(icono, texto);
 		b.addEventListener('click', () => elegirHerramienta(id));
 		barra.append(b);
@@ -179,6 +218,12 @@ function elegirHerramienta(id) {
 	sonido.tocar('clic');
 	for (const b of $('herramientas').children) b.setAttribute('aria-pressed', String(b.dataset.herramienta === id));
 	if (id === 'mano') avisar(juego.suelta ? 'Volvé al objeto para desarmarlo.' : 'Arrastrá una pieza a la bandeja.');
+	if (id === 'destornillador') avisar('Apoyalo en un tornillo flojo y girá alrededor.');
+	if (id === 'pegamento') avisar('Trazá una línea de pegamento sobre la base.');
+}
+
+function actualizarApartar() {
+	$('b-apartar').hidden = juego.escena !== 'taller' || Boolean(juego.panel) || !puedeApartar(partida);
 }
 
 
@@ -188,6 +233,7 @@ function irAInicio() {
 	const ocupado = ['limpiando', 'reluciente'].includes(encargo()?.fase);
 	$('b-inicio-tienda').hidden = ocupado;
 	$('herramientas').hidden = true;
+	actualizarApartar();
 }
 
 function abrirTaller() {
@@ -205,11 +251,8 @@ function abrirTaller() {
 
 function continuar() {
 	const e = encargo();
-	if (!e) {
-		nuevoEncargo(partida);
-		guardarYa();
-		irACliente();
-	} else if (e.fase === 'llega') irACliente();
+	if (!e) siguienteCliente();
+	else if (e.fase === 'llega') irACliente();
 	else irATaller();
 }
 
@@ -220,9 +263,10 @@ function irACliente() {
 	$('b-al-objeto').hidden = true;
 	const e = encargo();
 	const objeto = objetoActual();
-	$('cliente-nombre').textContent = `${conMayuscula(nombreCliente(e.cliente))} trae: ${objeto.nombre.toLowerCase()}`;
+	$('cliente-nombre').textContent = `${conMayuscula(nombreCliente(e.cliente))} ${plural(e.cliente, 'trae', 'traen')}: ${objeto.nombre.toLowerCase()}`;
 	$('cliente-pedido').textContent = `«${objeto.pedido}»`;
 	mostrar(null);
+	actualizarApartar();
 	sonido.tocar('campanita', { variacion: 0.03 });
 }
 
@@ -234,12 +278,15 @@ function irATaller() {
 	juego.arrastre = null;
 	juego.festejo = 0;
 	juego.avisoGrupo = false;
+	juego.avisos.clear();
+	juego.gesto = null;
 	olvidar();
 	particulas.vaciar();
 	mostrar(null);
 	$('herramientas').hidden = false;
 	armarBarra();
 	actualizarAlObjeto();
+	actualizarApartar();
 	if (encargo().fase === 'reluciente') mostrarReluciente(false);
 	else if (partida.atendidos === 0) avisar('Frotá con el dedo para limpiar.', 3000);
 }
@@ -256,7 +303,11 @@ function mostrarReluciente(festejar = true) {
 	actualizarAlObjeto();
 	$('b-perfumar').hidden = !partida.herramientas.includes('perfume') || encargo().perfume;
 	mostrar('p-reluciente');
+	actualizarApartar();
+	juego.tFinal = festejar ? juego.t : juego.t - 10;
 	if (!festejar) return;
+	const final = objetoActual().final;
+	if (final) setTimeout(() => sonido.tocar(final.sonido, { variacion: 0 }), 600);
 	juego.festejo = 1;
 	sonido.pararFrotar();
 	sonido.tocar('reluciente', { variacion: 0 });
@@ -280,7 +331,7 @@ function irACobro() {
 	juego.cobro = { ...res, inicio: juego.t, entregadas: 0 };
 	juego.piedrasMostradas = partida.piedras.total - res.piedras.length;
 	$('cobro-titulo').textContent = `¡Gracias, Keimy!`;
-	$('cobro-texto').textContent = `${conMayuscula(nombreCliente(res.cliente))} te pagó ${res.piedras.length} piedras de colores.`;
+	$('cobro-texto').textContent = `${conMayuscula(nombreCliente(res.cliente))} te ${plural(res.cliente, 'pagó', 'pagaron')} ${res.piedras.length} piedras de colores.`;
 	$('cobro-piedras').replaceChildren();
 	actualizarConsejo();
 	mostrar('p-cobro');
@@ -298,10 +349,13 @@ function actualizarConsejo() {
 	$('cobro-consejo').textContent = consejo ? `El Lobo vende ${consejo.nombre.toLowerCase()} (${consejo.precio} piedras): con eso vas a poder limpiar cosas nuevas.` : '';
 }
 
+// Si vuelve un encargo guardado, ya empezado, va directo al taller
 function siguienteCliente() {
-	nuevoEncargo(partida);
+	const e = nuevoEncargo(partida);
 	guardarYa();
-	irACliente();
+	if (e.fase === 'llega') return irACliente();
+	irATaller();
+	avisar(`¡Volvió ${objetoActual().nombre.toLowerCase()}: ahora tenés lo que faltaba!`, 3200);
 }
 
 
@@ -310,6 +364,7 @@ function abrirPanel(id) {
 	if (!juego.panel) juego.volver = visibleAhora();
 	juego.panel = id;
 	mostrar(id);
+	actualizarApartar();
 	if (id === 'p-tienda') armarTienda();
 	else armarEstanteria();
 }
@@ -319,6 +374,7 @@ function cerrarPanel() {
 	if (juego.escena === 'taller') armarBarra();
 	if (juego.volver === 'p-cobro') actualizarConsejo();
 	mostrar(juego.volver);
+	actualizarApartar();
 }
 
 function armarTienda() {
@@ -326,7 +382,7 @@ function armarTienda() {
 	lista.replaceChildren();
 	const consejo = consejoDeCompra();
 	$('tienda-consejo').textContent = consejo ? `Un consejo: con ${consejo.nombre.toLowerCase()} vas a poder atender a más vecinos.` : '';
-	for (const p of vidriera(partida).filter((x) => EN_VENTA.includes(x.id))) {
+	for (const p of vidriera(partida).filter((x) => EN_VENTA.includes(x.id)).sort((a, b) => EN_VENTA.indexOf(a.id) - EN_VENTA.indexOf(b.id))) {
 		const fila = document.createElement('div');
 		fila.className = 'producto';
 		fila.dataset.estado = p.estado;
@@ -347,7 +403,10 @@ function armarTienda() {
 		nombre.textContent = p.nombre;
 		const precio = document.createElement('p');
 		precio.className = 'precio';
-		precio.innerHTML = `<span class="gema chica"></span> ${p.precio}` + (p.tipo === 'ampliacion' ? ` · abre: ${ETAPAS[p.abre].nombre.toLowerCase()}` : '');
+		precio.innerHTML =
+			`<span class="gema chica"></span> ${p.precio}` +
+			(p.tipo === 'ampliacion' ? ` · abre: ${ETAPAS[p.abre].nombre.toLowerCase()}` : '') +
+			(p.tipo === 'repuesto' ? ` · se gasta al usarlo · tenés ${p.cantidad}` : '');
 		texto.append(nombre, precio);
 		const boton = document.createElement('button');
 		boton.type = 'button';
@@ -357,7 +416,7 @@ function armarTienda() {
 		boton.addEventListener('click', () => {
 			const r = comprar(partida, p.id);
 			if (!r.ok) return;
-			if (p.tipo === 'herramienta') juego.herramientaNueva = p.id;
+			if (p.tipo === 'herramienta' || p.tipo === 'arreglo') juego.herramientaNueva = p.id;
 			guardarYa();
 			juego.piedrasMostradas = partida.piedras.total;
 			actualizarHud();
@@ -459,23 +518,36 @@ function alApoyar(p) {
 	const estado = encargo().limpieza;
 	const T = transformacion(objeto);
 	const casilla = enCasilla(p);
+	if (casilla?.repuesto) {
+		if (!casilla.cantidad) return avisarFalta({ repuesto: casilla.repuesto });
+		juego.arrastre = { pieza: null, repuesto: casilla.repuesto, objetivo: casilla.objetivo, origen: 'bandeja', inicio: p, movido: false };
+		return;
+	}
 	if (casilla) {
 		juego.arrastre = { pieza: casilla.pieza.id, origen: 'bandeja', inicio: p, movido: false };
 		return;
 	}
+	const o = aObjeto(T, p);
+	if (!juego.suelta && objeto.pila && contiene(objeto.pila.zona, o.x, o.y)) return tomarPieza(objeto, estado);
+	if (!juego.suelta && empezarArreglo(objeto, estado, T, o)) return;
 	if (juego.herramienta === 'mano') {
 		if (juego.suelta) return avisar('Volvé al objeto para desarmarlo.');
-		const o = aObjeto(T, p);
 		const pieza = piezaEn(estado, objeto, o.x, o.y);
 		if (!pieza) return;
 		if (!puedeSacar(estado, objeto, pieza.id).ok) return avisar(`${pieza.nombre}: esa parte no se saca.`);
+		const rota = arreglos.actual(estado, objeto, pieza.id);
+		const falta = rota?.paso === 'sacar' && arreglos.falta(partida, rota);
+		if (falta) return avisarFalta(falta);
 		juego.arrastre = { pieza: pieza.id, origen: 'objeto', inicio: p, inicioObjeto: o, movido: false };
 		sonido.tocar('pieza', { volumen: 0.6 });
 		return;
 	}
+	if (HERRAMIENTAS[juego.herramienta]?.arreglo) {
+		const pendientes = arreglos.pendientes(estado, objeto).filter((a) => a.def.herramienta === juego.herramienta);
+		return avisar(pendientes.length ? (juego.herramienta === 'pegamento' ? 'El pegamento va en la base, donde se apoya lo despegado.' : 'Apoyalo en un tornillo flojo.') : 'Acá no hay nada para arreglar con eso.');
+	}
 	// Apretar una tecla con el dedo hace su clic, como un teclado de verdad
 	if (!juego.suelta) {
-		const o = aObjeto(T, p);
 		const apretada = piezaEn(estado, objeto, o.x, o.y);
 		if (apretada?.sonido) {
 			sonido.tocar(apretada.sonido, { volumen: 0.9 });
@@ -483,8 +555,118 @@ function alApoyar(p) {
 		}
 	}
 	juego.frotando = true;
-	juego.ultimo = aObjeto(T, p);
+	juego.ultimo = o;
 	sonido.empezarFrotar(juego.herramienta);
+}
+
+// Se toma siempre la pieza de arriba de la pila sucia y se mira de cerca para lavarla
+function tomarPieza(objeto, estado) {
+	const id = tomarDeLaPila(estado, objeto);
+	if (!id) return;
+	juego.suelta = id;
+	juego.avisoSuelta = false;
+	juego.guardarPendiente = true;
+	olvidar();
+	sonido.tocar('loza_clinc', { volumen: 0.6 });
+	actualizarAlObjeto();
+	avisarUnaVez('pila', 'Lavala, secala con el repasador y ponela en la pila limpia.', 3200);
+}
+
+// Dónde se toca cada arreglo: su `zona` (la llave, la base para el pegamento) o la pieza. Lo recién pegado se
+// mantiene apretado sobre la pieza misma.
+const zonaDeArreglo = (objeto, a) => (a.paso !== 'apretar' && a.def.zona) || objeto.piezas.find((p) => p.id === a.pieza).forma;
+
+function arregloEn(objeto, estado, o) {
+	return arreglos.pendientes(estado, objeto).find((a) => {
+		const pieza = objeto.piezas.find((p) => p.id === a.pieza);
+		if (a.paso === 'trazar' && pieza.debajoDe && montada(estado, pieza.debajoDe)) return false;
+		if (a.paso === 'apretar' && !montada(estado, a.pieza)) return false;
+		if (!['girar', 'trazar', 'apretar'].includes(a.paso)) return false;
+		const z = zonaDeArreglo(objeto, a);
+		const c = caja(z);
+		// Los tornillos son chicos: vale tocar cerca
+		return contiene(z, o.x, o.y) || Math.hypot(o.x - (c.x + c.ancho / 2), o.y - (c.y + c.alto / 2)) < Math.max(c.ancho, c.alto) / 2 + 14;
+	});
+}
+
+// Un toque sobre un arreglo empieza su gesto (girar, trazar la línea, mantener apretado). Devuelve si lo tomó.
+function empezarArreglo(objeto, estado, T, o) {
+	const a = arregloEn(objeto, estado, o);
+	if (!a) return false;
+	// Con otra herramienta se sigue limpiando ahí mismo: el arreglo solo avisa qué le falta
+	const falta = arreglos.falta(partida, a);
+	const otra = a.def.herramienta && a.paso !== 'apretar' && juego.herramienta !== a.def.herramienta;
+	if (falta || otra) {
+		if (juego.t - (juego.ultimoConsejo.get(a.def.id) ?? -99) > 4) {
+			juego.ultimoConsejo.set(a.def.id, juego.t);
+			if (falta) avisarFalta(falta);
+			else if (!HERRAMIENTAS[juego.herramienta]?.arreglo) avisarUnaVez(`otra-${a.def.id}`, `Esto se arregla con el ${HERRAMIENTAS[a.def.herramienta].nombre.toLowerCase()}.`);
+		}
+		return Boolean(falta) && HERRAMIENTAS[juego.herramienta]?.arreglo;
+	}
+	const convertir = (p) => aObjeto(T, p);
+	const z = zonaDeArreglo(objeto, a);
+	const c = centro(z);
+	if (a.paso === 'girar') {
+		const r = Math.max(caja(z).ancho, caja(z).alto) / 2;
+		const giro = entrada.seguirGiro(c, convertir, () => alDarVuelta(objeto, estado, a, c), { radioMin: 2, radioMax: r + 70 });
+		juego.gesto = { tipo: 'girar', pieza: a.pieza, giro };
+		if (a.def.tipo === 'dar_cuerda') sonido.empezarFrotar('cuerda', 'cuerda_llave_loop');
+		avisarUnaVez(`girar-${a.def.id}`, a.def.tipo === 'dar_cuerda' ? 'Girá alrededor de la llave para darle cuerda.' : 'Girá alrededor del tornillo: 3 vueltas.', 2400);
+		return true;
+	}
+	if (a.paso === 'trazar') {
+		sonido.tocar('pegamento_pomo');
+		const linea = entrada.seguirLinea(z, convertir, (d) => alTrazar(objeto, estado, a, d));
+		juego.gesto = { tipo: 'trazar', pieza: a.pieza, linea };
+		juego.pegamento = linea.puntos;
+		return true;
+	}
+	entrada.seguirApretado(z, convertir, (segundos) => alApretar(objeto, estado, a, segundos, c));
+	juego.gesto = { tipo: 'apretar', pieza: a.pieza, segundos: 0 };
+	return true;
+}
+
+function terminarGesto() {
+	if (juego.gesto?.tipo === 'girar') sonido.pararFrotar();
+	juego.gesto = null;
+	entrada.dejarGesto();
+}
+
+function festejarArreglo(objeto, c) {
+	const T = transformacion(objeto);
+	const w = desdeObjeto(T, c.x, c.y);
+	particulas.soltar('destellos', w.x, w.y, 8);
+	sonido.tocar('pieza_encastra', { volumen: 1.2 });
+	sonido.vibrar(20);
+	terminarGesto();
+}
+
+function alDarVuelta(objeto, estado, a, c) {
+	const r = arreglos.vuelta(partida, estado, objeto, a.pieza, juego.herramienta);
+	if (!r.ok) return;
+	sonido.tocar(a.def.tipo === 'atornillar' ? 'destornillador_tric' : 'clic', { volumen: 1.1 });
+	sonido.vibrar(8);
+	if (r.listo) festejarArreglo(objeto, c);
+	despuesDeCambio();
+}
+
+function alTrazar(objeto, estado, a, largo) {
+	const r = arreglos.trazar(partida, estado, objeto, a.pieza, largo);
+	if (!r.listo) return;
+	sonido.tocar('pegamento_pomo', { volumen: 1.2 });
+	terminarGesto();
+	avisar(`¡Listo el pegamento! Ahora arrastrá «${objeto.piezas.find((p) => p.id === a.pieza).nombre}» a su lugar.`, 2800);
+	despuesDeCambio();
+}
+
+function alApretar(objeto, estado, a, segundos, c) {
+	if (juego.gesto) juego.gesto.segundos = segundos;
+	const r = arreglos.apretar(estado, objeto, a.pieza, segundos);
+	if (!r.listo) return;
+	festejarArreglo(objeto, c);
+	avisar('¡Quedó pegada!');
+	despuesDeCambio();
 }
 
 function alMover(p) {
@@ -495,6 +677,7 @@ function alMover(p) {
 
 function alSoltar(p) {
 	juego.puntero = null;
+	if (juego.gesto) terminarGesto();
 	if (juego.frotando) {
 		juego.frotando = false;
 		levantar(juego.trazo);
@@ -507,6 +690,18 @@ function alSoltar(p) {
 	const estado = encargo().limpieza;
 	const T = transformacion(objeto);
 	const nombre = (id) => objeto.piezas.find((x) => x.id === id).nombre;
+	if (a.repuesto) {
+		const destino = arreglos.actual(estado, objeto, a.objetivo);
+		const c = destino && centro(zonaDeArreglo(objeto, destino));
+		const o = aObjeto(T, p);
+		if (!a.movido || juego.suelta || !c || Math.hypot(o.x - c.x, o.y - c.y) > IMAN) return avisar('Arrastrala hasta la llave.');
+		const r = arreglos.ponerRepuesto(partida, estado, objeto, a.objetivo);
+		if (!r.ok) return r.motivo === 'candado' ? avisarFalta(r.falta) : undefined;
+		festejarArreglo(objeto, c);
+		avisar('Ahora girá alrededor de la llave para darle cuerda.', 2800);
+		despuesDeCambio();
+		return;
+	}
 	if (a.origen === 'bandeja') {
 		if (!a.movido || juego.suelta) {
 			juego.suelta = juego.suelta === a.pieza ? null : a.pieza;
@@ -520,14 +715,16 @@ function alSoltar(p) {
 		const lugar = lugarLibre(estado, objeto, a.pieza, o.x, o.y);
 		if (!lugar) return;
 		const c = centro(objeto.piezas.find((x) => x.id === lugar).forma);
-		const r = encastrar(estado, objeto, lugar);
-		if (!r.ok) return avisar(`Primero va: ${nombre(r.antes).toLowerCase()}.`);
+		const r = arreglos.encastrar(partida, estado, objeto, lugar);
+		if (!r.ok) return avisoDeEncastre(r, nombre);
 		juego.rebote = { pieza: lugar, t0: juego.t };
 		sonido.tocar(objeto.piezas.find((x) => x.id === lugar).sonido ?? 'clic', { volumen: 1.4 });
 		sonido.vibrar(12);
 		const w = desdeObjeto(T, c.x, c.y);
 		particulas.soltar('destellos', w.x, w.y, 6);
 		marcarTodo();
+		if (r.repuesto) avisar(`¡${nombre(lugar)} nueva!`);
+		if (arreglos.actual(estado, objeto, lugar)?.paso === 'apretar') avisar('¡Ahora mantenela apretada un segundo!', 2600);
 		despuesDeCambio();
 		return;
 	}
@@ -536,10 +733,12 @@ function alSoltar(p) {
 		// Una pieza chica (una tecla) sale con un tirón corto
 		const c = caja(objeto.piezas.find((x) => x.id === a.pieza).forma);
 		if (Math.hypot(o.x - a.inicioObjeto.x, o.y - a.inicioObjeto.y) < Math.min(IMAN * 0.6, Math.max(c.ancho, c.alto))) return;
-		sacar(estado, objeto, a.pieza);
+		const sacada = arreglos.sacar(partida, estado, objeto, a.pieza);
+		if (!sacada.ok) return sacada.motivo === 'candado' ? avisarFalta(sacada.falta) : undefined;
 		sonido.tocar('pop');
 		marcarTodo();
 		despuesDeCambio();
+		if (sacada.guardada) return avisar(`Guardamos la ${nombre(a.pieza).toLowerCase()} rota. ¡Ahora poné la nueva!`, 3000);
 		const debajo = objeto.piezas.some((x) => x.manchas.some((m) => m.debajoDe === a.pieza) || x.debajoDe === a.pieza);
 		const grupo = objeto.piezas.find((x) => x.id === a.pieza).grupo;
 		if (grupo && juego.avisoGrupo) return;
@@ -549,7 +748,15 @@ function alSoltar(p) {
 	}
 }
 
+function avisoDeEncastre(r, nombre) {
+	if (r.motivo === 'antes') avisar(`Primero va: ${nombre(r.antes).toLowerCase()}.`);
+	else if (r.motivo === 'sucia') avisar('Primero lavala y secala con el repasador.');
+	else if (r.motivo === 'pegamento') avisar('Primero, una línea de pegamento sobre la base.');
+	else if (r.motivo === 'candado') avisarFalta(r.falta);
+}
+
 function cortarGesto() {
+	if (juego.gesto) terminarGesto();
 	juego.arrastre = null;
 	juego.puntero = null;
 	juego.frotando = false;
@@ -580,23 +787,35 @@ if (DEBUG) {
 
 function despuesDeCambio() {
 	juego.guardarPendiente = true;
+	actualizarApartar();
 	if (revisar(partida) === 'reluciente') {
 		guardarYa();
 		mostrarReluciente();
-	} else {
-		const objeto = objetoActual();
-		if (juego.suelta && progresoDePieza(encargo().limpieza, objeto, juego.suelta) >= 1 && !juego.avisoSuelta) {
-			juego.avisoSuelta = true;
-			avisar('¡Limpia! Volvé al objeto y ponela en su lugar.', 2600);
-		} else if (progreso(encargo().limpieza, objeto) >= 1 && sueltas(encargo().limpieza, objeto).length) {
-			avisar('¡Todo limpio! Falta rearmarlo: arrastrá las piezas a su lugar.', 3000);
-		}
+		return;
+	}
+	const objeto = objetoActual();
+	const estado = encargo().limpieza;
+	const pieza = juego.suelta && objeto.piezas.find((p) => p.id === juego.suelta);
+	const mojada = pieza?.manchas.find((m) => m.alFinal);
+	if (mojada && aLaVista(estado, pieza, mojada) && estado.piezas[pieza.id].manchas[mojada.id].some((n) => n > 0)) {
+		avisarUnaVez(`secar-${pieza.id}`, '¡Limpia! Ahora secala con el repasador.', 2600);
+	} else if (pieza && progresoDePieza(estado, objeto, juego.suelta) >= 1 && !juego.avisoSuelta) {
+		juego.avisoSuelta = true;
+		avisar(objeto.pila ? '¡Limpia y seca! Volvé y ponela en la pila limpia.' : '¡Limpia! Volvé al objeto y ponela en su lugar.', 2600);
+	} else if (progreso(estado, objeto) >= 1 && sueltas(estado, objeto).length) {
+		avisar('¡Todo limpio! Falta rearmarlo: arrastrá las piezas a su lugar.', 3000);
+	} else if (progreso(estado, objeto) >= 1 && !arreglos.arreglado(estado)) {
+		avisarUnaVez('falta-arreglar', '¡Todo limpio! Falta arreglarlo.', 2600);
 	}
 }
 
-function mejorHerramienta(mugre) {
-	return partida.herramientas.filter((h) => capasQueSaca(h, mugre) > 0).sort((a, b) => capasQueSaca(b, mugre) - capasQueSaca(a, mugre))[0];
+function mejorHerramienta(mugre, tela) {
+	return partida.herramientas.filter((h) => capasQueSaca(h, mugre, tela) > 0).sort((a, b) => capasQueSaca(b, mugre, tela) - capasQueSaca(a, mugre, tela))[0];
 }
+
+// Lo más barato que vende el Lobo para esa mugre
+const deLaTienda = (mugre, tela) =>
+	PRODUCTOS.filter((p) => p.tipo === 'herramienta' && EN_VENTA.includes(p.id) && capasQueSaca(p.id, mugre, tela) > 0).sort((a, b) => a.precio - b.precio)[0];
 
 function frotar(dt) {
 	const objeto = objetoActual();
@@ -615,7 +834,11 @@ function frotar(dt) {
 			particulas.soltarDeMugre(tocada.mugre, juego.herramienta, w.x, w.y);
 		}
 		sonido.vibrar(5);
-		if (HERRAMIENTAS[juego.herramienta] && ['aguaJabon', 'detergente', 'quitamanchas', 'canonEspuma'].includes(juego.herramienta) && juego.t - juego.ultimaBurbuja > 0.12) {
+		if (r.tocadas.some((t) => t.mugre === 'destenido') && juego.t - juego.ultimoBrillo > 0.3) {
+			juego.ultimoBrillo = juego.t;
+			sonido.tocar('brillo_color', { volumen: 0.7, variacion: 0.15 });
+		}
+		if (['aguaJabon', 'detergente', 'quitamanchas', 'canonEspuma', 'jabonPetalos'].includes(juego.herramienta) && juego.t - juego.ultimaBurbuja > 0.12) {
 			juego.ultimaBurbuja = juego.t;
 			sonido.tocar('burbuja', { volumen: 0.5, variacion: 0.2 });
 		}
@@ -624,7 +847,7 @@ function frotar(dt) {
 			const c = centro(pieza.manchas.find((m) => m.id === fin.mancha).forma);
 			const w = desdeObjeto(T, c.x, c.y);
 			particulas.soltar('destellos', w.x, w.y, 5);
-			sonido.tocar('destello');
+			sonido.tocar(pieza.manchas.find((m) => m.id === fin.mancha).mugre === 'mojado' ? 'chirrido_limpio' : 'destello');
 		}
 		despuesDeCambio();
 	} else if (r.noSirve) {
@@ -636,19 +859,89 @@ function frotar(dt) {
 		const mugre = r.noSale[0];
 		if (juego.t - (juego.ultimoConsejo.get(mugre) ?? -99) > 5) {
 			juego.ultimoConsejo.set(mugre, juego.t);
-			const mejor = mejorHerramienta(mugre);
+			const tela = objeto.piezas.find((p) => p.manchas.some((m) => m.mugre === mugre))?.tela ?? null;
+			if (r.porLaTela && objeto.avisoTela) return avisarCliente(objeto.avisoTela);
+			const mejor = mejorHerramienta(mugre, tela);
+			const tienda = mejor ? null : deLaTienda(mugre, tela);
 			const con = juego.herramienta === 'dedo' ? 'Con el dedo' : `Con ${HERRAMIENTAS[juego.herramienta].nombre.toLowerCase()}`;
-			avisar(`${con} no sale: ${MUGRES[mugre].nombre.toLowerCase()}.` + (mejor ? ` Probá con ${HERRAMIENTAS[mejor].nombre.toLowerCase()}.` : ''));
+			avisar(
+				`${con} no sale: ${MUGRES[mugre].nombre.toLowerCase()}.` +
+					(mejor ? ` Probá con ${HERRAMIENTAS[mejor].nombre.toLowerCase()}.` : tienda ? ` El Lobo vende ${nombreDeProducto(tienda).toLowerCase()}.` : ''),
+			);
 		}
 	}
 }
 
 
-function dibujarObjeto(c, objeto, estado, T, { suelta = null, arrastrando = null } = {}) {
+// Lo que pasa al quedar reluciente: la cajita se abre y la bailarina gira; la pantalla del celular se prende
+function efectoFinal(c, objeto, p, k) {
+	const efecto = objeto.final?.efecto;
+	if (efecto === 'cajita' && p.id === 'tapa') {
+		const f = caja(p.forma);
+		c.translate(f.x, f.y + f.alto);
+		c.rotate(-0.5 * k);
+		c.translate(-f.x, -f.y - f.alto - 26 * k);
+	}
+	if (efecto === 'cajita' && p.id === 'bailarina') {
+		const m = centro(p.forma);
+		c.translate(m.x, m.y);
+		c.scale(Math.cos(juego.t * 4) || 0.01, 1);
+		c.translate(-m.x, -m.y);
+	}
+}
+
+function pantallaPrendida(c, p, k) {
+	c.save();
+	dibujo.trazarForma(c, p.forma);
+	c.clip();
+	const f = caja(p.forma);
+	const g = c.createRadialGradient(f.x + f.ancho / 2, f.y + f.alto / 2, 4, f.x + f.ancho / 2, f.y + f.alto / 2, f.alto * 0.7);
+	g.addColorStop(0, `rgba(220,245,255,${0.85 * k})`);
+	g.addColorStop(1, `rgba(120,200,255,${0.45 * k})`);
+	c.fillStyle = g;
+	c.fillRect(f.x, f.y, f.ancho, f.alto);
+	c.restore();
+}
+
+// El set de platos: la pila sucia (dibujada, según cuántas piezas quedan) y la pila limpia, que arma el juego
+function dibujarPilas(c, objeto, estado, T) {
 	c.save();
 	c.translate(T.ox, T.oy);
 	c.scale(T.s, T.s);
-	const piezas = suelta ? objeto.piezas.filter((p) => p.id === suelta) : objeto.piezas.filter((p) => visible(estado, objeto, p.id) && p.id !== arrastrando);
+	const quedan = enLaPila(estado, objeto);
+	const z = caja(objeto.pila.zona);
+	const img = quedan.length > 1 ? imagen(`${objeto.pila.dibujo}_${objeto.pila.orden.length - quedan.length + 1}`) : null;
+	if (img) {
+		const alto = (z.ancho * img.height) / img.width;
+		c.drawImage(img, z.x, z.y + z.alto - alto, z.ancho, alto);
+	} else if (quedan.length) dibujo.pilaDeVajilla(c, objeto, quedan, z.x + z.ancho / 2, z.y + z.alto - 6, z.ancho * 0.8, { sucia: true });
+	const ap = objeto.apilado;
+	c.strokeStyle = 'rgba(59,42,20,.35)';
+	c.lineWidth = 2;
+	c.setLineDash([6, 5]);
+	c.beginPath();
+	c.ellipse(ap.x, ap.y - ap.ancho * 0.2, ap.ancho / 2, ap.ancho * 0.2, 0, 0, Math.PI * 2);
+	c.stroke();
+	c.setLineDash([]);
+	dibujo.pilaDeVajilla(c, objeto, objeto.piezas.filter((p) => montada(estado, p.id)).map((p) => p.id), ap.x, ap.y, ap.ancho);
+	c.fillStyle = dibujo.CONTORNO;
+	c.font = '800 11px Nunito, system-ui, sans-serif';
+	c.textAlign = 'center';
+	if (quedan.length) c.fillText('Tocá la pila para tomar una', z.x + z.ancho / 2, z.y - 6);
+	c.fillText('Pila limpia', ap.x, ap.y + 12);
+	c.restore();
+}
+
+function dibujarObjeto(c, objeto, estado, T, { suelta = null, arrastrando = null } = {}) {
+	if (objeto.pila && !suelta) return dibujarPilas(c, objeto, estado, T);
+	c.save();
+	c.translate(T.ox, T.oy);
+	c.scale(T.s, T.s);
+	const final = encargo()?.fase === 'reluciente' && objeto.final ? Math.min(1, Math.max(0, (juego.t - juego.tFinal - 0.3) / 0.6)) : 0;
+	const abierta = final > 0 && objeto.final.efecto === 'cajita';
+	const piezas = suelta
+		? objeto.piezas.filter((p) => p.id === suelta)
+		: objeto.piezas.filter((p) => (abierta ? montada(estado, p.id) : visible(estado, objeto, p.id)) && p.id !== arrastrando);
 	for (const p of piezas) {
 		c.save();
 		const r = juego.rebote;
@@ -659,17 +952,34 @@ function dibujarObjeto(c, objeto, estado, T, { suelta = null, arrastrando = null
 			c.scale(k, k);
 			c.translate(-m.x, -m.y);
 		}
-		dibujo.dibujarPieza(c, objeto, p);
+		if (final) efectoFinal(c, objeto, p, final);
+		dibujo.dibujarPieza(c, objeto, p, estado.piezas[p.id]);
 		dibujarMugre(c, estado, objeto, p, Boolean(suelta));
+		if (final && objeto.final.efecto === 'pantalla' && p.id === (objeto.final.pieza ?? 'pantalla')) pantallaPrendida(c, p, final);
 		if (juego.festejo > 0 || encargo()?.fase === 'reluciente') dibujo.brillo(c, p, juego.t, 1);
 		c.restore();
 	}
 	c.restore();
 }
 
+const iconos = new Map();
+function icono(id) {
+	if (!iconos.has(id)) {
+		const lienzoChico = document.createElement('canvas');
+		lienzoChico.width = lienzoChico.height = 96;
+		dibujo.iconoHerramienta(lienzoChico, id);
+		iconos.set(id, lienzoChico);
+	}
+	return iconos.get(id);
+}
+
 function dibujarArrastre(objeto, estado, T) {
 	const a = juego.arrastre;
 	if (!a?.movido || !juego.puntero || juego.suelta) return;
+	if (a.repuesto) {
+		ctx.drawImage(icono(a.repuesto), juego.puntero.x - 24, juego.puntero.y - 30, 48, 48);
+		return;
+	}
 	const o = aObjeto(T, juego.puntero);
 	// Desde la bandeja se ve la pieza que va a entrar en el lugar libre más cercano
 	const id = (a.origen === 'bandeja' && lugarLibre(estado, objeto, a.pieza, o.x, o.y)) || a.pieza;
@@ -681,7 +991,7 @@ function dibujarArrastre(objeto, estado, T) {
 	ctx.shadowColor = 'rgba(59,42,20,.35)';
 	ctx.shadowBlur = 12;
 	ctx.shadowOffsetY = 8;
-	dibujo.dibujarPieza(ctx, objeto, pieza);
+	dibujo.dibujarPieza(ctx, objeto, pieza, estado.piezas[pieza.id]);
 	ctx.shadowColor = 'transparent';
 	dibujarMugre(ctx, estado, objeto, pieza, true);
 	ctx.restore();
@@ -702,9 +1012,14 @@ function dibujarBandeja(objeto, estado) {
 		ctx.fillStyle = '#9a8468';
 		ctx.font = '700 13px Nunito, system-ui, sans-serif';
 		ctx.textAlign = 'center';
-		ctx.fillText(quitables(objeto) ? 'Bandeja: con «Desarmar», arrastrá piezas acá' : 'Este objeto no se desarma', bandeja.x + bandeja.ancho / 2, bandeja.y + bandeja.alto / 2 + 5);
+		const vacia = objeto.pila ? 'Bandeja: tocá la pila sucia para tomar una pieza' : quitables(objeto) ? 'Bandeja: con «Desarmar», arrastrá piezas acá' : 'Este objeto no se desarma';
+		ctx.fillText(vacia, bandeja.x + bandeja.ancho / 2, bandeja.y + bandeja.alto / 2 + 5);
 	}
 	for (const cas of casillas) {
+		if (cas.repuesto) {
+			dibujarCasillaRepuesto(cas);
+			continue;
+		}
 		const enMano = juego.arrastre?.pieza === cas.pieza.id && juego.arrastre.movido && !juego.suelta;
 		if (enMano && cas.cantidad === 1) continue;
 		ctx.fillStyle = juego.suelta === cas.pieza.id ? '#fff3c4' : '#fffaf2';
@@ -718,15 +1033,92 @@ function dibujarBandeja(objeto, estado) {
 		ctx.save();
 		ctx.translate(cas.x + cas.ancho / 2 - (c.x + c.ancho / 2) * s, cas.y + cas.alto / 2 - (c.y + c.alto / 2) * s);
 		ctx.scale(s, s);
-		dibujo.dibujarPieza(ctx, objeto, cas.pieza);
+		dibujo.dibujarPieza(ctx, objeto, cas.pieza, estado.piezas[cas.pieza.id]);
 		dibujarMugre(ctx, estado, objeto, cas.pieza, true);
 		ctx.restore();
+		const rota = arreglos.actual(estado, objeto, cas.pieza.id);
+		if (rota && arreglos.falta(partida, rota)) dibujo.candado(ctx, cas.x + cas.ancho - 10, cas.y + 14, 0.8);
 		const quedan = cas.cantidad - (enMano ? 1 : 0);
 		if (quedan > 1) {
 			ctx.fillStyle = dibujo.CONTORNO;
 			ctx.font = '800 12px Nunito, system-ui, sans-serif';
 			ctx.textAlign = 'right';
 			ctx.fillText(`×${quedan}`, cas.x + cas.ancho - 3, cas.y + cas.alto - 4);
+		}
+	}
+	ctx.restore();
+}
+
+function dibujarCasillaRepuesto(cas) {
+	ctx.fillStyle = '#fffaf2';
+	ctx.strokeStyle = dibujo.CONTORNO;
+	ctx.lineWidth = 2;
+	ctx.beginPath();
+	ctx.roundRect(cas.x, cas.y, cas.ancho, cas.alto, 10);
+	ctx.fill();
+	ctx.stroke();
+	const lado = Math.min(cas.ancho, cas.alto) - 12;
+	if (!(juego.arrastre?.repuesto && juego.arrastre.movido)) ctx.drawImage(icono(cas.repuesto), cas.x + (cas.ancho - lado) / 2, cas.y + 4, lado, lado);
+	if (!cas.cantidad) dibujo.candado(ctx, cas.x + cas.ancho - 10, cas.y + 14, 0.8);
+	ctx.fillStyle = dibujo.CONTORNO;
+	ctx.font = '800 12px Nunito, system-ui, sans-serif';
+	ctx.textAlign = 'right';
+	ctx.fillText(`×${cas.cantidad}`, cas.x + cas.ancho - 3, cas.y + cas.alto - 4);
+}
+
+// Las marcas de los arreglos que faltan: aro de vueltas o de segundos, la línea para el pegamento y los candados
+function dibujarArreglos(objeto, estado, T) {
+	for (const a of arreglos.pendientes(estado, objeto)) {
+		const pieza = objeto.piezas.find((p) => p.id === a.pieza);
+		if (a.paso === 'trazar' && pieza.debajoDe && montada(estado, pieza.debajoDe)) continue;
+		if ((a.paso === 'apretar' || a.paso === 'sacar') && !montada(estado, a.pieza)) continue;
+		if (a.paso === 'poner' && a.def.tipo !== 'dar_cuerda') continue;
+		const z = zonaDeArreglo(objeto, a);
+		const c = centro(z);
+		const w = desdeObjeto(T, c.x, c.y);
+		const r = Math.max(16, (Math.max(caja(z).ancho, caja(z).alto) / 2) * T.s + 5);
+		if (arreglos.falta(partida, a)) {
+			if (r > 30) dibujo.candado(ctx, w.x, w.y, 1.2);
+			else dibujo.candado(ctx, w.x + r * 0.7, w.y - r * 0.7, 0.8);
+			continue;
+		}
+		const late = particulas.pocoMovimiento() ? 0 : Math.sin(juego.t * 5) * 1.5;
+		if (a.paso === 'girar') {
+			const enCurso = juego.gesto?.tipo === 'girar' && juego.gesto.pieza === a.pieza ? fraccionDeVuelta(juego.gesto.giro) : 0;
+			dibujo.aro(ctx, w.x, w.y, r + late, (a.estado.avance + enCurso) / a.def.vueltas);
+		} else if (a.paso === 'apretar') {
+			const s = juego.gesto?.tipo === 'apretar' && juego.gesto.pieza === a.pieza ? juego.gesto.segundos : 0;
+			dibujo.aro(ctx, w.x, w.y, r + late, s / a.def.segundos, '#f49ac1');
+		} else if (a.paso === 'trazar' || a.paso === 'poner') {
+			ctx.save();
+			ctx.translate(T.ox, T.oy);
+			ctx.scale(T.s, T.s);
+			ctx.setLineDash([4, 3]);
+			ctx.strokeStyle = a.paso === 'trazar' ? '#f6c90e' : '#3fae4a';
+			ctx.lineWidth = 2 / T.s;
+			dibujo.trazarForma(ctx, z);
+			ctx.stroke();
+			ctx.restore();
+		}
+	}
+	// La línea de pegamento que se va trazando, y la base ya pegada hasta que la pieza queda firme
+	const pegada = arreglos.pendientes(estado, objeto).find((a) => a.def.tipo === 'pegar' && a.paso !== 'trazar');
+	ctx.save();
+	ctx.translate(T.ox, T.oy);
+	ctx.scale(T.s, T.s);
+	ctx.fillStyle = 'rgba(255,250,220,.9)';
+	ctx.strokeStyle = 'rgba(200,170,60,.8)';
+	if (pegada && !montada(estado, pegada.pieza)) {
+		const f = caja(pegada.def.zona);
+		ctx.beginPath();
+		ctx.roundRect(f.x + 4, f.y + f.alto / 2 - 2, f.ancho - 8, 4, 2);
+		ctx.fill();
+		ctx.stroke();
+	} else if (juego.gesto?.tipo === 'trazar') {
+		for (const [x, y] of juego.gesto.linea.puntos) {
+			ctx.beginPath();
+			ctx.arc(x, y, 2.4, 0, Math.PI * 2);
+			ctx.fill();
 		}
 	}
 	ctx.restore();
@@ -745,6 +1137,7 @@ function dibujarTaller() {
 	const medio = desdeObjeto(T, base.x + base.ancho / 2, base.y + base.alto / 2);
 	dibujo.banco(ctx, medio.x, medio.y, Math.max(LIENZO.ancho * 1.06, base.ancho * T.s * 1.25), base.alto * T.s * 1.45);
 	dibujarObjeto(ctx, objeto, estado, T, { suelta: juego.suelta, arrastrando: juego.arrastre?.origen === 'objeto' && juego.arrastre.movido ? juego.arrastre.pieza : null });
+	if (!juego.suelta && encargo().fase === 'limpiando') dibujarArreglos(objeto, estado, T);
 	const frotaAhora = Boolean(juego.frotando && juego.puntero);
 	const anchoGarras = LIENZO.ancho * GARRAS.ancho;
 	const reposo = dibujo.garrasEnReposo(anchoGarras, z.bandeja.y + 24);
@@ -765,7 +1158,7 @@ function dibujarTaller() {
 	ctx.font = '700 13px Nunito, system-ui, sans-serif';
 	ctx.fillStyle = '#6b5a44';
 	ctx.fillText(`de ${nombreCliente(encargo().cliente)}`, 16, z.hud + 40);
-	dibujo.frasco(ctx, z.frasco.x, z.frasco.y, z.frasco.ancho, z.frasco.alto, progreso(estado, objeto), juego.t, burbujasFrasco);
+	dibujo.frasco(ctx, z.frasco.x, z.frasco.y, z.frasco.ancho, z.frasco.alto, arreglos.avanceTotal(estado, objeto), juego.t, burbujasFrasco);
 	dibujarBandeja(objeto, estado);
 	dibujarArrastre(objeto, estado, T);
 	if (encargo().fase === 'limpiando' && !juego.arrastre) {
@@ -790,7 +1183,16 @@ function escenaMostrador() {
 	const cx = 290 + (1 - juego.llegada) * 120 + salida * 120;
 	dibujo.cliente(ctx, encargo()?.cliente ?? juego.cobro?.cliente, cx, piso + 90, 170, juego.t);
 	const objeto = objetoPorId(encargo()?.objeto ?? juego.cobro?.objeto);
-	if (objeto?.piezas) {
+	// La vajilla llega en las manos del cliente, en la pila sucia, y se va en la pila limpia
+	if (objeto?.pila) {
+		const manos = { x: cx - 6, y: piso + 90 - 170 * 0.22 };
+		if (juego.escena === 'cobro') dibujo.pilaDeVajilla(ctx, objeto, objeto.piezas.map((p) => p.id), manos.x, manos.y, 92);
+		else {
+			const img = imagen(`${objeto.pila.dibujo}_1`);
+			if (img) ctx.drawImage(img, manos.x - 55, manos.y - (110 * img.height) / img.width, 110, (110 * img.height) / img.width);
+			else dibujo.pilaDeVajilla(ctx, objeto, objeto.pila.orden, manos.x, manos.y, 92, { sucia: true });
+		}
+	} else if (objeto?.piezas) {
 		const s = Math.min(110 / objeto.ancho, 80 / objeto.alto);
 		const T = { s, ox: (adentro ? ADENTRO.objeto : 150) - (objeto.ancho * s) / 2 + salida * 180, oy: piso - objeto.alto * s + 4 };
 		if (juego.escena === 'cobro') {
@@ -802,7 +1204,7 @@ function escenaMostrador() {
 				dibujo.brillo(ctx, p, juego.t, 1);
 			}
 			ctx.restore();
-		} else if (juego.llegada >= 1) dibujarObjeto(ctx, objeto, encargo().limpieza, T);
+		} else if (juego.llegada >= 1 && encargo()) dibujarObjeto(ctx, objeto, encargo().limpieza, T);
 	}
 }
 
@@ -877,6 +1279,7 @@ function cuadro(ahora) {
 	}
 	if (juego.escena === 'cobro') avanzarCobro();
 	if (juego.escena === 'taller' && juego.frotando && juego.puntero && encargo()?.fase === 'limpiando') frotar(dt);
+	if (juego.escena === 'taller') entrada.seguir();
 	particulas.avanzar(dt);
 	if (performance.now() > avisoHasta) $('aviso').hidden = true;
 	guardadoHace += dt;
@@ -906,6 +1309,14 @@ $('b-perfumar').addEventListener('click', () => {
 	avisar('¡Qué rico olor! +1 piedra');
 });
 $('b-siguiente').addEventListener('click', siguienteCliente);
+$('b-apartar').addEventListener('click', () => {
+	if (!apartar(partida)) return;
+	cortarGesto();
+	sonido.tocar('pieza');
+	guardarYa();
+	siguienteCliente();
+	avisar('Lo guardamos para después: vuelve cuando tengas lo que falta.', 3000);
+});
 $('b-cobro-tienda').addEventListener('click', () => abrirPanel('p-tienda'));
 $('b-inicio-tienda').addEventListener('click', () => abrirPanel('p-tienda'));
 $('b-estanteria').addEventListener('click', () => ($('p-estanteria').hidden ? abrirPanel('p-estanteria') : cerrarPanel()));
@@ -942,6 +1353,7 @@ window.addEventListener('keydown', (e) => {
 	if (!DEBUG) return;
 	if (e.key === 'l' && encargo()?.fase === 'limpiando') {
 		limpiarTodo(encargo().limpieza);
+		for (const p of Object.values(encargo().limpieza.piezas)) Object.assign(p, { montada: true, arreglos: [], rota: false }, 'enPila' in p ? { enPila: false } : {});
 		marcarTodo();
 		despuesDeCambio();
 	}

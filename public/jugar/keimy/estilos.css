@@ -179,6 +179,20 @@ h2 { font-size: 28px; }
 	font-size: 15px;
 }
 
+/* Debajo del frasco: a la izquierda están el nombre del objeto y su dueño */
+.boton.apartar {
+	position: absolute;
+	right: 10px;
+	top: calc(max(8px, env(safe-area-inset-top)) + 150px);
+	z-index: 2;
+	min-height: 34px;
+	padding: 4px 10px;
+	font-size: 13px;
+}
+
+/* Lo que dice el cliente en el taller: globito con el borde de su color */
+.aviso.del-cliente { border-color: var(--color-cliente, var(--contorno)); box-shadow: 0 4px 0 var(--color-cliente, var(--contorno)); }
+
 .aviso {
 	position: absolute;
 	left: 50%;
