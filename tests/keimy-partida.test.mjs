@@ -8,11 +8,12 @@ import { sacar } from '../public/jugar/keimy/piezas.js';
 import { comprar, sumarPiedras } from '../public/jugar/keimy/tienda.js';
 import { objetoPorId } from '../public/jugar/keimy/catalogo.js';
 
-// Atiende el próximo encargo dejándolo limpio (sirve para el teclado, que no tiene arreglos)
+// Atiende el próximo encargo y lo deja terminado de un saque: limpio, armado y arreglado
 function atender(partida) {
 	const e = nuevoEncargo(partida);
 	empezarLimpieza(partida);
 	limpiarTodo(e.limpieza);
+	for (const p of Object.values(e.limpieza.piezas)) Object.assign(p, { montada: true, arreglos: [], rota: false });
 	assert.equal(revisar(partida), 'reluciente');
 	return entregar(partida, '2026-12-17');
 }

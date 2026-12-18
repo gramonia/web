@@ -1,14 +1,19 @@
 // Clientes y objetos del taller. Las coordenadas de piezas y manchas son del lienzo de cada objeto
-// (`ancho` × `alto`), el mismo de sus dibujos: `img/objetos/<objeto>_<pieza>.webp` y `..._mugre.webp`.
+// (`ancho` × `alto`), el mismo de sus dibujos: `img/objetos/<dibujos>_<pieza>.webp` y `..._mugre.webp` (`dibujos` es
+// el prefijo de los archivos; si no está, el `id` del objeto). Objeto: `soloLimpias` (una pieza encastra recién limpia
+// y seca, como en el escurridor), `final` (lo que pasa al quedar reluciente) y `avisoTela` (lo que dice el cliente
+// si se usa algo que no sirve sobre su tela).
 //
 // Pieza: `forma`, `color`, `estilo` (detalles del dibujo provisorio), `quitable`, `debajoDe` (otra pieza que la tapa:
 // no se ve ni se alcanza hasta sacar esa) y `manchas`. Otros nombres de dibujo: `imagen` y `imagenMugre` (del lienzo
 // entero) o `dibujo` (solo la pieza, estirada por el medio). Las piezas con el mismo `grupo` son intercambiables.
-// `sonido`: el que hace al encastrar y al apretarla con el dedo (si no, `clic` al encastrar).
-// Para los arreglos (segunda etapa de desarrollo) una pieza puede traer `rota: true` y
-// `arreglos: ['tornilloFlojo', 'teclaFaltante', 'rayon', 'lenteRayado']`.
-// Mancha: `mugre` (ver MUGRES en config.js), `forma` y, si hace falta, `capas`, `debajoDe` e `intensidad` (de 0 a 1:
-// qué tan tapada se ve la pieza con la mugre entera).
+// `sonido`: el que hace al encastrar y al apretarla con el dedo (si no, `clic` al encastrar). `empiezaSuelta`: arranca
+// en la bandeja (la pila de platos, la bailarina despegada). `tela`: el tipo de tela (ver TELAS en config.js).
+// `etiqueta`: el nombre que se escribe sobre la figura provisoria mientras no hay dibujo.
+// Pieza rota: `rota: true` y sus `arreglos` (ver arreglos.js): { id, tipo, herramienta, repuesto, vueltas, segundos,
+// largo, zona }. Su dibujo roto es `<dibujos>_<pieza>_rota.webp`.
+// Mancha: `mugre` (ver MUGRES en config.js), `forma` y, si hace falta, `capas`, `debajoDe`, `alFinal` (aparece cuando
+// el resto de la pieza está limpio: lo mojado) e `intensidad` (de 0 a 1: qué tan tapada se ve la pieza con la mugre entera).
 //
 // Formas: { tipo: 'rect', x, y, ancho, alto, radio }, { tipo: 'elipse', x, y, rx, ry } (x, y = centro),
 // { tipo: 'marco', x, y, ancho, alto, radio, borde } (un rectángulo con hueco) y { tipo: 'puntos', puntos: [[x, y, r]…] }.
@@ -20,13 +25,14 @@ export const CLIENTES = {
 	papa: { nombre: 'Papá', imagen: '/img/personajes/papa.webp', color: '#4fb8ec' },
 	anita: { nombre: 'Anita', imagen: '/img/personajes/anita.webp', color: '#f49ac1' },
 	lobo: { nombre: 'el Lobo', imagen: '/img/personajes/lobo.webp', color: '#8d8f99' },
-	dragones: { nombre: 'los dragones', imagen: '/img/personajes/dragones.webp', color: '#3fae4a' },
-	sirenhadas: { nombre: 'las SirenHadas', imagen: '/img/personajes/sirenhadas.webp', color: '#4fb8ec' },
-	hadas: { nombre: 'las Hadas', color: '#f3a6ff' },
+	dragones: { nombre: 'los dragones', imagen: '/img/personajes/dragones.webp', color: '#3fae4a', plural: true },
+	sirenhadas: { nombre: 'las SirenHadas', imagen: '/img/personajes/sirenhadas.webp', color: '#4fb8ec', plural: true },
+	hadas: { nombre: 'las Hadas', color: '#f3a6ff', plural: true },
 	cleo: { nombre: 'Cleo', imagen: '/img/personajes/cleo.webp', color: '#f3842a' },
 	leon: { nombre: 'León', color: '#e0a339' },
 	hadaMadrina: { nombre: 'el Hada Madrina', imagen: '/img/personajes/hada_madrina.webp', color: '#a347c9' },
 	gobi: { nombre: 'Gobi', imagen: '/img/personajes/gobi.webp', color: '#8a6a45' },
+	pasteleros: { nombre: 'Vaca y Toro', color: '#f6b3c8', plural: true },
 };
 
 const rect = (x, y, ancho, alto, radio = 0) => ({ tipo: 'rect', x, y, ancho, alto, radio });
@@ -105,32 +111,54 @@ const teclado = {
 	],
 };
 
+const tornillo = (n, x, y) => ({
+	id: `tornillo${n}`,
+	nombre: 'Tornillo',
+	forma: elipse(x, y, 6, 6),
+	color: '#c9ccd4',
+	estilo: 'tornillo',
+	rota: true,
+	arreglos: [{ id: 'tornillosFlojos', tipo: 'atornillar', herramienta: 'destornillador', vueltas: 3 }],
+	manchas: [],
+});
+
 const telefono = {
 	id: 'telefono',
-	nombre: 'Teléfono',
+	dibujos: 'celular',
+	nombre: 'Celular',
 	cliente: 'papa',
-	pedido: 'Keimy, el teléfono quedó todo pegajoso de mermelada de frutillas.',
+	pedido: 'Keimy, el celular quedó pegajoso de mermelada de frutillas. ¡Y se me cayó! Tiene la pantalla rajada y los tornillos flojos.',
 	etapa: 1,
 	jugable: true,
 	ancho: 180,
 	alto: 300,
+	final: { sonido: 'pantalla_pling', efecto: 'pantalla', pieza: 'pantalla' },
 	piezas: [
 		{
 			id: 'tapa',
-			nombre: 'Tapa',
+			nombre: 'Tapa de atrás',
 			forma: rect(10, 8, 160, 284, 26),
 			color: '#4a5568',
 			manchas: [
 				{ id: 'tierraArriba', mugre: 'tierra', debajoDe: 'funda', forma: rect(12, 10, 156, 14, 8) },
 				{ id: 'tierraAbajo', mugre: 'tierra', debajoDe: 'funda', forma: rect(12, 276, 156, 14, 8) },
+				{ id: 'mermeladaTapa', mugre: 'pegajosa', forma: elipse(90, 272, 30, 9) },
 			],
 		},
+		tornillo(1, 30, 25),
+		tornillo(2, 150, 25),
+		tornillo(3, 30, 272),
+		tornillo(4, 150, 272),
 		{
 			id: 'pantalla',
 			nombre: 'Pantalla',
 			forma: rect(26, 34, 128, 226, 10),
 			color: '#1b2a3a',
 			estilo: 'pantalla',
+			quitable: true,
+			sonido: 'pieza_encastra',
+			rota: true,
+			arreglos: [{ id: 'pantallaRajada', tipo: 'reemplazar', repuesto: 'pantallaRepuesto' }],
 			manchas: [
 				{ id: 'mermelada', mugre: 'pegajosa', forma: elipse(70, 110, 36, 28) },
 				{ id: 'mermelada2', mugre: 'pegajosa', forma: elipse(118, 200, 26, 34) },
@@ -151,15 +179,19 @@ const telefono = {
 	],
 };
 
+// La llave de cuerda de la cajita: ahí se pone la cuerda nueva y se gira
+const LLAVE = elipse(190, 108, 14, 14);
+
 const cajita = {
 	id: 'cajita',
 	nombre: 'Cajita de música',
 	cliente: 'anita',
-	pedido: 'La bailarina no se ve de tanta cera de velas. ¡Y hay telarañas!',
+	pedido: 'La bailarina se despegó y la cuerda se cortó. ¡Y está llena de cera de velas y telarañas!',
 	etapa: 1,
 	jugable: true,
 	ancho: 260,
 	alto: 220,
+	final: { sonido: 'cajita_melodia', efecto: 'cajita' },
 	piezas: [
 		{
 			id: 'mecanismo',
@@ -167,6 +199,8 @@ const cajita = {
 			forma: rect(22, 70, 216, 146, 12),
 			color: '#c98b5a',
 			estilo: 'cajita',
+			rota: true,
+			arreglos: [{ id: 'cuerdaCortada', tipo: 'dar_cuerda', repuesto: 'cuerdaRepuesto', vueltas: 3, zona: LLAVE }],
 			manchas: [
 				{ id: 'ceraFrente', mugre: 'cera', forma: puntos([70, 150, 16], [96, 176, 12], [180, 160, 18], [200, 190, 11]) },
 				{ id: 'telaranaRincon', mugre: 'telarana', forma: elipse(40, 196, 20, 18) },
@@ -180,7 +214,11 @@ const cajita = {
 			color: '#f7b2cf',
 			estilo: 'bailarina',
 			quitable: true,
+			empiezaSuelta: true,
 			debajoDe: 'tapa',
+			sonido: 'pieza_encastra',
+			rota: true,
+			arreglos: [{ id: 'bailarinaDespegada', tipo: 'pegar', herramienta: 'pegamento', largo: 36, segundos: 1, zona: rect(104, 72, 52, 12, 4) }],
 			manchas: [{ id: 'ceraBailarina', mugre: 'cera', forma: elipse(130, 50, 16, 18) }],
 		},
 		{
@@ -198,6 +236,82 @@ const cajita = {
 	],
 };
 
+// Cada pieza del set se lava por separado, se seca con el repasador (lo mojado aparece al terminar la mugre) y se
+// deja en el escurridor
+const vajilla = (id, etiqueta, forma, estilo, manchas) => ({
+	id,
+	nombre: etiqueta,
+	etiqueta,
+	forma,
+	color: '#fffdf8',
+	estilo,
+	empiezaSuelta: true,
+	sonido: 'loza_clinc',
+	manchas: [...manchas, { id: 'mojado', mugre: 'mojado', alFinal: true, forma }],
+});
+
+const platos = {
+	id: 'platos',
+	nombre: 'Set de platos y cubiertos',
+	cliente: 'pasteleros',
+	pedido: '¡Hicimos una torta de crema y dulce de leche! ¿Nos lavás los platos? Quedó todo pegoteado y con migas.',
+	etapa: 1,
+	jugable: true,
+	ancho: 310,
+	alto: 200,
+	soloLimpias: true,
+	piezas: [
+		{ id: 'escurridor', nombre: 'Escurridor', forma: rect(4, 118, 302, 78, 10), color: '#9fd3e6', estilo: 'escurridor', manchas: [] },
+		vajilla('platoPlayo', 'Plato playo', elipse(62, 96, 54, 54), 'plato', [
+			{ id: 'grasa', mugre: 'grasa', forma: elipse(52, 88, 32, 24) },
+			{ id: 'migas', mugre: 'migas', forma: puntos([80, 120, 10], [40, 120, 8], [90, 70, 9]) },
+		]),
+		vajilla('platoHondo', 'Plato hondo', elipse(152, 100, 46, 46), 'plato', [
+			{ id: 'grasa', mugre: 'grasa', forma: elipse(146, 108, 26, 18) },
+			{ id: 'dulce', mugre: 'pegajosa', forma: elipse(164, 84, 16, 12) },
+		]),
+		vajilla('taza', 'Taza', rect(200, 84, 52, 50, 12), 'taza', [
+			{ id: 'crema', mugre: 'pegajosa', forma: rect(204, 88, 44, 14, 6) },
+			{ id: 'migas', mugre: 'migas', forma: puntos([216, 120, 7], [236, 114, 6]) },
+		]),
+		vajilla('tenedor', 'Tenedor', rect(258, 30, 12, 110, 5), 'cubierto', [
+			{ id: 'migas', mugre: 'migas', forma: rect(258, 30, 12, 34, 5) },
+			{ id: 'crema', mugre: 'pegajosa', forma: rect(258, 64, 12, 20, 5) },
+		]),
+		vajilla('cuchara', 'Cuchara', rect(274, 30, 12, 110, 5), 'cubierto', [{ id: 'crema', mugre: 'pegajosa', forma: rect(274, 30, 12, 40, 5) }]),
+		vajilla('cuchillo', 'Cuchillo de untar', rect(290, 30, 12, 110, 4), 'cubierto', [{ id: 'dulce', mugre: 'pegajosa', forma: rect(290, 40, 12, 50, 4) }]),
+	],
+};
+
+// Una caperuza vieja de la colección de Gobi, el más chiquito de los Lobos guardianes: roja con lunares, encontrada
+// en el bosque. Tela delicada: solo el dedo, el trapo y los dos productos especiales del Lobo.
+const caperuza = {
+	id: 'caperuza',
+	nombre: 'Caperuza vieja',
+	cliente: 'gobi',
+	pedido: 'Es de mi colección: la encontré en el bosque. En Gramonia nadie toca una caperuza ajena sin permiso… ¡pero yo te doy permiso!',
+	etapa: 1,
+	jugable: true,
+	ancho: 240,
+	alto: 260,
+	avisoTela: '¡Con cuidado, que es una caperuza!',
+	piezas: [
+		{
+			id: 'caperuza',
+			nombre: 'Caperuza',
+			forma: rect(20, 16, 200, 236, 70),
+			color: '#d63a3a',
+			estilo: 'caperuza',
+			tela: 'delicada',
+			manchas: [
+				{ id: 'destenido', mugre: 'destenido', forma: elipse(124, 120, 74, 62), intensidad: 0.85 },
+				{ id: 'barro', mugre: 'barro', forma: puntos([70, 206, 26], [150, 216, 24], [112, 184, 18]) },
+				{ id: 'hojas', mugre: 'hojas', forma: puntos([62, 82, 14], [172, 100, 16], [130, 54, 12]) },
+			],
+		},
+	],
+};
+
 // Cargados como datos: todavía no se juegan
 const proximamente = (id, nombre, cliente, etapa, piezas) => ({ id, nombre, cliente, etapa, jugable: false, piezasPrevistas: piezas });
 
@@ -205,6 +319,8 @@ export const OBJETOS = [
 	teclado,
 	telefono,
 	cajita,
+	platos,
+	caperuza,
 	proximamente('anteojos', 'Anteojos', 'lobo', 1, ['marco', 'lentes']),
 	proximamente('gema', 'Gema', 'dragones', 1, []),
 	proximamente('caracola', 'Caracola', 'sirenhadas', 1, []),
@@ -212,7 +328,6 @@ export const OBJETOS = [
 	proximamente('campanita', 'Campanita', 'cleo', 1, ['campana', 'badajo']),
 	proximamente('alfombra', 'Alfombra', 'leon', 2, []),
 	proximamente('cuadroArbol', 'Cuadro del Árbol Mágico', 'hadaMadrina', 2, ['marco', 'vidrio', 'lamina']),
-	proximamente('caperuza', 'Caperuza vieja', 'gobi', 2, []),
 	// Dueños de los vehículos todavía sin definir (salvo el auto de Papá)
 	proximamente('auto', 'Auto', 'papa', 3, ['carroceria', 'ruedas', 'espejos']),
 	proximamente('carritoHelados', 'Carrito de helados', null, 3, ['carroceria', 'ruedas']),

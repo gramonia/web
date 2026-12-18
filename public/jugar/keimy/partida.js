@@ -83,18 +83,32 @@ export function elegirObjeto(partida) {
 	return null;
 }
 
-// Lo más barato que vende el Lobo y hace falta: primero para el encargo de ahora y los guardados, después para un
-// objeto nuevo. El consejo del Lobo.
+const precio = (id) => PRODUCTOS.find((p) => p.id === id).precio;
+
+// Lo que sale terminar un objeto: por cada necesidad, lo más barato que la resuelve
+function costo(partida, lista) {
+	let total = 0;
+	for (const n of lista) {
+		const opciones = n.opciones.filter((id) => aLaVenta(partida, id));
+		if (!opciones.length) return Infinity;
+		total += Math.min(...opciones.map(precio)) * (n.cantidad ?? 1);
+	}
+	return total;
+}
+
+// El consejo del Lobo: lo más barato que le falta al objeto más barato de terminar. Primero cuentan el encargo de
+// ahora y los guardados; si no les falta nada, los objetos que todavía no están en la estantería.
 export function productoQueFalta(partida) {
-	const empezados = [partida.encargo, ...partida.pendientes].filter(Boolean);
-	const grupos = [
-		empezados.flatMap((e) => necesidades(partida, objetoPorId(e.objeto), e.limpieza)),
-		jugables(partida).filter((o) => !enEstanteria(partida, o.id) && !empezados.some((e) => e.objeto === o.id)).flatMap((o) => necesidades(partida, o)),
-	];
-	for (const lista of grupos) {
-		const ids = new Set(lista.flatMap((n) => n.opciones).filter((id) => aLaVenta(partida, id)));
-		const p = PRODUCTOS.filter((x) => ids.has(x.id)).sort((a, b) => a.precio - b.precio)[0];
-		if (p) return { id: p.id, nombre: nombreDeProducto(p), precio: p.precio };
+	const empezados = [partida.encargo, ...partida.pendientes].filter(Boolean).map((e) => necesidades(partida, objetoPorId(e.objeto), e.limpieza));
+	const nuevos = jugables(partida)
+		.filter((o) => !enEstanteria(partida, o.id) && ![partida.encargo, ...partida.pendientes].some((e) => e?.objeto === o.id))
+		.map((o) => necesidades(partida, o));
+	for (const grupo of [empezados, nuevos]) {
+		const lista = grupo.filter((n) => n.length && costo(partida, n) < Infinity).sort((a, b) => costo(partida, a) - costo(partida, b))[0];
+		if (!lista) continue;
+		const ids = lista.flatMap((n) => n.opciones).filter((id) => aLaVenta(partida, id));
+		const p = PRODUCTOS.filter((x) => ids.includes(x.id)).sort((a, b) => a.precio - b.precio)[0];
+		return { id: p.id, nombre: nombreDeProducto(p), precio: p.precio };
 	}
 	return null;
 }

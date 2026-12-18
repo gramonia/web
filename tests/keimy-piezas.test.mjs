@@ -12,30 +12,29 @@ const teclado = objetoPorId('teclado');
 
 test('las piezas fijas no se sacan', () => {
 	const e = nuevaLimpieza(telefono);
-	assert.equal(puedeSacar(e, telefono, 'pantalla').motivo, 'fija');
+	assert.equal(puedeSacar(e, telefono, 'tapa').motivo, 'fija');
+	assert.equal(puedeSacar(e, telefono, 'tornillo1').motivo, 'fija');
 	assert.ok(sacar(e, telefono, 'funda').ok);
 	assert.deepEqual(sueltas(e, telefono).map((p) => p.id), ['funda']);
 	assert.equal(armado(e, telefono), false);
 });
 
-test('la bailarina no se ve ni se saca con la tapa puesta', () => {
+test('la bailarina despegada arranca en la bandeja y no se ve con la tapa puesta', () => {
 	const e = nuevaLimpieza(cajita);
+	assert.deepEqual(sueltas(e, cajita).map((p) => p.id), ['bailarina']);
 	assert.equal(visible(e, cajita, 'bailarina'), false);
-	assert.equal(puedeSacar(e, cajita, 'bailarina').motivo, 'tapada');
-	sacar(e, cajita, 'tapa');
-	assert.equal(visible(e, cajita, 'bailarina'), true);
-	assert.ok(sacar(e, cajita, 'bailarina').ok);
+	assert.equal(puedeSacar(e, cajita, 'tapa').ok, true);
 });
 
-test('lo de adentro se pone primero: la tapa no cierra sin la bailarina', () => {
+test('lo de adentro se pone primero: la tapa no cierra sin la bailarina, ni con la bailarina sin pegar', () => {
 	const e = nuevaLimpieza(cajita);
 	sacar(e, cajita, 'tapa');
-	sacar(e, cajita, 'bailarina');
-	const r = encastrar(e, cajita, 'tapa');
-	assert.equal(r.ok, false);
-	assert.equal(r.antes, 'bailarina');
-	assert.ok(encastrar(e, cajita, 'bailarina').ok);
+	assert.equal(encastrar(e, cajita, 'tapa').antes, 'bailarina');
+	e.piezas.bailarina.montada = true;
+	assert.equal(encastrar(e, cajita, 'tapa').antes, 'bailarina');
+	e.piezas.bailarina.arreglos = [];
 	assert.ok(encastrar(e, cajita, 'tapa').ok);
+	assert.equal(visible(e, cajita, 'bailarina'), false);
 	assert.equal(armado(e, cajita), true);
 });
 
