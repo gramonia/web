@@ -16,6 +16,7 @@ Los nombres usan los `id` de `catalogo.js` y `config.js` (por eso algunos van en
 
 - `keimy_quieto` y `keimy_saluda` (o cuadros), o un solo `keimy.webp`: Keimy entero, con los pies abajo de todo.
 - `garras_01.webp`…: las dos garras en primera persona, abajo de la pantalla (lienzo apaisado, se dibuja a lo ancho).
+  Salen de `temp/garritas.gif` con `node scripts/sprites-keimy.mjs garras` (un webp por cuadro).
   Se animan mientras se frota (10 cuadros por segundo, `GARRAS` en `config.js`) y quedan en el primer cuadro si no.
   Con ellas, la herramienta va sola, sin la patita provisoria.
 - `garra_izquierda.webp`: si no están las garras, la garra que sostiene el objeto.

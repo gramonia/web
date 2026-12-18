@@ -321,7 +321,7 @@ async function keimy() {
 }
 
 async function garras() {
-	const gif = sharp(path.join(maestros, 'garras_animadas.gif'), { animated: true });
+	const gif = sharp(path.join(maestrosFondos, 'garritas.gif'), { animated: true });
 	const { pages, pageHeight } = await gif.metadata();
 	const { data, info } = await gif.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
 	const tam = info.width * pageHeight * 4;
@@ -330,7 +330,11 @@ async function garras() {
 	for (const f of await readdir(dir).catch(() => [])) if (/^garras_\d+\.webp$/.test(f)) await rm(path.join(dir, f));
 	for (let p = 0; p < pages; p++) {
 		const cuadro = { px: Buffer.from(data.subarray(p * tam, (p + 1) * tam)), ancho: info.width, alto: pageHeight };
-		sacarFondo(cuadro, 250);
+		// El fondo es crema (251, 252, 247) y el pelo del brazo, más cálido (azul hasta ~231): 244 los separa
+		sacarFondo(cuadro, 244);
+		// El tramado del GIF deja puntitos sueltos en el fondo: quedan solo las islas grandes (las dos garras)
+		const { etiqueta, islas } = etiquetar(cuadro, 1);
+		for (let k = 0; k < etiqueta.length; k++) if (etiqueta[k] >= 0 && islas[etiqueta[k]].area < 2000) cuadro.px[k * 4 + 3] = 0;
 		const nombre = `personajes/garras_${String(p + 1).padStart(2, '0')}.webp`;
 		await guardar(crudo(cuadro.px, cuadro.ancho, cuadro.alto).resize(MAXIMO.personaje, MAXIMO.personaje, { fit: 'inside', withoutEnlargement: true }), nombre);
 	}
@@ -555,7 +559,7 @@ async function vajilla() {
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
 
 const PASOS = [
-	[garras, ['garras_animadas.gif']],
+	[garras, ['../garritas.gif']],
 	[keimy, ['keimy.jpeg']],
 	[teclado, ['teclado_base.png', 'teclado_sucio.png']],
 	[teclas, TECLAS.map((t) => `${t}.psd`)],
