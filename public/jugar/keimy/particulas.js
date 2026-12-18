@@ -15,7 +15,10 @@ const TIPOS = {
 	escamas: { vida: [0.6, 1], vel: 60, gravedad: 300, tam: [3, 5] },
 	burbujas: { vida: [0.6, 1.2], vel: 30, gravedad: -60, tam: [3, 8] },
 	destellos: { vida: [0.4, 0.8], vel: 80, gravedad: 0, tam: [5, 10] },
+	hojas: { vida: [0.8, 1.3], vel: 50, gravedad: 140, tam: [4, 7] },
+	florcitas: { vida: [0.7, 1.2], vel: 30, gravedad: -50, tam: [3, 6] },
 };
+const COLORES_FLORCITA = ['#f49ac1', '#f6c90e', '#a9c8f0', '#c7a6e8', '#9fd89b'];
 
 export function soltar(tipo, x, y, cantidad = 1, color = null) {
 	const tope = pocoMovimiento() ? PARTICULAS.topeMovimientoReducido : PARTICULAS.tope;
@@ -135,6 +138,32 @@ export function dibujar(ctx) {
 				ctx.fillStyle = p.color ?? '#fff6c4';
 				estrella(ctx, p.x, p.y, p.tam * (0.5 + f * 0.5));
 				break;
+			case 'hojas':
+				ctx.fillStyle = p.color ?? '#8a9a3a';
+				ctx.save();
+				ctx.translate(p.x, p.y);
+				ctx.rotate(p.giro * (1 - f) + Math.sin(f * 12) * 0.6);
+				ctx.beginPath();
+				ctx.ellipse(0, 0, p.tam, p.tam * 0.45, 0, 0, Math.PI * 2);
+				ctx.fill();
+				ctx.restore();
+				break;
+			// La espuma del jabón de pétalos: florcitas de cinco pétalos que suben
+			case 'florcitas': {
+				const color = COLORES_FLORCITA[Math.floor(p.giro * 10 + 40) % COLORES_FLORCITA.length];
+				ctx.fillStyle = color;
+				for (let i = 0; i < 5; i++) {
+					const a = (i * Math.PI * 2) / 5 + p.giro;
+					ctx.beginPath();
+					ctx.arc(p.x + Math.cos(a) * p.tam * 0.55, p.y + Math.sin(a) * p.tam * 0.55, p.tam * 0.45, 0, Math.PI * 2);
+					ctx.fill();
+				}
+				ctx.fillStyle = '#fff6c4';
+				ctx.beginPath();
+				ctx.arc(p.x, p.y, p.tam * 0.3, 0, Math.PI * 2);
+				ctx.fill();
+				break;
+			}
 		}
 	}
 	ctx.globalAlpha = 1;

@@ -32,7 +32,15 @@ Cada pieza en dos archivos del **mismo lienzo que el objeto entero** (el tamaño
   mancha cargada en `catalogo.js`, no se ve.
 
 Una pieza puede pedir otros nombres en `catalogo.js`: `imagen` e `imagenMugre` (mismo lienzo del objeto) o
-`dibujo` (solo la pieza, recortada: se estira a lo ancho por el medio y las puntas quedan como están).
+`dibujo` (solo la pieza, recortada: se estira a lo ancho por el medio y las puntas quedan como están). Con
+`dibujoEntero`, el `dibujo` y su `dibujoMugre` se dibujan enteros en la caja de la pieza (la vajilla).
+
+Si un objeto tiene `dibujos` en `catalogo.js`, sus archivos usan ese prefijo en vez del `id` (el teléfono:
+`celular_*`).
+
+Piezas rotas: `<prefijo>_<pieza>_rota.webp` (mismo lienzo), mientras la pieza tenga arreglos pendientes. Sin ese
+dibujo, lo que se reemplaza se ve rajado y los tornillos flojos con un aro rojo; lo despegado o sin cuerda no se nota
+desde afuera. Mientras no hay dibujo, las piezas con `etiqueta` muestran su nombre encima.
 
 Prototipo:
 
@@ -40,19 +48,33 @@ Prototipo:
   tecla de cada tipo, recortada: `tecla_chica_blanca`, `tecla_chica_color`, `tecla_chica_morada`,
   `tecla_chica_amarilla`, `tecla_media`, `tecla_media_rosada`, `tecla_larga`. Dónde va cada tecla y de qué tipo es:
   `FILAS_DE_TECLAS` en `catalogo.js`.
-- Teléfono (180 × 300): `telefono_tapa`, `telefono_pantalla`, `telefono_funda`
-- Cajita de música (260 × 220): `cajita_mecanismo`, `cajita_bailarina`, `cajita_tapa`
+- Celular de Papá (180 × 300): `celular_tapa`, `celular_pantalla` (y `celular_pantalla_rota`), `celular_funda`,
+  `celular_tornillo1` … `celular_tornillo4`. Al quedar reluciente la pantalla se prende (la dibuja el juego).
+- Cajita de música (260 × 220): `cajita_mecanismo` (con la llave en `LLAVE` de `catalogo.js`), `cajita_bailarina`,
+  `cajita_tapa`. Al quedar reluciente la tapa se abre y la bailarina gira.
+- Caperuza de Gobi (240 × 260): `caperuza_tela`. El desteñido es un gris que pone el juego encima.
+- Set de platos (320 × 200): salen de los maestros de `temp/objetos/` con `node scripts/sprites-keimy.mjs vajilla`
+  (pares limpio/sucio alineados; la mugre es la diferencia entre los dos). Cada pieza recortada y sin fondo:
+  `platos_<pieza>.webp` y `platos_<pieza>_mugre.webp` (`platoPlayo`, `platoHondo`, `taza`, `tenedor`, `cuchillo`,
+  `cucharon`, `cucharita`). La pila sucia, de completa a casi vacía: `platos_pila_1` … `platos_pila_6` (todas con el
+  mismo recorte). Los clientes la traen en las manos (`platos_pila_1`) y se llevan la pila limpia, que arma el juego
+  con las piezas. El script también escribe `../vajilla-manchas.js`, con dónde está la mugre de cada pieza.
 
 ## herramientas/
 
-El cepillo chico (`cepillo.webp`) sale de `temp/objetos/cepillo.png` con `scripts/sprites-keimy.mjs`. Si una
+Salen de los maestros de `temp/objetos/` con `node scripts/sprites-keimy.mjs herramientas`: `cepillo` (cepillo.png),
+`aguaJabon` (fuenton.jpeg), `jabonPetalos` (jabon.jpeg), `repasador` (trapo_limpio.jpeg) y `detergente`
+(desengrasante.jpeg). Si una
 herramienta tiene dibujo y no tiene `interfaz/herramienta_<id>`, su botón y la tienda usan ese mismo dibujo.
 
 `<herramienta>.webp` (quieta, en la garra derecha) y `<herramienta>_usando` (o cuadros) mientras frota. La punta
 que limpia va en el centro de la imagen (64 × 64 del juego).
 
-`dedo`, `trapo`, `cepillo`, `plumero`, `aguaJabon`, `detergente`, `quitamanchas`, `aspiradora`, `cepilloAlfombras`, `pincel`,
-`gamuza`, `manguera`, `canonEspuma`, `secadorGoma`, `ceraLustradora`, `mano`
+`dedo`, `trapo`, `repasador`, `cepillo`, `plumero`, `aguaJabon`, `detergente`, `quitamanchas`, `jabonPetalos`,
+`aguaPozo`, `destornillador`, `pegamento`, `aspiradora`, `cepilloAlfombras`, `pincel`, `gamuza`, `manguera`,
+`canonEspuma`, `secadorGoma`, `ceraLustradora`, `mano`
+
+Repuestos (en la bandeja y en la tienda): `pantallaRepuesto`, `cuerdaRepuesto`.
 
 ## fondos/
 
@@ -78,7 +100,7 @@ Sin esos dibujos, quedan las figuras provisorias:
 ## efectos/
 
 Partículas (o cuadros, que se reproducen en lo que dura cada una): `polvo`, `migas`, `gotas`, `hilos`, `escamas`,
-`burbujas`, `destellos`.
+`burbujas`, `destellos`, `hojas`, `florcitas` (la espuma del jabón de pétalos).
 
 Las migas sueltas también pueden ser dibujos: `miga_1.webp` … `miga_8.webp` (cada partícula elige una; la cantidad
 va en `PARTICULAS.dibujosDeMiga`).

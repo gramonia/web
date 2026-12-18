@@ -2,10 +2,14 @@
 // (así se ve suave, no cuadriculada), y esa máscara se rellena con la textura de la mugre o con el dibujo
 // <objeto>_<pieza>_mugre.webp (o el `imagenMugre` de la pieza) si existe. Solo se vuelve a pintar la pieza que cambió.
 import { CELDA, COLORES_MUGRE, MUGRES } from './config.js';
-import { celdas, capasDe } from './limpieza.js';
+import { celdas, capasDe, aLaVista } from './limpieza.js';
 import { montada } from './piezas.js';
 import { imagen } from './imagenes.js';
 import { trazarForma } from './dibujo.js';
+import { caja } from './formas.js';
+
+// Estas no usan el dibujo de mugre de la pieza: el desteñido es la tela lavada en gris y lo mojado, gotas
+const SIN_DIBUJO = ['destenido', 'mojado'];
 
 const RESOLUCION = 3;
 const capas = new Map(); // `${objeto}/${pieza}` → { lienzo, sucio }
@@ -42,7 +46,36 @@ function textura(mugre) {
 	c.fillRect(0, 0, 96, 96);
 	c.fillStyle = grano;
 	c.strokeStyle = grano;
-	if (mugre === 'telarana') {
+	if (mugre === 'destenido') {
+		// Gris liso: tapa el color de la tela y donde se limpia vuelve el rojo
+	} else if (mugre === 'mojado') {
+		c.fillStyle = 'rgba(255,255,255,0)';
+		c.clearRect(0, 0, 96, 96);
+		for (let i = 0; i < 16; i++) {
+			const x = r() * 96, y = r() * 96, tam = 2.5 + r() * 4;
+			c.globalAlpha = 0.75;
+			c.fillStyle = base;
+			c.beginPath();
+			c.ellipse(x, y, tam * 0.8, tam, 0, 0, Math.PI * 2);
+			c.fill();
+			c.fillStyle = grano;
+			c.beginPath();
+			c.arc(x - tam * 0.3, y - tam * 0.4, tam * 0.3, 0, Math.PI * 2);
+			c.fill();
+		}
+	} else if (mugre === 'hojas') {
+		for (let i = 0; i < 12; i++) {
+			c.globalAlpha = 0.9;
+			c.fillStyle = r() > 0.5 ? base : grano;
+			c.save();
+			c.translate(r() * 96, r() * 96);
+			c.rotate(r() * Math.PI);
+			c.beginPath();
+			c.ellipse(0, 0, 9, 4, 0, 0, Math.PI * 2);
+			c.fill();
+			c.restore();
+		}
+	} else if (mugre === 'telarana') {
 		c.fillStyle = 'rgba(255,255,255,.35)';
 		c.fillRect(0, 0, 96, 96);
 		c.lineWidth = 1.2;
@@ -59,7 +92,7 @@ function textura(mugre) {
 		}
 	} else if (mugre === 'migas') {
 		for (let i = 0; i < 40; i++) c.fillRect(r() * 96, r() * 96, 2 + r() * 4, 2 + r() * 3);
-	} else if (mugre === 'pegajosa' || mugre === 'cera') {
+	} else if (mugre === 'pegajosa' || mugre === 'cera' || mugre === 'grasa') {
 		for (let i = 0; i < 14; i++) {
 			c.globalAlpha = 0.5;
 			c.beginPath();
@@ -99,9 +132,13 @@ function pintar(c, estado, objeto, pieza, suelta) {
 	const m = mascara.getContext('2d');
 	const dot = puntoDifuso();
 	const lado = CELDA * 2.3 * RESOLUCION;
-	const mugrePropia = imagen(pieza.imagenMugre ?? `objetos/${objeto.id}_${pieza.id}_mugre`);
+	// El dibujo de mugre de la pieza: del lienzo entero del objeto, o solo de la pieza (`dibujoMugre`, en su caja)
+	const recortado = pieza.dibujoMugre ? imagen(pieza.dibujoMugre) : null;
+	const mugrePropia = recortado ?? (pieza.dibujoMugre ? null : imagen(pieza.imagenMugre ?? `objetos/${objeto.dibujos ?? objeto.id}_${pieza.id}_mugre`));
+	const enCaja = recortado ? caja(pieza.forma) : { x: 0, y: 0, ancho: objeto.ancho, alto: objeto.alto };
 	for (const mancha of pieza.manchas) {
 		if (!suelta && mancha.debajoDe && montada(estado, mancha.debajoDe)) continue;
+		if (!aLaVista(estado, pieza, mancha)) continue;
 		const quedan = estado.piezas[pieza.id].manchas[mancha.id];
 		if (!quedan.some((n) => n > 0)) continue;
 		m.globalCompositeOperation = 'source-over';
@@ -114,7 +151,7 @@ function pintar(c, estado, objeto, pieza, suelta) {
 		});
 		m.globalAlpha = 1;
 		m.globalCompositeOperation = 'source-in';
-		if (mugrePropia) m.drawImage(mugrePropia, 0, 0, ancho, alto);
+		if (mugrePropia && !SIN_DIBUJO.includes(mancha.mugre)) m.drawImage(mugrePropia, enCaja.x * RESOLUCION, enCaja.y * RESOLUCION, enCaja.ancho * RESOLUCION, enCaja.alto * RESOLUCION);
 		else {
 			m.fillStyle = m.createPattern(textura(mancha.mugre), 'repeat');
 			m.fillRect(0, 0, ancho, alto);
@@ -122,11 +159,18 @@ function pintar(c, estado, objeto, pieza, suelta) {
 		c.drawImage(mascara, 0, 0);
 	}
 	c.globalCompositeOperation = 'destination-in';
-	c.save();
-	c.scale(RESOLUCION, RESOLUCION);
-	trazarForma(c, pieza.forma);
-	c.fill('evenodd');
-	c.restore();
+	// Si la pieza es un dibujo entero (la vajilla), la mugre queda solo sobre lo dibujado, no sobre la mesa
+	const silueta = pieza.dibujoEntero ? imagen(pieza.dibujo) : null;
+	if (silueta) {
+		const cj = caja(pieza.forma);
+		c.drawImage(silueta, cj.x * RESOLUCION, cj.y * RESOLUCION, cj.ancho * RESOLUCION, cj.alto * RESOLUCION);
+	} else {
+		c.save();
+		c.scale(RESOLUCION, RESOLUCION);
+		trazarForma(c, pieza.forma);
+		c.fill('evenodd');
+		c.restore();
+	}
 	c.globalCompositeOperation = 'source-over';
 }
 

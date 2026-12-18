@@ -12,7 +12,8 @@ siguen la velocidad del dedo; arrancan y se apagan con fundido.
 `HERRAMIENTAS`; sale de `temp/sonidos/cepillo_barrer.mp3`: 1,2 s del medio de una pasada, con el final cruzado con el
 principio para que empalme, nivelado y en mono a 48 kbps, de 105 KB a 8 KB), `frotar_plumero`, `frotar_aguaJabon`, `frotar_detergente`, `frotar_quitamanchas`,
 `frotar_aspiradora`, `frotar_cepilloAlfombras`, `frotar_pincel`, `frotar_gamuza`, `frotar_manguera`,
-`frotar_canonEspuma`, `frotar_secadorGoma`, `frotar_ceraLustradora`
+`frotar_canonEspuma`, `frotar_secadorGoma`, `frotar_ceraLustradora`, `repasador_loop` (secar con el repasador),
+`jabon_petalos_loop`, `agua_pozo_loop`, `cuerda_llave_loop` (mientras se gira la llave de la cajita)
 
 ## Sonidos sueltos
 
@@ -32,6 +33,14 @@ un cambio chiquito de tono.
 - `campanita`: entra un cliente.
 - `compra`: compra en la tienda del Lobo.
 - `persiana`: se abre la persiana.
+- `loza_clinc`: una pieza de vajilla entra a la pila limpia (también al tomarla de la pila sucia, más bajito).
+- `chirrido_limpio`: una pieza quedó seca (sin lo mojado).
+- `destornillador_tric`: cada vuelta del destornillador.
+- `pegamento_pomo`: apretar el pomo de pegamento (al empezar y al terminar la línea).
+- `pieza_encastra`: un repuesto o una pieza arreglada queda en su lugar; termina un arreglo.
+- `pantalla_pling`: el celular quedó reluciente y se prende.
+- `cajita_melodia`: la cajita quedó reluciente y suena (sin archivo: campanitas de una escala pentatónica).
+- `brillo_color`: el agua del Pozo Sanador le devuelve el color a la tela.
 
 ## Música
 

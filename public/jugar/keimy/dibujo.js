@@ -87,6 +87,21 @@ const ESTILOS = {
 		ctx.arc(f.x + f.ancho / 2, f.y + 80, 10, 0, Math.PI * 2);
 		ctx.fill();
 		ctx.stroke();
+		// La llave para dar cuerda (la zona LLAVE del catálogo): una mariposa dorada
+		const kx = f.x + 168, ky = f.y + 38;
+		ctx.fillStyle = '#e0a526';
+		ctx.strokeStyle = '#3b2a14';
+		ctx.lineWidth = 1.5;
+		for (const lado of [-1, 1]) {
+			ctx.beginPath();
+			ctx.ellipse(kx + lado * 8, ky, 7, 9, 0, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.stroke();
+		}
+		ctx.beginPath();
+		ctx.arc(kx, ky, 3.5, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.stroke();
 	},
 	tapa(ctx, p) {
 		const f = p.forma;
@@ -109,6 +124,33 @@ const ESTILOS = {
 			ctx.roundRect(h.x + 1, h.y + 1, h.ancho - 2, h.alto - 3, 2);
 			ctx.fill();
 		}
+	},
+	tornillo(ctx, p) {
+		const { x, y, rx } = p.forma;
+		ctx.strokeStyle = '#5b5f6a';
+		ctx.lineWidth = 1.6;
+		ctx.beginPath();
+		ctx.moveTo(x - rx * 0.6, y);
+		ctx.lineTo(x + rx * 0.6, y);
+		ctx.moveTo(x, y - rx * 0.6);
+		ctx.lineTo(x, y + rx * 0.6);
+		ctx.stroke();
+	},
+	caperuza(ctx, p) {
+		const f = p.forma;
+		ctx.fillStyle = 'rgba(255,255,255,.85)';
+		for (let y = f.y + 30; y < f.y + f.alto - 10; y += 34) {
+			for (let x = f.x + 24 + ((y / 34) % 2) * 17; x < f.x + f.ancho - 10; x += 34) {
+				ctx.beginPath();
+				ctx.arc(x, y, 6, 0, Math.PI * 2);
+				ctx.fill();
+			}
+		}
+		ctx.strokeStyle = 'rgba(120,20,20,.5)';
+		ctx.lineWidth = 3;
+		ctx.beginPath();
+		ctx.ellipse(f.x + f.ancho / 2, f.y + 70, 58, 46, 0, Math.PI * 0.1, Math.PI * 0.9);
+		ctx.stroke();
 	},
 	bailarina(ctx, p) {
 		const { x, y } = p.forma;
@@ -142,16 +184,24 @@ function estirarPorElMedio(ctx, img, x, y, ancho, alto) {
 
 // En coordenadas del objeto. Usa el dibujo de la pieza si existe: `dibujo` (solo la pieza) o `imagen`
 // (img/objetos/<objeto>_<pieza>.webp por defecto, del lienzo del objeto entero).
-export function dibujarPieza(ctx, objeto, pieza) {
-	const propio = pieza.dibujo ? imagen(pieza.dibujo) : null;
-	if (propio) {
-		const f = pieza.forma;
-		estirarPorElMedio(ctx, propio, f.x, f.y, f.ancho, f.alto);
+// `estado`: el de la pieza en la limpieza (para dibujarla rota: <dibujos>_<pieza>_rota.webp o una rajadura).
+export function dibujarPieza(ctx, objeto, pieza, estado = null) {
+	const rota = estado?.rota && !estado.guardada ? imagen(`objetos/${objeto.dibujos ?? objeto.id}_${pieza.id}_rota`) : null;
+	if (rota) {
+		ctx.drawImage(rota, 0, 0, objeto.ancho, objeto.alto);
 		return;
 	}
-	const img = imagen(pieza.imagen ?? `objetos/${objeto.id}_${pieza.id}`);
+	const propio = pieza.dibujo ? imagen(pieza.dibujo) : null;
+	if (propio) {
+		const c = caja(pieza.forma);
+		if (pieza.dibujoEntero) ctx.drawImage(propio, c.x, c.y, c.ancho, c.alto);
+		else estirarPorElMedio(ctx, propio, c.x, c.y, c.ancho, c.alto);
+		return;
+	}
+	const img = imagen(pieza.imagen ?? `objetos/${objeto.dibujos ?? objeto.id}_${pieza.id}`);
 	if (img) {
 		ctx.drawImage(img, 0, 0, objeto.ancho, objeto.alto);
+		if (seVeRota(pieza, estado)) rajadura(ctx, pieza);
 		return;
 	}
 	trazarForma(ctx, pieza.forma);
@@ -165,6 +215,148 @@ export function dibujarPieza(ctx, objeto, pieza) {
 	ctx.lineWidth = Math.min(3, caja(pieza.forma).ancho / 12);
 	ctx.strokeStyle = CONTORNO;
 	ctx.stroke();
+	if (seVeRota(pieza, estado)) rajadura(ctx, pieza);
+	if (pieza.etiqueta) etiqueta(ctx, pieza);
+}
+
+// Lo que se ve roto: lo que hay que reemplazar (rajado) y los tornillos flojos. Una cuerda cortada o algo despegado
+// no se nota desde afuera.
+const seVeRota = (pieza, estado) =>
+	Boolean(estado?.rota && !estado.guardada && pieza.arreglos?.some((a) => a.tipo === 'reemplazar' || a.tipo === 'atornillar'));
+
+// Lo roto, mientras no hay dibujo: un tornillo flojo asoma torcido; lo demás, rajado
+function rajadura(ctx, pieza) {
+	const c = caja(pieza.forma);
+	ctx.save();
+	if (pieza.estilo === 'tornillo') {
+		ctx.strokeStyle = '#e5383b';
+		ctx.lineWidth = 1.4;
+		ctx.setLineDash([2, 2]);
+		ctx.beginPath();
+		ctx.arc(c.x + c.ancho / 2, c.y + c.alto / 2, c.ancho * 0.75, 0, Math.PI * 2);
+		ctx.stroke();
+		ctx.restore();
+		return;
+	}
+	trazarForma(ctx, pieza.forma);
+	ctx.clip('evenodd');
+	ctx.strokeStyle = 'rgba(255,255,255,.85)';
+	ctx.lineWidth = 1.6;
+	const cx = c.x + c.ancho * 0.62, cy = c.y + c.alto * 0.3;
+	for (const [dx, dy] of [[-0.6, 0.5], [0.4, 0.6], [-0.3, -0.4], [0.5, -0.3], [0.05, 0.95]]) {
+		ctx.beginPath();
+		ctx.moveTo(cx, cy);
+		const pasos = 4;
+		for (let i = 1; i <= pasos; i++) ctx.lineTo(cx + dx * c.ancho * (i / pasos) + (i % 2 ? 4 : -4), cy + dy * c.alto * 0.5 * (i / pasos));
+		ctx.stroke();
+	}
+	ctx.restore();
+}
+
+function etiqueta(ctx, pieza) {
+	const c = caja(pieza.forma);
+	const tam = Math.max(6, Math.min(14, c.ancho / 6));
+	ctx.save();
+	ctx.font = `800 ${tam}px Nunito, system-ui, sans-serif`;
+	ctx.textAlign = 'center';
+	ctx.textBaseline = 'middle';
+	ctx.fillStyle = 'rgba(59,42,20,.6)';
+	const x = c.x + c.ancho / 2, y = c.y + c.alto / 2;
+	if (c.alto > c.ancho * 2) {
+		ctx.translate(x, y);
+		ctx.rotate(-Math.PI / 2);
+		ctx.fillText(pieza.etiqueta, 0, 0);
+	} else ctx.fillText(pieza.etiqueta, x, y);
+	ctx.restore();
+}
+
+// La pila de vajilla armada con las piezas que haya, en cualquier orden y cantidad: el plato playo abajo, el hondo
+// encima, la taza y los cubiertos arriba de todo. Los platos se ven en perspectiva (aplastados). En coordenadas del
+// objeto: (x, y) es el centro de la base y `ancho`, el del plato playo. `sucia`: con su mugre encima.
+const ORDEN_PILA = ['platoPlayo', 'platoHondo', 'taza', 'cucharon', 'tenedor', 'cuchillo', 'cucharita'];
+// Cubiertos acostados sobre el lado izquierdo del plato: [corrimiento, largo] en anchos del plato playo
+const CUBIERTOS_PILA = { cucharon: [-0.2, 0.62], tenedor: [-0.12, 0.6], cuchillo: [-0.04, 0.64], cucharita: [0.04, 0.44] };
+export function pilaDeVajilla(ctx, objeto, ids, x, y, ancho, { sucia = false } = {}) {
+	const pieza = (id) => objeto.piezas.find((p) => p.id === id);
+	let arriba = y;
+	const dibujar = (p, cx, cy, w, h, angulo = 0) => {
+		ctx.save();
+		ctx.translate(cx, cy);
+		ctx.rotate(angulo);
+		const img = imagen(p.dibujo);
+		if (img) {
+			ctx.drawImage(img, -w / 2, -h / 2, w, h);
+			const mugre = sucia ? imagen(p.dibujoMugre) : null;
+			if (mugre) ctx.drawImage(mugre, -w / 2, -h / 2, w, h);
+		} else {
+			ctx.fillStyle = p.color;
+			ctx.strokeStyle = CONTORNO;
+			ctx.lineWidth = 1.5;
+			ctx.beginPath();
+			if (p.forma.tipo === 'elipse') ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+			else ctx.roundRect(-w / 2, -h / 2, w, h, Math.min(6, w / 3));
+			ctx.fill();
+			ctx.stroke();
+		}
+		ctx.restore();
+	};
+	for (const id of ORDEN_PILA.filter((i) => ids.includes(i))) {
+		const p = pieza(id);
+		const c = caja(p.forma);
+		const aspecto = c.alto / c.ancho;
+		if (id === 'platoPlayo' || id === 'platoHondo') {
+			const w = ancho * (id === 'platoHondo' ? 0.84 : 1);
+			const h = w * aspecto * 0.42;
+			dibujar(p, x, arriba - h / 2, w, h);
+			arriba -= h * (id === 'platoHondo' ? 0.42 : 0.32);
+		} else if (id === 'taza') {
+			const w = ancho * 0.42;
+			const h = w * aspecto;
+			dibujar(p, x + ancho * 0.2, arriba - h * 0.38, w, h);
+		} else {
+			const [dx, largo] = CUBIERTOS_PILA[id];
+			const h = ancho * largo;
+			const w = h / aspecto;
+			dibujar(p, x + dx * ancho - ancho * 0.08, arriba + ancho * 0.02, w, h, -1.15);
+		}
+	}
+}
+
+// El candado de un arreglo al que le falta algo de la tienda
+export function candado(ctx, x, y, s = 1) {
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.scale(s, s);
+	ctx.fillStyle = '#fff6c4';
+	ctx.strokeStyle = CONTORNO;
+	ctx.lineWidth = 2;
+	ctx.beginPath();
+	ctx.arc(0, -5, 5.5, Math.PI, 0);
+	ctx.stroke();
+	ctx.beginPath();
+	ctx.roundRect(-8, -5, 16, 13, 3);
+	ctx.fill();
+	ctx.stroke();
+	ctx.fillStyle = CONTORNO;
+	ctx.beginPath();
+	ctx.arc(0, 1, 2, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.restore();
+}
+
+// Cuánto falta de un gesto (vueltas, segundos): un aro que se va llenando alrededor del punto
+export function aro(ctx, x, y, r, fraccion, color = '#3fae4a') {
+	ctx.save();
+	ctx.lineWidth = 3;
+	ctx.strokeStyle = 'rgba(255,255,255,.75)';
+	ctx.beginPath();
+	ctx.arc(x, y, r, 0, Math.PI * 2);
+	ctx.stroke();
+	ctx.strokeStyle = color;
+	ctx.beginPath();
+	ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, fraccion));
+	ctx.stroke();
+	ctx.restore();
 }
 
 export function brillo(ctx, pieza, t, fuerza) {
@@ -681,8 +873,107 @@ const DIBUJO_HERRAMIENTA = {
 		ctx.fill();
 		ctx.stroke();
 	},
+	repasador(ctx, t, frota) {
+		ctx.fillStyle = '#d9c7ef';
+		ctx.beginPath();
+		ctx.roundRect(-18, -14 + (frota ? Math.sin(t * 30) * 2 : 0), 36, 28, 4);
+		ctx.fill();
+		ctx.stroke();
+		ctx.strokeStyle = '#a58bd0';
+		for (let i = -12; i <= 12; i += 8) {
+			ctx.beginPath();
+			ctx.moveTo(i, -12);
+			ctx.lineTo(i, 12);
+			ctx.moveTo(-16, i);
+			ctx.lineTo(16, i);
+			ctx.stroke();
+		}
+	},
+	jabonPetalos(ctx) {
+		const colores = ['#f49ac1', '#f6c90e', '#a9c8f0', '#9fd89b', '#c7a6e8'];
+		colores.forEach((c, i) => {
+			const a = (i * Math.PI * 2) / 5;
+			ctx.fillStyle = c;
+			ctx.beginPath();
+			ctx.ellipse(Math.cos(a) * 8, Math.sin(a) * 8, 8, 5, a, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.stroke();
+		});
+		ctx.fillStyle = '#f49ac1';
+		ctx.beginPath();
+		ctx.arc(0, 0, 5, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.stroke();
+	},
+	aguaPozo(ctx) {
+		ctx.fillStyle = '#bfe6ff';
+		ctx.beginPath();
+		ctx.moveTo(0, -20);
+		ctx.quadraticCurveTo(16, 2, 12, 10);
+		ctx.arc(0, 8, 12, 0.2, Math.PI - 0.2);
+		ctx.quadraticCurveTo(-16, 2, 0, -20);
+		ctx.fill();
+		ctx.stroke();
+		ctx.fillStyle = '#ffffff';
+		estrellita(ctx, -4, 4, 4);
+	},
+	destornillador(ctx) {
+		ctx.fillStyle = '#e5383b';
+		ctx.beginPath();
+		ctx.roundRect(-5, 4, 10, 22, 4);
+		ctx.fill();
+		ctx.stroke();
+		ctx.fillStyle = '#c9ccd4';
+		ctx.fillRect(-1.5, -22, 3, 26);
+		ctx.strokeRect(-1.5, -22, 3, 26);
+	},
+	pegamento(ctx) {
+		ctx.fillStyle = '#f6c90e';
+		ctx.beginPath();
+		ctx.roundRect(-8, -6, 16, 28, 5);
+		ctx.fill();
+		ctx.stroke();
+		ctx.fillStyle = '#fff';
+		ctx.beginPath();
+		ctx.moveTo(-4, -6);
+		ctx.lineTo(0, -20);
+		ctx.lineTo(4, -6);
+		ctx.closePath();
+		ctx.fill();
+		ctx.stroke();
+	},
+	pantallaRepuesto(ctx) {
+		ctx.fillStyle = '#2b4a6b';
+		ctx.beginPath();
+		ctx.roundRect(-12, -20, 24, 40, 4);
+		ctx.fill();
+		ctx.stroke();
+		ctx.fillStyle = 'rgba(255,255,255,.25)';
+		ctx.fillRect(-9, -17, 8, 20);
+	},
+	cuerdaRepuesto(ctx) {
+		ctx.strokeStyle = '#c98b5a';
+		ctx.lineWidth = 3;
+		ctx.beginPath();
+		for (let a = 0; a < Math.PI * 6; a += 0.2) {
+			const r = 4 + a * 1.1;
+			ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+		}
+		ctx.stroke();
+	},
 	mano() {},
 };
+
+function estrellita(ctx, x, y, r) {
+	ctx.beginPath();
+	for (let i = 0; i < 8; i++) {
+		const a = (i * Math.PI) / 4;
+		const rr = i % 2 ? r * 0.35 : r;
+		ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+	}
+	ctx.closePath();
+	ctx.fill();
+}
 
 function botella(ctx, color) {
 	ctx.fillStyle = color;

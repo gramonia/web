@@ -23,14 +23,23 @@ const SINTETICOS = {
 	campanita: ['sine', 1560, 1540, 0.7, 0.12],
 	compra: ['triangle', 660, 990, 0.22, 0.18],
 	persiana: ['sawtooth', 90, 140, 0.9, 0.05],
+	loza_clinc: ['triangle', 2600, 2300, 0.14, 0.12],
+	chirrido_limpio: ['sine', 2400, 3600, 0.2, 0.07],
+	destornillador_tric: ['square', 2200, 1600, 0.025, 0.07],
+	pegamento_pomo: ['sine', 320, 170, 0.14, 0.16],
+	pieza_encastra: ['triangle', 760, 520, 0.09, 0.18],
+	pantalla_pling: ['sine', 1760, 1770, 0.5, 0.12],
+	brillo_color: ['sine', 1900, 2800, 0.22, 0.07],
 };
 const RELUCIENTE = [523, 659, 784, 1047];
+// Cajita de música sin archivo: campanitas de una escala pentatónica, una melodía corta que sube y vuelve
+const MELODIA_CAJITA = [784, 880, 1047, 1175, 1319, 1175, 1047, 880, 1047, 784];
 
 // Banda de ruido de cada herramienta al frotar, si no hay archivo: [frecuencia, ancho (Q), entrecortado]. El cepillo
 // suena más áspero que el trapo: más agudo y cortado al ritmo del movimiento, como cerdas que barren.
 const RUIDO = {
 	dedo: [700, 1.2], trapo: [1500, 0.8], cepillo: [4200, 1.6, true], plumero: [3200, 0.7], aguaJabon: [1100, 1.6], detergente: [1300, 1.4],
-	quitamanchas: [1900, 1.2], aspiradora: [380, 0.6], cepilloAlfombras: [2600, 0.9], pincel: [3600, 1], gamuza: [1200, 0.9],
+	quitamanchas: [1900, 1.2], repasador: [1700, 0.9], jabonPetalos: [1000, 1.4], aguaPozo: [2400, 1.1], cuerda: [3000, 2, true], aspiradora: [380, 0.6], cepilloAlfombras: [2600, 0.9], pincel: [3600, 1], gamuza: [1200, 0.9],
 	manguera: [900, 0.5], canonEspuma: [700, 0.6], secadorGoma: [500, 1.5], ceraLustradora: [450, 0.9],
 };
 const VARIANTES = 4;
@@ -52,7 +61,7 @@ export function activar() {
 		efectos = ctx.createGain();
 		efectos.gain.value = prefs.efectos ? 1 : 0;
 		efectos.connect(ctx.destination);
-		for (const nombre of [...Object.keys(SINTETICOS), 'reluciente']) cargar(nombre);
+		for (const nombre of [...Object.keys(SINTETICOS), 'reluciente', 'cajita_melodia']) cargar(nombre);
 	}
 	if (ctx.state === 'suspended') ctx.resume();
 	if (prefs.musica) tocarMusica();
@@ -104,6 +113,13 @@ export function tocar(nombre, { volumen = 1, variacion = 0.08 } = {}) {
 		RELUCIENTE.forEach((f, i) => sintetizar(['sine', f, f, 0.32, 0.14], tono, volumen, i * 0.11));
 		return;
 	}
+	if (nombre === 'cajita_melodia') {
+		MELODIA_CAJITA.forEach((f, i) => {
+			sintetizar(['sine', f, f, 0.6, 0.1], 1, volumen, i * 0.24);
+			sintetizar(['sine', f * 2, f * 2, 0.3, 0.03], 1, volumen, i * 0.24);
+		});
+		return;
+	}
 	if (SINTETICOS[nombre]) sintetizar(SINTETICOS[nombre], tono, volumen);
 }
 
@@ -138,10 +154,10 @@ function bufferDeRuido() {
 // Loop de frotado: arranca con fundido al apoyar; el volumen y un poco el tono siguen la velocidad del dedo
 let frote = null;
 
-export function empezarFrotar(herramienta) {
+// `nombre`: otro loop que no es el de frotar con la herramienta (la llave de la cajita: cuerda_llave_loop)
+export function empezarFrotar(herramienta, nombre = HERRAMIENTAS[herramienta]?.loop ?? `frotar_${herramienta}`) {
 	if (!ctx || !prefs.efectos) return;
 	pararFrotar();
-	const nombre = HERRAMIENTAS[herramienta]?.loop ?? `frotar_${herramienta}`;
 	cargar(nombre);
 	const archivo = buffers.get(nombre)?.[0];
 	const fuente = ctx.createBufferSource();
