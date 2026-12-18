@@ -8,19 +8,29 @@ export const REINGRESO_MS = 150;
 // Distancia (en unidades del lienzo) a la que una pieza suelta encastra sola en su lugar
 export const IMAN = 46;
 
-const COLUMNAS = ['dedo', 'trapo', 'cepillo', 'plumero', 'aguaJabon', 'detergente', 'quitamanchas'];
+const COLUMNAS = ['dedo', 'trapo', 'cepillo', 'plumero', 'aguaJabon', 'detergente', 'quitamanchas', 'repasador', 'jabonPetalos', 'aguaPozo'];
 
-// Capas que saca cada pasada de las herramientas de la tienda chica (0 = no sirve)
+// Capas que saca cada pasada de las herramientas de la tienda chica (0 = no sirve). El desteñido solo sale con el
+// agua del Pozo Sanador, y lo mojado (lo último de cada plato) solo con el repasador.
 const TABLA = {
-	tierra: { nombre: 'Tierra', capas: 5, saca: [1, 2, 2, 0, 0, 0, 0] },
-	telarana: { nombre: 'Telaraña', capas: 3, saca: [0, 1, 1, 2, 0, 0, 0] },
-	barro: { nombre: 'Barro', capas: 10, saca: [0, 0, 0, 0, 1, 2, 3] },
-	migas: { nombre: 'Migas', capas: 3, saca: [1, 1, 2, 2, 0, 0, 0] },
-	pegajosa: { nombre: 'Mancha pegajosa', capas: 6, saca: [0, 0, 0, 0, 1, 2, 3] },
-	hollin: { nombre: 'Hollín', capas: 6, saca: [0, 1, 0, 0, 1, 2, 2] },
-	cera: { nombre: 'Cera', capas: 4, saca: [0, 0, 0, 0, 0, 1, 2] },
-	arenaAlgas: { nombre: 'Arena y algas', capas: 4, saca: [1, 1, 2, 0, 2, 2, 2] },
-	harinaChocolate: { nombre: 'Harina y chocolate', capas: 5, saca: [0, 1, 0, 0, 2, 2, 3] },
+	tierra: { nombre: 'Tierra', capas: 5, saca: [1, 2, 2, 0, 0, 0, 0, 0, 0, 0] },
+	telarana: { nombre: 'Telaraña', capas: 3, saca: [0, 1, 1, 2, 0, 0, 0, 0, 0, 0] },
+	barro: { nombre: 'Barro', capas: 10, saca: [0, 0, 0, 0, 1, 2, 3, 0, 2, 0] },
+	migas: { nombre: 'Migas', capas: 3, saca: [1, 1, 2, 2, 0, 0, 0, 0, 0, 0] },
+	pegajosa: { nombre: 'Mancha pegajosa', capas: 6, saca: [0, 0, 0, 0, 1, 2, 3, 0, 0, 0] },
+	hollin: { nombre: 'Hollín', capas: 6, saca: [0, 1, 0, 0, 1, 2, 2, 0, 0, 0] },
+	cera: { nombre: 'Cera', capas: 4, saca: [0, 0, 0, 0, 0, 1, 2, 0, 0, 0] },
+	arenaAlgas: { nombre: 'Arena y algas', capas: 4, saca: [1, 1, 2, 0, 2, 2, 2, 0, 0, 0] },
+	harinaChocolate: { nombre: 'Harina y chocolate', capas: 5, saca: [0, 1, 0, 0, 2, 2, 3, 0, 0, 0] },
+	grasa: { nombre: 'Grasa', capas: 6, saca: [0, 0, 0, 0, 1, 3, 2, 0, 0, 0] },
+	hojas: { nombre: 'Hojas', capas: 3, saca: [1, 1, 0, 0, 0, 0, 0, 0, 2, 0] },
+	destenido: { nombre: 'Desteñido', capas: 4, saca: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1] },
+	mojado: { nombre: 'Mojado', capas: 2, saca: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0] },
+};
+
+// Sobre una tela delicada solo sirven estas herramientas: las demás sacan 0, aunque la tabla diga otra cosa
+export const TELAS = {
+	delicada: { sirven: ['dedo', 'trapo', 'jabonPetalos', 'aguaPozo'] },
 };
 
 export const MUGRES = Object.fromEntries(Object.entries(TABLA).map(([id, m]) => [id, { id, nombre: m.nombre, capas: m.capas }]));
@@ -46,15 +56,22 @@ export const HERRAMIENTAS = {
 	canonEspuma: { nombre: 'Cañón de espuma', etapa: 3, precio: 70, radio: 34, saca: { barro: 3, pegajosa: 3, hollin: 2, cera: 1, arenaAlgas: 2, harinaChocolate: 3 } },
 	secadorGoma: { nombre: 'Secador de goma', etapa: 3, precio: 40, radio: 30, saca: { tierra: 1, arenaAlgas: 2, barro: 1 } },
 	ceraLustradora: { nombre: 'Cera y lustradora', etapa: 3, precio: 60, radio: 28, saca: { cera: 3, hollin: 1 } },
+	repasador: { nombre: 'Repasador', etapa: 1, precio: 0, radio: 22, saca: sacaDeLaTabla('repasador'), loop: 'repasador_loop' },
+	jabonPetalos: { nombre: 'Jabón de pétalos', etapa: 1, precio: 20, radio: 18, saca: sacaDeLaTabla('jabonPetalos'), loop: 'jabon_petalos_loop' },
+	aguaPozo: { nombre: 'Agua del Pozo Sanador', etapa: 1, precio: 30, radio: 16, saca: sacaDeLaTabla('aguaPozo'), loop: 'agua_pozo_loop' },
+	// De arreglo: no limpian, se usan sobre las piezas rotas (ver arreglos.js)
+	destornillador: { nombre: 'Destornillador', etapa: 1, precio: 20, radio: 8, saca: {}, arreglo: true },
+	pegamento: { nombre: 'Pegamento', etapa: 1, precio: 15, radio: 6, saca: {}, arreglo: true },
 };
 
 export const HERRAMIENTAS_INICIALES = ['dedo', 'trapo'];
 
-// Lo que el Lobo tiene a la venta por ahora: el resto del catálogo de abajo está cargado y se va sumando acá
-export const EN_VENTA = ['cepillo'];
+// Lo que el Lobo tiene a la venta por ahora: el resto del catálogo de abajo está cargado y se va sumando acá.
+// Un objeto solo llega al taller si se puede terminar con lo que ya hay o con algo de esta lista.
+export const EN_VENTA = ['cepillo', 'cuerdaRepuesto', 'aguaJabon', 'pantallaRepuesto', 'detergente', 'pegamento', 'destornillador', 'jabonPetalos', 'quitamanchas', 'aguaPozo'];
 
 // Todo lo que vende el Lobo. La primera compra es el cepillo chico. `etapa`: en qué tienda aparece. Las ampliaciones desbloquean la etapa `abre`.
-// Las de arreglo están cargadas pero ocultas hasta que existan los arreglos.
+// Las herramientas (también las de arreglo) son para siempre; los repuestos se compran de a uno y se gastan al usarlos.
 export const PRODUCTOS = [
 	{ id: 'cepillo', tipo: 'herramienta', etapa: 1, precio: 4 },
 	{ id: 'plumero', tipo: 'herramienta', etapa: 1, precio: 5 },
@@ -72,11 +89,22 @@ export const PRODUCTOS = [
 	{ id: 'canonEspuma', tipo: 'herramienta', etapa: 3, precio: 70 },
 	{ id: 'secadorGoma', tipo: 'herramienta', etapa: 3, precio: 40 },
 	{ id: 'ceraLustradora', tipo: 'herramienta', etapa: 3, precio: 60 },
-	{ id: 'destornillador', tipo: 'arreglo', nombre: 'Destornillador', etapa: 1, precio: 20, oculto: true },
-	{ id: 'pegamento', tipo: 'arreglo', nombre: 'Pegamento', etapa: 1, precio: 15, oculto: true },
+	{ id: 'destornillador', tipo: 'arreglo', etapa: 1, precio: 20 },
+	{ id: 'pegamento', tipo: 'arreglo', etapa: 1, precio: 15 },
 	{ id: 'lijaPinturas', tipo: 'arreglo', nombre: 'Lija y pinturas', etapa: 1, precio: 25, oculto: true },
-	{ id: 'repuestos', tipo: 'arreglo', nombre: 'Repuestos', etapa: 1, precio: 5, oculto: true },
+	{ id: 'pantallaRepuesto', tipo: 'repuesto', nombre: 'Pantalla de repuesto', etapa: 1, precio: 8 },
+	{ id: 'cuerdaRepuesto', tipo: 'repuesto', nombre: 'Cuerda de repuesto', etapa: 1, precio: 5 },
+	{ id: 'jabonPetalos', tipo: 'herramienta', etapa: 1, precio: 20 },
+	{ id: 'aguaPozo', tipo: 'herramienta', etapa: 1, precio: 30 },
 ];
+
+export const REPUESTOS = PRODUCTOS.filter((p) => p.tipo === 'repuesto').map((p) => p.id);
+
+// Encargos que se pueden guardar para después, sin terminar
+export const MAX_PENDIENTES = 3;
+
+// Cada arreglo distinto (pantalla rajada, tornillos flojos…) suma estas piedras al pago
+export const PIEDRAS_POR_ARREGLO = 2;
 
 export const ETAPAS = {
 	1: { nombre: 'Tienda chica', pago: [3, 6] },
@@ -107,6 +135,11 @@ export const COLORES_MUGRE = {
 	cera: { base: '#f4ecd2', grano: '#dccb98' },
 	arenaAlgas: { base: '#e2c98f', grano: '#5f8a3c' },
 	harinaChocolate: { base: '#f4efe6', grano: '#5a3520' },
+	grasa: { base: '#e8c35a', grano: '#b8892a' },
+	hojas: { base: '#8a9a3a', grano: '#b5651d' },
+	// El desteñido no se dibuja: es la misma tela, lavada en gris
+	destenido: { base: '#a8a29c', grano: '#a8a29c' },
+	mojado: { base: '#bfe6ff', grano: '#ffffff' },
 };
 
 // Partículas que suelta cada mugre al limpiarse y el tope de partículas en pantalla
@@ -116,10 +149,11 @@ export const PARTICULAS = {
 	porMugre: {
 		tierra: 'polvo', telarana: 'hilos', barro: 'gotas', migas: 'migas', pegajosa: 'gotas',
 		hollin: 'polvo', cera: 'escamas', arenaAlgas: 'polvo', harinaChocolate: 'polvo',
+		grasa: 'gotas', hojas: 'hojas', destenido: 'destellos', mojado: 'gotas',
 	},
 	// Migas sueltas dibujadas: img/efectos/miga_1.webp … miga_N.webp
 	dibujosDeMiga: 8,
-	porHerramienta: { aguaJabon: 'burbujas', detergente: 'burbujas', quitamanchas: 'burbujas', manguera: 'gotas', canonEspuma: 'burbujas' },
+	porHerramienta: { aguaJabon: 'burbujas', detergente: 'burbujas', quitamanchas: 'burbujas', manguera: 'gotas', canonEspuma: 'burbujas', jabonPetalos: 'florcitas', aguaPozo: 'destellos', repasador: 'gotas' },
 };
 
 // Las garras en primera persona (img/personajes/garras_01.webp…): cuadros por segundo mientras se frota, el punto

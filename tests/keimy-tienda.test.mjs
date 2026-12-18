@@ -43,11 +43,12 @@ test('lo de la etapa siguiente va con candado hasta comprar la ampliación', () 
 	assert.equal(vidriera(p).find((x) => x.id === 'manguera').estado, 'candado');
 });
 
-test('las herramientas de arreglo están en el catálogo pero no se ven ni se venden', () => {
+test('el destornillador y el pegamento se venden; la lija sigue oculta', () => {
 	const p = conPiedras(100);
-	assert.ok(PRODUCTOS.some((x) => x.id === 'destornillador'));
-	assert.equal(vidriera(p).some((x) => x.tipo === 'arreglo'), false);
-	assert.equal(comprar(p, 'destornillador').ok, false);
+	assert.deepEqual(vidriera(p).filter((x) => x.tipo === 'arreglo').map((x) => [x.id, x.precio]), [['destornillador', 20], ['pegamento', 15]]);
+	assert.equal(comprar(p, 'lijaPinturas').ok, false);
+	assert.ok(comprar(p, 'destornillador').ok);
+	assert.ok(p.herramientas.includes('destornillador'));
 });
 
 test('el pago respeta el rango de cada etapa y el perfume suma una piedra', () => {

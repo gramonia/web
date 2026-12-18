@@ -1,4 +1,4 @@
-import { CELDA, REINGRESO_MS, MUGRES, HERRAMIENTAS } from './config.js';
+import { CELDA, REINGRESO_MS, MUGRES, HERRAMIENTAS, TELAS } from './config.js';
 import { contiene, caja, distanciaASegmento } from './formas.js';
 import { montada, visible } from './piezas.js';
 
@@ -22,7 +22,18 @@ export function celdas(pieza, mancha) {
 
 export const capasDe = (mancha) => mancha.capas ?? MUGRES[mancha.mugre].capas;
 
-export const capasQueSaca = (herramienta, mugre) => HERRAMIENTAS[herramienta]?.saca[mugre] ?? 0;
+const sirveEnLaTela = (herramienta, tela) => !tela || TELAS[tela].sirven.includes(herramienta);
+
+export const capasQueSaca = (herramienta, mugre, tela = null) => (sirveEnLaTela(herramienta, tela) ? HERRAMIENTAS[herramienta]?.saca[mugre] ?? 0 : 0);
+
+const sucia = (capas) => capas.some((n) => n > 0);
+
+// Una mancha `alFinal` (lo mojado de un plato) recién aparece cuando el resto de la pieza quedó limpio
+export function aLaVista(estado, pieza, mancha) {
+	if (!mancha.alFinal) return true;
+	const manchas = estado.piezas[pieza.id].manchas;
+	return pieza.manchas.every((m) => m.alFinal || !sucia(manchas[m.id]));
+}
 
 export function nuevaLimpieza(objeto) {
 	return {
@@ -31,9 +42,9 @@ export function nuevaLimpieza(objeto) {
 			objeto.piezas.map((p) => [
 				p.id,
 				{
-					montada: true,
+					montada: !p.empiezaSuelta,
 					rota: p.rota ?? false,
-					arreglos: [...(p.arreglos ?? [])],
+					arreglos: (p.arreglos ?? []).map((a) => ({ id: a.id, paso: 0, avance: 0 })),
 					manchas: Object.fromEntries(p.manchas.map((m) => [m.id, celdas(p, m).map(() => capasDe(m))])),
 				},
 			]),
@@ -48,6 +59,7 @@ export function levantar(trazo) {
 }
 
 function expuesta(estado, objeto, pieza, mancha, suelta) {
+	if (!aLaVista(estado, pieza, mancha)) return false;
 	if (suelta) return pieza.id === suelta && !montada(estado, pieza.id);
 	if (!visible(estado, objeto, pieza.id)) return false;
 	return !(mancha.debajoDe && montada(estado, mancha.debajoDe));
@@ -64,7 +76,9 @@ function tapada(estado, objeto, pieza, x, y, suelta) {
 // Una celda cuenta cuando el dedo entra en ella, o cada REINGRESO_MS si se queda adentro: frotar quieto no limpia al instante.
 export function pasada(estado, objeto, trazo, { herramienta, desde, hasta, ahora, suelta = null }) {
 	const radio = HERRAMIENTAS[herramienta]?.radio ?? 12;
-	const resultado = { sacadas: 0, noSirve: false, noSale: [], tocadas: [], terminadas: [] };
+	// `porLaTela`: no salió nada porque la herramienta no sirve sobre esa tela (aunque sí sobre esa mugre)
+	const resultado = { sacadas: 0, noSirve: false, porLaTela: false, noSale: [], tocadas: [], terminadas: [] };
+	let porLaTela = 0;
 	const dentroAhora = new Set();
 	let sucias = 0, inutiles = 0;
 	for (const pieza of objeto.piezas) {
@@ -85,9 +99,10 @@ export function pasada(estado, objeto, trazo, { herramienta, desde, hasta, ahora
 				trazo.ultimo.set(clave, ahora);
 				if (capas[i] <= 0) continue;
 				sucias++;
-				const saca = Math.min(capas[i], capasQueSaca(herramienta, mancha.mugre));
+				const saca = Math.min(capas[i], capasQueSaca(herramienta, mancha.mugre, pieza.tela));
 				if (saca === 0) {
 					inutiles++;
+					if (capasQueSaca(herramienta, mancha.mugre) > 0) porLaTela++;
 					if (!resultado.noSale.includes(mancha.mugre)) resultado.noSale.push(mancha.mugre);
 					continue;
 				}
@@ -101,6 +116,7 @@ export function pasada(estado, objeto, trazo, { herramienta, desde, hasta, ahora
 	}
 	trazo.dentro = dentroAhora;
 	resultado.noSirve = sucias > 0 && inutiles === sucias;
+	resultado.porLaTela = resultado.noSirve && porLaTela > 0;
 	return resultado;
 }
 
@@ -120,6 +136,7 @@ function sumar(estado, objeto, filtro) {
 export const progreso = (estado, objeto) => sumar(estado, objeto, () => true);
 export const progresoDePieza = (estado, objeto, id) => sumar(estado, objeto, (p) => p.id === id);
 export const limpio = (estado, objeto) => progreso(estado, objeto) >= 1;
+export const piezaLimpia = (estado, id) => !Object.values(estado.piezas[id].manchas).some(sucia);
 
 export function opacidad(estado, objeto, piezaId, manchaId, i) {
 	const mancha = objeto.piezas.find((p) => p.id === piezaId).manchas.find((m) => m.id === manchaId);
@@ -130,7 +147,7 @@ export function mugresQueQuedan(estado, objeto) {
 	const mugres = new Set();
 	for (const pieza of objeto.piezas) {
 		for (const mancha of pieza.manchas) {
-			if (estado.piezas[pieza.id].manchas[mancha.id].some((n) => n > 0)) mugres.add(mancha.mugre);
+			if (sucia(estado.piezas[pieza.id].manchas[mancha.id])) mugres.add(mancha.mugre);
 		}
 	}
 	return [...mugres];
