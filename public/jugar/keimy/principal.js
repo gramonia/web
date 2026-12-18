@@ -2,7 +2,7 @@ import { LIENZO, HERRAMIENTAS, MUGRES, PIEDRAS, ETAPAS, IMAN, GARRAS, ADENTRO, E
 import { CLIENTES, OBJETOS, objetoPorId } from './catalogo.js';
 import { pasada, nuevoTrazo, levantar, progreso, progresoDePieza, capasQueSaca, limpiarTodo } from './limpieza.js';
 import { piezaEn, sacar, encastrar, puedeSacar, sueltas, quitables, visible, lugarLibre } from './piezas.js';
-import { nuevoEncargo, empezarLimpieza, revisar, perfumar, entregar, herramientaQueFalta } from './partida.js';
+import { nuevoEncargo, empezarLimpieza, revisar, perfumar, entregar, productoQueFalta } from './partida.js';
 import { vidriera, comprar, sumarPiedras } from './tienda.js';
 import { cargar, guardar } from './guardado.js';
 import * as sonido from './sonido.js';
@@ -289,7 +289,7 @@ function irACobro() {
 
 // Solo se recomienda lo que el Lobo ya tiene a la venta
 function consejoDeCompra() {
-	const consejo = herramientaQueFalta(partida);
+	const consejo = productoQueFalta(partida);
 	return consejo && EN_VENTA.includes(consejo.id) ? consejo : null;
 }
 

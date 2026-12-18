@@ -16,6 +16,7 @@ export const nombreDeProducto = (p) => p.nombre ?? HERRAMIENTAS[p.id]?.nombre ??
 export function tiene(partida, id) {
 	const p = PRODUCTOS.find((x) => x.id === id);
 	if (p?.tipo === 'ampliacion') return partida.etapa >= p.abre;
+	if (p?.tipo === 'repuesto') return false;
 	return partida.herramientas.includes(id);
 }
 
@@ -24,6 +25,7 @@ export function vidriera(partida) {
 	return PRODUCTOS.filter((p) => !p.oculto && p.etapa <= partida.etapa + 1).map((p) => ({
 		...p,
 		nombre: nombreDeProducto(p),
+		...(p.tipo === 'repuesto' ? { cantidad: partida.repuestos[p.id] ?? 0 } : {}),
 		estado: tiene(partida, p.id) ? 'comprado' : p.etapa > partida.etapa ? 'candado' : partida.piedras.total >= p.precio ? 'disponible' : 'caro',
 	}));
 }
@@ -46,6 +48,7 @@ export function comprar(partida, id) {
 	if (partida.piedras.total < p.precio) return { ok: false, motivo: 'faltan', faltan: p.precio - partida.piedras.total };
 	gastar(partida, p.precio);
 	if (p.tipo === 'ampliacion') partida.etapa = p.abre;
+	else if (p.tipo === 'repuesto') partida.repuestos[p.id] = (partida.repuestos[p.id] ?? 0) + 1;
 	else partida.herramientas.push(p.id);
 	return { ok: true, producto: p };
 }
@@ -59,8 +62,9 @@ export function sumarPiedras(partida, colores) {
 	partida.piedras.total += colores.length;
 }
 
-export function pago(partida, etapa, perfume = false) {
+// `extra`: las piedras de los arreglos
+export function pago(partida, etapa, perfume = false, extra = 0) {
 	const [min, max] = ETAPAS[etapa].pago;
-	const cantidad = entero(partida, min, max) + (perfume ? PIEDRA_PERFUME : 0);
+	const cantidad = entero(partida, min, max) + (perfume ? PIEDRA_PERFUME : 0) + extra;
 	return Array.from({ length: cantidad }, () => PIEDRAS[entero(partida, 0, PIEDRAS.length - 1)].id);
 }

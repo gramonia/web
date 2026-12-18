@@ -1,68 +1,145 @@
-import { HERRAMIENTAS_INICIALES, PIEDRAS, PRODUCTOS } from './config.js';
+import { HERRAMIENTAS_INICIALES, PIEDRAS, PRODUCTOS, EN_VENTA, REPUESTOS, MAX_PENDIENTES } from './config.js';
 import { OBJETOS, objetoPorId } from './catalogo.js';
 import { nuevaLimpieza, limpio, capasQueSaca } from './limpieza.js';
 import { armado } from './piezas.js';
+import { arreglado, necesita, piedrasPorArreglos } from './arreglos.js';
 import { azar, pago, sumarPiedras, nombreDeProducto } from './tienda.js';
 
-export const VERSION = 1;
+export const VERSION = 2;
 
 export function nuevaPartida(semilla = 1) {
 	return {
 		version: VERSION,
 		piedras: { total: 0, porColor: Object.fromEntries(PIEDRAS.map((c) => [c.id, 0])) },
 		herramientas: [...HERRAMIENTAS_INICIALES],
+		repuestos: Object.fromEntries(REPUESTOS.map((id) => [id, 0])),
 		etapa: 1,
 		estanteria: [],
 		encargo: null,
+		pendientes: [],
 		sonido: { efectos: true, musica: true },
 		azar: semilla >>> 0,
 		atendidos: 0,
 	};
 }
 
-const mugresDe = (objeto) => [...new Set(objeto.piezas.flatMap((p) => p.manchas.map((m) => m.mugre)))];
+// Las mugres que le quedan al objeto, cada una con la tela de su pieza
+function mugresQueQuedan(objeto, limpieza) {
+	const pares = new Map();
+	for (const p of objeto.piezas) {
+		for (const m of p.manchas) {
+			if (limpieza.piezas[p.id].manchas[m.id].some((n) => n > 0)) pares.set(`${m.mugre}/${p.tela ?? ''}`, { mugre: m.mugre, tela: p.tela ?? null });
+		}
+	}
+	return [...pares.values()];
+}
 
-const sirveAlgo = (herramientas, mugre) => herramientas.some((h) => capasQueSaca(h, mugre) > 0);
+const sirveAlguna = (herramientas, mugre, tela) => herramientas.some((h) => capasQueSaca(h, mugre, tela) > 0);
 
-// Solo llegan objetos que se pueden dejar relucientes con lo que hay en el taller: no hay forma de quedar trabado
-export const sePuedeLimpiar = (partida, objeto) => mugresDe(objeto).every((m) => sirveAlgo(partida.herramientas, m));
+// Lo que le falta al taller para terminar el objeto (o el encargo ya empezado, con su `limpieza`). Cada necesidad es
+// una lista de productos y alcanza con cualquiera (para una mugre, cualquier herramienta que la saque).
+export function necesidades(partida, objeto, limpieza = nuevaLimpieza(objeto)) {
+	const lista = [];
+	for (const { mugre, tela } of mugresQueQuedan(objeto, limpieza)) {
+		if (sirveAlguna(partida.herramientas, mugre, tela)) continue;
+		lista.push({ opciones: PRODUCTOS.filter((p) => p.tipo === 'herramienta' && capasQueSaca(p.id, mugre, tela) > 0).map((p) => p.id) });
+	}
+	const { herramientas, repuestos } = necesita(limpieza, objeto);
+	for (const h of herramientas) if (!partida.herramientas.includes(h)) lista.push({ opciones: [h] });
+	for (const [id, cantidad] of Object.entries(repuestos)) {
+		const faltan = cantidad - (partida.repuestos[id] ?? 0);
+		if (faltan > 0) lista.push({ opciones: [id], cantidad: faltan });
+	}
+	return lista;
+}
+
+export const sePuedeTerminar = (partida, objeto, limpieza) => necesidades(partida, objeto, limpieza).length === 0;
+
+const aLaVenta = (partida, id) => EN_VENTA.includes(id) && PRODUCTOS.some((p) => p.id === id && p.etapa <= partida.etapa);
+
+// Llega al taller lo que se puede terminar con lo que hay o con algo que vende el Lobo: nunca un objeto imposible
+export const alcanzable = (partida, objeto, limpieza) => necesidades(partida, objeto, limpieza).every((n) => n.opciones.some((id) => aLaVenta(partida, id)));
 
 export const jugables = (partida) => OBJETOS.filter((o) => o.jugable && o.etapa <= partida.etapa);
 
 export const enEstanteria = (partida, id) => partida.estanteria.some((e) => e.objeto === id);
 
+const elegir = (partida, lista) => lista[Math.floor(azar(partida) * lista.length)];
+
+const terminable = (partida, e) => sePuedeTerminar(partida, objetoPorId(e.objeto), e.limpieza);
+
+// Primero, algo nuevo que ya se puede terminar. Si no hay, y lo guardado se puede terminar, un objeto nuevo que pide
+// algo de la tienda (así se ve para qué sirve comprar). Si no, se repite alguno de los que se pueden terminar.
+// Con los lugares para guardar llenos no llega nada que no se pueda terminar: null.
 export function elegirObjeto(partida) {
-	const posibles = jugables(partida).filter((o) => sePuedeLimpiar(partida, o));
-	const nuevos = posibles.filter((o) => !enEstanteria(partida, o.id));
-	const lista = nuevos.length ? nuevos : posibles;
-	return lista[Math.floor(azar(partida) * lista.length)];
+	const esperando = new Set(partida.pendientes.map((e) => e.objeto));
+	const posibles = jugables(partida).filter((o) => !esperando.has(o.id) && alcanzable(partida, o));
+	const terminables = posibles.filter((o) => sePuedeTerminar(partida, o));
+	const nuevos = (lista) => lista.filter((o) => !enEstanteria(partida, o.id));
+	const hayLugar = partida.pendientes.length < MAX_PENDIENTES;
+	const imposiblesEsperando = partida.pendientes.some((e) => !terminable(partida, e));
+	const listas = [nuevos(terminables), hayLugar && !imposiblesEsperando ? nuevos(posibles) : [], terminables, hayLugar ? posibles : []];
+	for (const lista of listas) if (lista.length) return elegir(partida, lista);
+	return null;
 }
 
-// La herramienta más barata que abre un objeto nuevo: el consejo del Lobo
-export function herramientaQueFalta(partida) {
-	const pendientes = jugables(partida).filter((o) => !sePuedeLimpiar(partida, o));
-	const candidatas = PRODUCTOS.filter((p) => p.tipo === 'herramienta' && p.etapa <= partida.etapa && !partida.herramientas.includes(p.id))
-		.filter((p) => pendientes.some((o) => sePuedeLimpiar({ herramientas: [...partida.herramientas, p.id] }, o)))
-		.sort((a, b) => a.precio - b.precio);
-	return candidatas[0] ? { id: candidatas[0].id, nombre: nombreDeProducto(candidatas[0]), precio: candidatas[0].precio } : null;
+// Lo más barato que vende el Lobo y hace falta: primero para el encargo de ahora y los guardados, después para un
+// objeto nuevo. El consejo del Lobo.
+export function productoQueFalta(partida) {
+	const empezados = [partida.encargo, ...partida.pendientes].filter(Boolean);
+	const grupos = [
+		empezados.flatMap((e) => necesidades(partida, objetoPorId(e.objeto), e.limpieza)),
+		jugables(partida).filter((o) => !enEstanteria(partida, o.id) && !empezados.some((e) => e.objeto === o.id)).flatMap((o) => necesidades(partida, o)),
+	];
+	for (const lista of grupos) {
+		const ids = new Set(lista.flatMap((n) => n.opciones).filter((id) => aLaVenta(partida, id)));
+		const p = PRODUCTOS.filter((x) => ids.has(x.id)).sort((a, b) => a.precio - b.precio)[0];
+		if (p) return { id: p.id, nombre: nombreDeProducto(p), precio: p.precio };
+	}
+	return null;
 }
 
+function retomar(partida, i) {
+	const { apartado, ...e } = partida.pendientes.splice(i, 1)[0];
+	partida.encargo = { ...e, fase: 'limpiando' };
+	return partida.encargo;
+}
+
+// Un encargo guardado vuelve primero apenas se tiene lo que le faltaba (ya empezado: directo al taller), pero no
+// antes de atender a otro cliente: guardar para después no lo trae de vuelta enseguida. Si no llega nada que se
+// pueda terminar, vuelve igual: siempre hay algo para hacer.
 export function nuevoEncargo(partida) {
+	const listo = partida.pendientes.findIndex((e) => partida.atendidos > e.apartado && terminable(partida, e));
+	if (listo >= 0) return retomar(partida, listo);
 	const objeto = elegirObjeto(partida);
+	if (!objeto || (!sePuedeTerminar(partida, objeto) && partida.pendientes.length >= MAX_PENDIENTES)) {
+		const cualquiera = partida.pendientes.findIndex((e) => terminable(partida, e));
+		if (cualquiera >= 0) return retomar(partida, cualquiera);
+	}
 	partida.encargo = { objeto: objeto.id, cliente: objeto.cliente, fase: 'llega', perfume: false, limpieza: nuevaLimpieza(objeto) };
 	return partida.encargo;
+}
+
+export const puedeApartar = (partida) => partida.encargo?.fase === 'limpiando' && partida.pendientes.length < MAX_PENDIENTES;
+
+// Guardar para después: el objeto queda esperando, sin terminar, y no se pierde nada
+export function apartar(partida) {
+	if (!puedeApartar(partida)) return false;
+	partida.pendientes.push({ ...partida.encargo, apartado: partida.atendidos });
+	partida.encargo = null;
+	return true;
 }
 
 export function empezarLimpieza(partida) {
 	if (partida.encargo?.fase === 'llega') partida.encargo.fase = 'limpiando';
 }
 
-// Reluciente = sin mugre y con todas las piezas en su lugar
+// Reluciente = sin mugre, con todas las piezas en su lugar y todo arreglado
 export function revisar(partida) {
 	const e = partida.encargo;
 	if (!e || e.fase !== 'limpiando') return e?.fase ?? null;
 	const objeto = objetoPorId(e.objeto);
-	if (limpio(e.limpieza, objeto) && armado(e.limpieza, objeto)) e.fase = 'reluciente';
+	if (limpio(e.limpieza, objeto) && armado(e.limpieza, objeto) && arreglado(e.limpieza)) e.fase = 'reluciente';
 	return e.fase;
 }
 
@@ -77,7 +154,7 @@ export function entregar(partida, fecha) {
 	const e = partida.encargo;
 	if (e?.fase !== 'reluciente') return null;
 	const objeto = objetoPorId(e.objeto);
-	const piedras = pago(partida, objeto.etapa, e.perfume);
+	const piedras = pago(partida, objeto.etapa, e.perfume, piedrasPorArreglos(objeto));
 	sumarPiedras(partida, piedras);
 	const guardado = partida.estanteria.find((x) => x.objeto === e.objeto);
 	if (guardado) guardado.veces++;

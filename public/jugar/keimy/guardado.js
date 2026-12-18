@@ -1,16 +1,30 @@
-import { HERRAMIENTAS, HERRAMIENTAS_INICIALES, PIEDRAS, PRODUCTOS, ETAPAS } from './config.js';
+import { HERRAMIENTAS, HERRAMIENTAS_INICIALES, PIEDRAS, PRODUCTOS, ETAPAS, REPUESTOS, MAX_PENDIENTES } from './config.js';
 import { objetoPorId } from './catalogo.js';
 import { nuevaLimpieza } from './limpieza.js';
+import { PASOS } from './arreglos.js';
 import { nuevaPartida, VERSION } from './partida.js';
 
 export const CLAVE = 'gramonia_keimy';
 
 const esObjeto = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const natural = (x) => (Number.isFinite(x) && x > 0 ? Math.floor(x) : 0);
-const conocida = (id) => id in HERRAMIENTAS || PRODUCTOS.some((p) => p.id === id && p.tipo !== 'ampliacion');
+const conocida = (id) => id in HERRAMIENTAS || PRODUCTOS.some((p) => p.id === id && !['ampliacion', 'repuesto'].includes(p.tipo));
+
+// Desde la v2 se guardan los arreglos que faltan ({ id, paso, avance }); en la v1 eran siempre una lista vacía, y
+// entonces valen los del catálogo. Uno que ya no está en la lista guardada es uno terminado.
+function arreglosValidos(pieza, guardados, version) {
+	const nuevos = (pieza.arreglos ?? []).map((a) => ({ id: a.id, paso: 0, avance: 0 }));
+	if (version < 2 || !Array.isArray(guardados)) return nuevos;
+	return guardados
+		.filter((a) => esObjeto(a) && pieza.arreglos?.some((d) => d.id === a.id))
+		.map((a) => {
+			const def = pieza.arreglos.find((d) => d.id === a.id);
+			return { id: a.id, paso: Math.min(natural(a.paso), PASOS[def.tipo].length - 1), avance: Number.isFinite(a.avance) && a.avance > 0 ? a.avance : 0 };
+		});
+}
 
 // Si el objeto cambió en el catálogo (otras piezas o manchas), el encargo vuelve a empezar sucio
-function encargoValido(e) {
+function encargoValido(e, version) {
 	if (!esObjeto(e)) return null;
 	const objeto = objetoPorId(e.objeto);
 	if (!objeto?.jugable) return null;
@@ -25,9 +39,11 @@ function encargoValido(e) {
 	if (coincide) {
 		for (const [id, p] of Object.entries(limpieza.piezas)) {
 			const v = viejo[id];
-			p.montada = v.montada !== false;
-			p.rota = v.rota === true;
-			p.arreglos = Array.isArray(v.arreglos) ? v.arreglos.filter((a) => typeof a === 'string') : [];
+			const pieza = objeto.piezas.find((x) => x.id === id);
+			p.montada = typeof v.montada === 'boolean' ? v.montada : !pieza.empiezaSuelta;
+			p.arreglos = arreglosValidos(pieza, v.arreglos, version);
+			p.rota = p.arreglos.length > 0;
+			if (v.guardada === true) p.guardada = true;
 			for (const [m, capas] of Object.entries(p.manchas)) v.manchas[m].forEach((n, i) => (capas[i] = Math.min(capas[i], natural(n))));
 		}
 	}
@@ -55,9 +71,18 @@ export function migrar(datos) {
 		partida.estanteria = (Array.isArray(datos.estanteria) ? datos.estanteria : [])
 			.filter((e) => esObjeto(e) && objetoPorId(e.objeto))
 			.map((e) => ({ objeto: e.objeto, cliente: objetoPorId(e.objeto).cliente, etapa: objetoPorId(e.objeto).etapa, veces: Math.max(1, natural(e.veces)), fecha: typeof e.fecha === 'string' ? e.fecha : null }));
-		partida.encargo = encargoValido(datos.encargo);
+		partida.encargo = encargoValido(datos.encargo, datos.version);
 		partida.sonido = { efectos: datos.sonido?.efectos !== false, musica: datos.sonido?.musica !== false };
 		partida.atendidos = natural(datos.atendidos);
+	}
+	if (datos.version >= 2) {
+		const repuestos = esObjeto(datos.repuestos) ? datos.repuestos : {};
+		for (const id of REPUESTOS) partida.repuestos[id] = natural(repuestos[id]);
+		partida.pendientes = (Array.isArray(datos.pendientes) ? datos.pendientes : [])
+			.map((e) => ({ encargo: encargoValido(e, datos.version), apartado: Math.min(natural(e?.apartado), partida.atendidos) }))
+			.filter(({ encargo }) => encargo && encargo.objeto !== partida.encargo?.objeto)
+			.slice(0, MAX_PENDIENTES)
+			.map(({ encargo, apartado }) => ({ ...encargo, fase: 'limpiando', apartado }));
 	}
 	partida.version = VERSION;
 	return partida;

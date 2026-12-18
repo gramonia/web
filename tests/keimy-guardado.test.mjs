@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { migrar, deserializar, serializar } from '../public/jugar/keimy/guardado.js';
-import { nuevaPartida, nuevoEncargo, empezarLimpieza } from '../public/jugar/keimy/partida.js';
+import { nuevaPartida, nuevoEncargo, empezarLimpieza, VERSION } from '../public/jugar/keimy/partida.js';
 import { sacar } from '../public/jugar/keimy/piezas.js';
 import { objetoPorId } from '../public/jugar/keimy/catalogo.js';
 
@@ -19,9 +19,19 @@ const PARTIDA_V1 = {
 	atendidos: 2,
 };
 
-test('una partida v1 de ejemplo se abre igual', () => {
-	assert.deepEqual(migrar(structuredClone(PARTIDA_V1)), PARTIDA_V1);
-	assert.deepEqual(deserializar(JSON.stringify(PARTIDA_V1)), PARTIDA_V1);
+// Lo mismo, abierto con la v2: los mismos datos, más el repasador (viene con la tienda), sin repuestos ni pendientes
+const PARTIDA_V1_EN_V2 = {
+	...structuredClone(PARTIDA_V1),
+	version: 2,
+	herramientas: ['dedo', 'trapo', 'repasador', 'aguaJabon', 'perfume'],
+	repuestos: { pantallaRepuesto: 0, cuerdaRepuesto: 0 },
+	pendientes: [],
+};
+
+test('una partida v1 de ejemplo se abre igual, con lo nuevo de la v2', () => {
+	assert.deepEqual(migrar(structuredClone(PARTIDA_V1)), PARTIDA_V1_EN_V2);
+	assert.deepEqual(deserializar(JSON.stringify(PARTIDA_V1)), PARTIDA_V1_EN_V2);
+	assert.deepEqual(migrar(PARTIDA_V1_EN_V2), PARTIDA_V1_EN_V2);
 });
 
 test('guardar y abrir da la misma partida, con el encargo a medio limpiar', () => {
@@ -34,9 +44,9 @@ test('guardar y abrir da la misma partida, con el encargo a medio limpiar', () =
 });
 
 test('una versión más nueva se lee con lo que se entiende', () => {
-	const p = migrar({ ...structuredClone(PARTIDA_V1), version: 3, algoNuevo: true });
+	const p = migrar({ ...structuredClone(PARTIDA_V1), version: 99, algoNuevo: true });
 	assert.equal(p.piedras.total, 12);
-	assert.equal(p.version, 1);
+	assert.equal(p.version, VERSION);
 	assert.equal(p.algoNuevo, undefined);
 });
 
@@ -44,7 +54,7 @@ test('JSON roto, vacío o raro: se empieza de cero sin romper', () => {
 	for (const texto of ['{roto', '', 'null', '42', '[]', '{"version":0}', null]) {
 		const p = deserializar(texto);
 		assert.equal(p.piedras.total, 0);
-		assert.deepEqual(p.herramientas, ['dedo', 'trapo']);
+		assert.deepEqual(p.herramientas, ['dedo', 'trapo', 'repasador']);
 	}
 });
 
@@ -58,7 +68,7 @@ test('datos inválidos se corrigen: piedras negativas, herramientas desconocidas
 		encargo: { objeto: 'nave' },
 	});
 	assert.equal(p.piedras.total, 0);
-	assert.deepEqual(p.herramientas, ['dedo', 'trapo', 'plumero']);
+	assert.deepEqual(p.herramientas, ['dedo', 'trapo', 'repasador', 'plumero']);
 	assert.equal(p.etapa, 3);
 	assert.deepEqual(p.estanteria.map((e) => [e.objeto, e.veces]), [['cajita', 1]]);
 	assert.equal(p.encargo, null);

@@ -64,7 +64,7 @@ export const HERRAMIENTAS = {
 	pegamento: { nombre: 'Pegamento', etapa: 1, precio: 15, radio: 6, saca: {}, arreglo: true },
 };
 
-export const HERRAMIENTAS_INICIALES = ['dedo', 'trapo'];
+export const HERRAMIENTAS_INICIALES = ['dedo', 'trapo', 'repasador'];
 
 // Lo que el Lobo tiene a la venta por ahora: el resto del catálogo de abajo está cargado y se va sumando acá.
 // Un objeto solo llega al taller si se puede terminar con lo que ya hay o con algo de esta lista.
