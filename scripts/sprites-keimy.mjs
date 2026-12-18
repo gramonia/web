@@ -7,8 +7,9 @@
 //  - la carcasa del teclado y su mugre (las migas de teclado_sucio.png, separadas por color), en el mismo encuadre;
 //  - teclado-migas.js: dónde están las migas, en unidades del objeto, para las manchas del catálogo;
 //  - los siete tipos de tecla, las migas sueltas para las partículas, Keimy y los cuadros de las garras sin fondo;
+//  - los enanitos de la tienda y los animales del set de platos, sin fondo;
 //  - los fondos: el frente del taller, el taller por dentro (con Keimy en el mostrador), el banco, la estantería y la
-//    tienda del Lobo;
+//    tienda de los enanitos;
 //  - las herramientas dibujadas (por ahora, el cepillo chico).
 //
 // Salida: public/jugar/keimy/img/{objetos,efectos,personajes,herramientas,fondos}/ (webp),
@@ -340,6 +341,24 @@ async function garras() {
 	}
 }
 
+// Personajes nuevos de temp/: los enanitos de la tienda (y su cara para el botón de arriba) y los animales del set de
+// platos. Los animales traen pintado el cuadriculado gris de "transparencia": es fondo, igual que el blanco.
+const CARA_ENANITO = { left: 1110, top: 300, width: 690, height: 690 };
+async function personajes() {
+	const enanos = await leerRgba(path.join(maestrosFondos, 'enanos_violetas.jpeg'));
+	sacarFondo(enanos, 238);
+	const cara = await crudo(enanos.px, enanos.ancho, enanos.alto).extract(CARA_ENANITO).png().toBuffer();
+	await guardar(sharp(cara).resize(128, 128), 'interfaz/boton_tienda.webp');
+	const recorte = await crudo(enanos.px, enanos.ancho, enanos.alto).trim({ threshold: 1 }).png().toBuffer();
+	await guardar(sharp(recorte).resize(MAXIMO.personaje, MAXIMO.personaje, { fit: 'inside' }), 'personajes/enanitos.webp');
+	const animales = await leerRgba(path.join(maestrosFondos, 'animales.jpeg'));
+	sacarFondo(animales, 210);
+	const { etiqueta, islas } = etiquetar(animales, 1);
+	for (let k = 0; k < etiqueta.length; k++) if (etiqueta[k] >= 0 && islas[etiqueta[k]].area < 5000) animales.px[k * 4 + 3] = 0;
+	const grupo = await crudo(animales.px, animales.ancho, animales.alto).trim({ threshold: 1 }).png().toBuffer();
+	await guardar(sharp(grupo).resize(MAXIMO.personaje * 1.5, MAXIMO.personaje, { fit: 'inside' }), 'personajes/pasteleros.webp');
+}
+
 async function franja(archivo, [desde, hasta], alto = MAXIMO.fondo) {
 	const img = sharp(archivo);
 	const { width, height } = await img.metadata();
@@ -561,6 +580,7 @@ const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
 const PASOS = [
 	[garras, ['../garritas.gif']],
 	[keimy, ['keimy.jpeg']],
+	[personajes, ['../enanos_violetas.jpeg', '../animales.jpeg']],
 	[teclado, ['teclado_base.png', 'teclado_sucio.png']],
 	[teclas, TECLAS.map((t) => `${t}.psd`)],
 	[migasSueltas, ['teclado_sucio.png']],

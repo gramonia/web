@@ -20,6 +20,10 @@ Los nombres usan los `id` de `catalogo.js` y `config.js` (por eso algunos van en
   Se animan mientras se frota (10 cuadros por segundo, `GARRAS` en `config.js`) y quedan en el primer cuadro si no.
   Con ellas, la herramienta va sola, sin la patita provisoria.
 - `garra_izquierda.webp`: si no están las garras, la garra que sostiene el objeto.
+- `enanitos.webp` (de `temp/enanos_violetas.jpeg`): los enanitos violetas, parados en su tienda. Su cara, recortada,
+  va en `interfaz/boton_tienda.webp` (el botón redondo de arriba).
+- `pasteleros.webp` (de `temp/animales.jpeg`): el Oso, la Jirafa y el Alce, que traen el set de platos. Los dos salen
+  con `node scripts/sprites-keimy.mjs personajes`.
 - Clientes (o cuadros): `kiribiki`, `papa`, `anita`, `lobo`, `dragones`, `sirenhadas`, `hadas`, `cleo`, `leon`,
   `hadaMadrina`, `gobi`. Si no están, se usa la imagen del sitio (`/img/personajes/…webp`) o una figura.
 
@@ -88,7 +92,8 @@ están en `FRENTE`, `ADENTRO` y `ESTANTERIA` de `config.js`):
 - `adentro.webp` (de `temp/taller_desde_adentro.jpeg`): cuando llega un cliente y al cobrar. Keimy y el mostrador ya
   están dibujados; el objeto se apoya en el mostrador.
 - `banco.webp` (de `temp/objetos/banco_trabajo.png`): el banco de trabajo, abajo del objeto mientras se limpia.
-- `tienda.webp` (de `temp/tienda.jpeg`): la carpa del Lobo, de fondo de la tienda (vertical, se recorta para cubrir).
+- `tienda.webp` (de `temp/tienda.jpeg`): la carpa de los enanitos, de fondo de la tienda (vertical, se recorta para
+  cubrir).
 - `estanteria.webp` (de `temp/estanteria.png`): la estantería vacía. Cada objeto del catálogo tiene su lugar fijo
   (3 por estante) y aparece ahí cuando se entrega limpio.
 
