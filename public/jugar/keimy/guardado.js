@@ -44,6 +44,7 @@ function encargoValido(e, version) {
 			p.arreglos = arreglosValidos(pieza, v.arreglos, version);
 			p.rota = p.arreglos.length > 0;
 			if (v.guardada === true) p.guardada = true;
+			if ('enPila' in p) p.enPila = v.enPila !== false && !p.montada;
 			for (const [m, capas] of Object.entries(p.manchas)) v.manchas[m].forEach((n, i) => (capas[i] = Math.min(capas[i], natural(n))));
 		}
 	}

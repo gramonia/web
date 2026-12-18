@@ -12,7 +12,17 @@ export function visible(estado, objeto, id) {
 
 export const piezasVisibles = (estado, objeto) => objeto.piezas.filter((p) => visible(estado, objeto, p.id));
 
-export const sueltas = (estado, objeto) => objeto.piezas.filter((p) => !montada(estado, p.id));
+// Las que están en la bandeja: sacadas o ya tomadas de la pila
+export const sueltas = (estado, objeto) => objeto.piezas.filter((p) => !montada(estado, p.id) && !estado.piezas[p.id].enPila);
+
+// La pila sucia (el set de platos): lo que queda, de arriba hacia abajo. Se toma siempre la de arriba.
+export const enLaPila = (estado, objeto) => (objeto.pila?.orden ?? []).filter((id) => estado.piezas[id]?.enPila);
+
+export function tomarDeLaPila(estado, objeto) {
+	const [arriba] = enLaPila(estado, objeto);
+	if (arriba) estado.piezas[arriba].enPila = false;
+	return arriba ?? null;
+}
 
 export const armado = (estado, objeto) => objeto.piezas.every((p) => montada(estado, p.id));
 
@@ -42,6 +52,7 @@ export const piezaLimpia = (estado, id) => !Object.values(estado.piezas[id].manc
 // En un objeto `soloLimpias` (el escurridor), una pieza entra recién limpia y seca.
 export function puedeEncastrar(estado, objeto, id) {
 	if (montada(estado, id)) return { ok: false, motivo: 'puesta' };
+	if (estado.piezas[id].enPila) return { ok: false, motivo: 'enPila' };
 	const falta = objeto.piezas.find((p) => p.debajoDe === id && (!montada(estado, p.id) || estado.piezas[p.id].arreglos?.length));
 	if (falta) return { ok: false, motivo: 'antes', antes: falta.id };
 	if (objeto.soloLimpias && !piezaLimpia(estado, id)) return { ok: false, motivo: 'sucia' };

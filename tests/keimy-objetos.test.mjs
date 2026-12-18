@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nuevaPartida, nuevoEncargo, empezarLimpieza, revisar, sePuedeTerminar, necesidades } from '../public/jugar/keimy/partida.js';
 import { nuevaLimpieza, limpiarTodo, celdas, pasada, nuevoTrazo } from '../public/jugar/keimy/limpieza.js';
-import { encastrar, sueltas } from '../public/jugar/keimy/piezas.js';
+import { encastrar, sueltas, enLaPila, tomarDeLaPila } from '../public/jugar/keimy/piezas.js';
 import { OBJETOS, objetoPorId, CLIENTES } from '../public/jugar/keimy/catalogo.js';
 import { HERRAMIENTAS, MUGRES, PIEDRAS_POR_ARREGLO } from '../public/jugar/keimy/config.js';
 import * as arreglos from '../public/jugar/keimy/arreglos.js';
@@ -94,16 +94,37 @@ test('la mermelada está también en la funda y la tapa: siempre hay algo pegajo
 	assert.deepEqual(necesidades(p, objeto).map((n) => n.opciones[0]), ['aguaJabon']);
 });
 
-test('platos: las seis piezas arrancan apiladas y entran al escurridor solo limpias y secas', () => {
+test('platos: las siete piezas llegan en una pila y se toma siempre la de arriba, en el orden de los dibujos', () => {
 	const objeto = objetoPorId('platos');
 	const e = nuevaLimpieza(objeto);
-	assert.deepEqual(sueltas(e, objeto).map((p) => p.id), ['platoPlayo', 'platoHondo', 'taza', 'tenedor', 'cuchara', 'cuchillo']);
-	assert.equal(encastrar(e, objeto, 'taza').motivo, 'sucia');
-	for (const [id, capas] of Object.entries(e.piezas.taza.manchas)) if (id !== 'mojado') capas.fill(0);
-	assert.equal(encastrar(e, objeto, 'taza').motivo, 'sucia');
-	e.piezas.taza.manchas.mojado.fill(0);
-	assert.ok(encastrar(e, objeto, 'taza').ok);
-	assert.equal(objeto.piezas.find((p) => p.id === 'taza').sonido, 'loza_clinc');
+	assert.deepEqual(enLaPila(e, objeto), ['cucharon', 'cuchillo', 'tenedor', 'cucharita', 'taza', 'platoHondo', 'platoPlayo']);
+	assert.deepEqual(sueltas(e, objeto), []);
+	assert.equal(encastrar(e, objeto, 'taza').motivo, 'enPila');
+	assert.equal(tomarDeLaPila(e, objeto), 'cucharon');
+	assert.equal(tomarDeLaPila(e, objeto), 'cuchillo');
+	assert.deepEqual(sueltas(e, objeto).map((p) => p.id), ['cuchillo', 'cucharon']);
+	assert.equal(enLaPila(e, objeto).length, 5);
+	for (let i = 0; i < 5; i++) tomarDeLaPila(e, objeto);
+	assert.equal(tomarDeLaPila(e, objeto), null);
+});
+
+test('platos: una pieza entra a la pila limpia recién limpia y seca, en cualquier orden', () => {
+	const objeto = objetoPorId('platos');
+	const e = nuevaLimpieza(objeto);
+	tomarDeLaPila(e, objeto);
+	assert.equal(encastrar(e, objeto, 'cucharon').motivo, 'sucia');
+	for (const [id, capas] of Object.entries(e.piezas.cucharon.manchas)) if (id !== 'mojado') capas.fill(0);
+	assert.equal(encastrar(e, objeto, 'cucharon').motivo, 'sucia');
+	e.piezas.cucharon.manchas.mojado.fill(0);
+	assert.ok(encastrar(e, objeto, 'cucharon').ok);
+	assert.ok(objeto.piezas.every((p) => p.sonido === 'loza_clinc'));
+});
+
+test('platos: la mugre de cada pieza sale del dibujo, y el plato playo tiene crema y migas', () => {
+	const objeto = objetoPorId('platos');
+	const mugres = Object.fromEntries(objeto.piezas.map((p) => [p.id, p.manchas.filter((m) => !m.alFinal).map((m) => m.mugre).sort()]));
+	assert.deepEqual(mugres.platoPlayo, ['migas', 'pegajosa']);
+	assert.deepEqual(new Set(Object.values(mugres).flat()), new Set(['grasa', 'pegajosa', 'migas']));
 });
 
 test('platos: lo mojado sale solo con el repasador, que viene con la tienda', () => {

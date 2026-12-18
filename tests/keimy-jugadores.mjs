@@ -4,7 +4,7 @@ import { nuevoEncargo, empezarLimpieza, revisar, entregar, apartar, sePuedeTermi
 import { comprar } from '../public/jugar/keimy/tienda.js';
 import { objetoPorId } from '../public/jugar/keimy/catalogo.js';
 import { capasQueSaca, aLaVista } from '../public/jugar/keimy/limpieza.js';
-import { montada, puedeSacar } from '../public/jugar/keimy/piezas.js';
+import { montada, puedeSacar, tomarDeLaPila } from '../public/jugar/keimy/piezas.js';
 import * as arreglos from '../public/jugar/keimy/arreglos.js';
 
 const mejor = (partida, mugre, tela) => Math.max(0, ...partida.herramientas.map((h) => capasQueSaca(h, mugre, tela)));
@@ -36,6 +36,7 @@ export function terminarEncargo(partida) {
 	const objeto = objetoPorId(e.objeto);
 	const estado = e.limpieza;
 	empezarLimpieza(partida);
+	while (tomarDeLaPila(estado, objeto));
 	for (let i = 0; i < objeto.piezas.length; i++) {
 		for (const p of [...objeto.piezas].reverse()) if (montada(estado, p.id) && puedeSacar(estado, objeto, p.id).ok) exigir(arreglos.sacar(partida, estado, objeto, p.id), `sacar ${p.id}`);
 	}

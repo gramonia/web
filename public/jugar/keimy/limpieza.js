@@ -43,6 +43,7 @@ export function nuevaLimpieza(objeto) {
 				p.id,
 				{
 					montada: !p.empiezaSuelta,
+					...(objeto.pila?.orden.includes(p.id) ? { enPila: true } : {}),
 					rota: p.rota ?? false,
 					arreglos: (p.arreglos ?? []).map((a) => ({ id: a.id, paso: 0, avance: 0 })),
 					manchas: Object.fromEntries(p.manchas.map((m) => [m.id, celdas(p, m).map(() => capasDe(m))])),

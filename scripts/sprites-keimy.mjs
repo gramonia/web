@@ -11,7 +11,8 @@
 //    tienda del Lobo;
 //  - las herramientas dibujadas (por ahora, el cepillo chico).
 //
-// Salida: public/jugar/keimy/img/{objetos,efectos,personajes}/ (webp) y public/jugar/keimy/teclado-migas.js.
+// Salida: public/jugar/keimy/img/{objetos,efectos,personajes,herramientas,fondos}/ (webp),
+// public/jugar/keimy/teclado-migas.js y public/jugar/keimy/vajilla-manchas.js.
 
 import sharp from 'sharp';
 import agPsd from 'ag-psd';
@@ -29,7 +30,10 @@ initializeCanvas(
 );
 
 const raiz = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const maestros = path.resolve(process.argv[2] ?? path.join(raiz, 'temp/objetos'));
+const argumentos = process.argv.slice(2);
+const carpeta = argumentos.find((a) => a.includes('/') || a.includes('.'));
+const pedidos = argumentos.filter((a) => a !== carpeta);
+const maestros = path.resolve(carpeta ?? path.join(raiz, 'temp/objetos'));
 const maestrosFondos = path.dirname(maestros);
 const dirImg = path.join(raiz, 'public/jugar/keimy/img');
 const CALIDAD = 80;
@@ -44,9 +48,34 @@ const CUERPO = { x: 101, y: 637, ancho: 1846, alto: 794 };
 // teclado_base.png (461 px) está dibujado con el mismo encuadre, a otra escala: así coincide con los de 2048
 const BASE = { x: 22, y: 90, escalaX: 1846 / 417, escalaY: 1032 / 232, destinoX: 101, destinoY: 399 };
 
-const MAXIMO = { teclado: 1024, personaje: 768, tecla: 128, miga: 64, fondo: 1200, frente: 1512, mueble: 900, herramienta: 256 };
-// Herramientas con dibujo: temp/objetos/<nombre>.png → img/herramientas/<id>.webp (en la garra, en su botón y en la tienda)
-const HERRAMIENTAS_DIBUJADAS = { cepillo: 'cepillo.png' };
+const MAXIMO = { teclado: 1024, personaje: 768, tecla: 128, miga: 64, fondo: 1200, frente: 1512, mueble: 900, herramienta: 256, vajilla: 512, pila: 600 };
+// Herramientas con dibujo: temp/objetos/<nombre> → img/herramientas/<id>.webp (en la garra, en su botón y en la tienda).
+// Los .jpeg vienen con fondo blanco y se les saca.
+const HERRAMIENTAS_DIBUJADAS = {
+	cepillo: 'cepillo.png',
+	aguaJabon: 'fuenton.jpeg',
+	jabonPetalos: 'jabon.jpeg',
+	repasador: 'trapo_limpio.jpeg',
+	detergente: 'desengrasante.jpeg',
+};
+// La vajilla: cada pieza tiene un maestro limpio y uno sucio dibujados en el mismo lugar del lienzo (la diferencia es
+// la mugre). Los cubiertos están juntos, de izquierda a derecha, en CUBIERTOS. La cuchara grande no está en las pilas
+// sucias y no va en el set.
+const VAJILLA = [
+	{ id: 'platoPlayo', limpio: 'plato_limpio.jpeg', sucio: 'plato_sucio.jpeg' },
+	{ id: 'platoHondo', limpio: 'plato_hondo_limpio.jpeg', sucio: 'plato_hondo_sucio.jpeg' },
+	{ id: 'taza', limpio: 'taza.jpeg', sucio: 'taza_sucia.jpeg' },
+];
+const CUBIERTOS = { limpio: 'cubiertos_limpios.jpeg', sucio: 'cubiertos_sucios.jpeg', orden: ['tenedor', 'cuchillo', null, 'cucharon', 'cucharita'] };
+// vajilla_sucia_1 … _6: la pila que traen los clientes, de completa a casi vacía (se va sacando de arriba)
+const PILAS_SUCIAS = 6;
+// Diferencia (0-255, en el canal que más cambia) desde la que un píxel del maestro sucio es mugre, y en cuánto más
+// queda opaca del todo
+const MUGRE_DESDE = 30, MUGRE_RAMPA = 40;
+// Las islas de mugre de menos píxeles son ruido del JPEG, no mugre
+const MUGRE_MINIMA = 30;
+// Las manchas de mugre se marcan en una grilla de este tamaño (fracción del lado más largo de la pieza)
+const GRILLA_VAJILLA = 1 / 30;
 // Del frente y del taller por dentro solo se ve una franja vertical (la pantalla es angosta): se guarda esa franja,
 // en fracciones del ancho. Las medidas de FRENTE y ADENTRO en config.js son de estos recortes.
 const FRANJA = { frente: [0.3, 0.7], adentro: [0.12, 0.82] };
@@ -139,6 +168,27 @@ function sacarFondo({ px, ancho, alto }, blanco) {
 			const m = Math.min(px[i], px[i + 1], px[i + 2]);
 			px[i + 3] = Math.min(px[i + 3], Math.max(0, Math.min(255, Math.round(((255 - m) / 50) * 255))));
 		}
+	}
+}
+
+// Los huecos blancos encerrados (el agujero del asa de la taza, entre los cubiertos de la pila) también son fondo: los
+// de blanco puro y más grandes que `minimo` píxeles. Los brillos chicos del dibujo quedan.
+function sacarHuecos({ px, ancho, alto }, blanco = 247, minimo = 900) {
+	const visto = new Uint8Array(ancho * alto);
+	const esBlanco = (k) => px[k * 4 + 3] > 0 && px[k * 4] >= blanco && px[k * 4 + 1] >= blanco && px[k * 4 + 2] >= blanco;
+	for (let k0 = 0; k0 < ancho * alto; k0++) {
+		if (visto[k0] || !esBlanco(k0)) continue;
+		const region = [k0];
+		visto[k0] = 1;
+		for (let i = 0; i < region.length; i++) {
+			const k = region[i], x = k % ancho;
+			for (const v of [x > 0 ? k - 1 : -1, x < ancho - 1 ? k + 1 : -1, k - ancho, k + ancho]) {
+				if (v < 0 || v >= ancho * alto || visto[v] || !esBlanco(v)) continue;
+				visto[v] = 1;
+				region.push(v);
+			}
+		}
+		if (region.length >= minimo) for (const k of region) px[k * 4 + 3] = 0;
 	}
 }
 
@@ -311,11 +361,195 @@ async function tienda() {
 	await guardar(sharp(path.join(maestrosFondos, 'tienda.jpeg')).resize({ height: MAXIMO.fondo, withoutEnlargement: true }), 'fondos/tienda.webp');
 }
 
+async function sinFondo(archivo, blanco = 238) {
+	const img = await leerRgba(archivo);
+	if (/\.jpe?g$/.test(archivo)) {
+		sacarFondo(img, blanco);
+		sacarHuecos(img);
+	}
+	return img;
+}
+
 async function herramientas() {
 	for (const [id, archivo] of Object.entries(HERRAMIENTAS_DIBUJADAS)) {
-		const recorte = await sharp(path.join(maestros, archivo)).trim({ threshold: 1 }).png().toBuffer();
+		const ruta = path.join(maestros, archivo);
+		if (!existsSync(ruta)) {
+			console.log(`  (sin ${archivo}: ${id} queda como estaba)`);
+			continue;
+		}
+		const { px, ancho, alto } = await sinFondo(ruta);
+		const recorte = await crudo(px, ancho, alto).trim({ threshold: 1 }).png().toBuffer();
 		await guardar(sharp(recorte).resize(MAXIMO.herramienta, MAXIMO.herramienta, { fit: 'inside', withoutEnlargement: true }), `herramientas/${id}.webp`);
 	}
+}
+
+// La mugre: los píxeles del sucio que cambian respecto del limpio, con su color y opacidad según cuánto cambian
+function mugreEntre(limpio, sucio) {
+	const px = Buffer.alloc(sucio.px.length);
+	for (let i = 0; i < px.length; i += 4) {
+		if (!sucio.px[i + 3]) continue;
+		const d = Math.max(Math.abs(sucio.px[i] - limpio.px[i]), Math.abs(sucio.px[i + 1] - limpio.px[i + 1]), Math.abs(sucio.px[i + 2] - limpio.px[i + 2]));
+		const a = Math.round(Math.min(1, Math.max(0, (d - MUGRE_DESDE) / MUGRE_RAMPA)) * 255);
+		if (!a) continue;
+		px[i] = sucio.px[i];
+		px[i + 1] = sucio.px[i + 1];
+		px[i + 2] = sucio.px[i + 2];
+		px[i + 3] = Math.min(a, sucio.px[i + 3]);
+	}
+	const mugre = { px, ancho: sucio.ancho, alto: sucio.alto };
+	for (const m of manchas(mugre, 1)) {
+		if (m.area >= MUGRE_MINIMA) continue;
+		for (let y = m.y0; y <= m.y1; y++) for (let x = m.x0; x <= m.x1; x++) px[(y * mugre.ancho + x) * 4 + 3] = 0;
+	}
+	return mugre;
+}
+
+// Islas de píxeles visibles con la etiqueta de cada píxel (-1 = fondo): separa los cubiertos aunque sus cajas se pisen
+function etiquetar(img, umbral = 40) {
+	const etiqueta = new Int32Array(img.ancho * img.alto).fill(-1);
+	const islas = [];
+	for (let k0 = 0; k0 < img.ancho * img.alto; k0++) {
+		if (etiqueta[k0] >= 0 || img.px[k0 * 4 + 3] < umbral) continue;
+		const n = islas.length;
+		const isla = { n, x0: Infinity, y0: Infinity, x1: -1, y1: -1, area: 0 };
+		const pila = [k0];
+		etiqueta[k0] = n;
+		while (pila.length) {
+			const k = pila.pop();
+			const x = k % img.ancho, y = (k / img.ancho) | 0;
+			isla.area++;
+			isla.x0 = Math.min(isla.x0, x);
+			isla.y0 = Math.min(isla.y0, y);
+			isla.x1 = Math.max(isla.x1, x);
+			isla.y1 = Math.max(isla.y1, y);
+			for (const v of [x > 0 ? k - 1 : -1, x < img.ancho - 1 ? k + 1 : -1, k - img.ancho, k + img.ancho]) {
+				if (v < 0 || v >= img.ancho * img.alto || etiqueta[v] >= 0 || img.px[v * 4 + 3] < umbral) continue;
+				etiqueta[v] = n;
+				pila.push(v);
+			}
+		}
+		islas.push(isla);
+	}
+	return { etiqueta, islas };
+}
+
+function recortar({ px, ancho }, caja) {
+	const out = Buffer.alloc(caja.ancho * caja.alto * 4);
+	for (let y = 0; y < caja.alto; y++) px.copy(out, y * caja.ancho * 4, ((caja.y + y) * ancho + caja.x) * 4, ((caja.y + y) * ancho + caja.x + caja.ancho) * 4);
+	return { px: out, ancho: caja.ancho, alto: caja.alto };
+}
+
+function cajaVisible({ px, ancho, alto }, umbral = 10) {
+	let x0 = ancho, y0 = alto, x1 = -1, y1 = -1;
+	for (let k = 0; k < ancho * alto; k++) {
+		if (px[k * 4 + 3] < umbral) continue;
+		const x = k % ancho, y = (k / ancho) | 0;
+		x0 = Math.min(x0, x);
+		y0 = Math.min(y0, y);
+		x1 = Math.max(x1, x);
+		y1 = Math.max(y1, y);
+	}
+	return { x: x0, y: y0, ancho: x1 - x0 + 1, alto: y1 - y0 + 1 };
+}
+
+// Dónde hay mugre, en una grilla: [u, v, r] en fracciones del ancho y el alto de la pieza (r, del ancho). Las
+// manchitas sueltas y chicas (migas de torta) van aparte.
+function puntosDeMugre(mugre) {
+	const lado = Math.max(2, Math.round(Math.max(mugre.ancho, mugre.alto) * GRILLA_VAJILLA));
+	const islas = manchas(mugre, 60);
+	const chica = (m) => m.area < mugre.ancho * mugre.alto * 0.0025 && m.area > 40;
+	const deIsla = new Int32Array(mugre.ancho * mugre.alto).fill(-1);
+	islas.forEach((m, n) => {
+		for (let y = m.y0; y <= m.y1; y++) for (let x = m.x0; x <= m.x1; x++) if (mugre.px[(y * mugre.ancho + x) * 4 + 3] >= 60) deIsla[y * mugre.ancho + x] = n;
+	});
+	const grandes = [], chicas = [];
+	const redondo = (n) => Math.round(n * 1000) / 1000;
+	for (let gy = 0; gy < mugre.alto; gy += lado) {
+		for (let gx = 0; gx < mugre.ancho; gx += lado) {
+			let total = 0, sucias = 0, deChicas = 0;
+			for (let y = gy; y < Math.min(mugre.alto, gy + lado); y++) {
+				for (let x = gx; x < Math.min(mugre.ancho, gx + lado); x++) {
+					total++;
+					const n = deIsla[y * mugre.ancho + x];
+					if (n < 0) continue;
+					sucias++;
+					if (chica(islas[n])) deChicas++;
+				}
+			}
+			if (sucias / total < 0.12) continue;
+			const punto = [redondo((gx + lado / 2) / mugre.ancho), redondo((gy + lado / 2) / mugre.alto), redondo((lado * 0.8) / mugre.ancho)];
+			(deChicas > sucias / 2 ? chicas : grandes).push(punto);
+		}
+	}
+	return { grandes, chicas };
+}
+
+// `propio(k)`: si el píxel k del maestro es de esta pieza (para los cubiertos, que comparten lienzo)
+async function piezaDeVajilla(id, limpio, sucio, caja, datos, propio = null) {
+	const sola = (img) => {
+		if (!propio) return img;
+		const px = Buffer.from(img.px);
+		for (let k = 0; k < img.ancho * img.alto; k++) if (!propio(k)) px[k * 4 + 3] = 0;
+		return { ...img, px };
+	};
+	const pieza = recortar(sola(limpio), caja);
+	const mugre = recortar(sola(mugreEntre(limpio, sucio)), caja);
+	const tam = (img) => img.resize(MAXIMO.vajilla, MAXIMO.vajilla, { fit: 'inside', withoutEnlargement: true });
+	await guardar(tam(crudo(pieza.px, pieza.ancho, pieza.alto)), `objetos/platos_${id}.webp`);
+	await guardar(tam(crudo(mugre.px, mugre.ancho, mugre.alto).blur(0.6)), `objetos/platos_${id}_mugre.webp`);
+	datos[id] = { aspecto: Math.round((caja.alto / caja.ancho) * 1000) / 1000, ...puntosDeMugre(mugre) };
+}
+
+async function vajilla() {
+	const datos = {};
+	for (const { id, limpio, sucio } of VAJILLA) {
+		const a = await sinFondo(path.join(maestros, limpio));
+		const b = await sinFondo(path.join(maestros, sucio));
+		const c = cajaVisible(a);
+		const d = cajaVisible(b);
+		const x = Math.min(c.x, d.x), y = Math.min(c.y, d.y);
+		await piezaDeVajilla(id, a, b, { x, y, ancho: Math.max(c.x + c.ancho, d.x + d.ancho) - x, alto: Math.max(c.y + c.alto, d.y + d.alto) - y }, datos);
+	}
+	// Los cubiertos: cada uno es una isla grande del limpio; su caja se agranda un poco para la mugre que sobresale
+	const a = await sinFondo(path.join(maestros, CUBIERTOS.limpio));
+	const b = await sinFondo(path.join(maestros, CUBIERTOS.sucio));
+	const { etiqueta, islas: todas } = etiquetar(a);
+	const islas = todas.filter((m) => m.area > 4000).sort((m, n) => m.x0 - n.x0);
+	if (islas.length !== CUBIERTOS.orden.length) throw new Error(`cubiertos: hay ${islas.length} y se esperaban ${CUBIERTOS.orden.length}`);
+	const margen = 14;
+	const agrandada = (m) => ({ x0: m.x0 - margen, y0: m.y0 - margen, x1: m.x1 + margen, y1: m.y1 + margen });
+	const adentro = (c, k) => {
+		const x = k % a.ancho, y = (k / a.ancho) | 0;
+		return x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1;
+	};
+	for (const [n, id] of CUBIERTOS.orden.entries()) {
+		if (!id) continue;
+		const c = agrandada(islas[n]);
+		// Lo que está sobre el cubierto es suyo; lo que sobresale (los fideos del tenedor), si no cae sobre otro
+		const propia = islas[n].n;
+		const propio = (k) => etiqueta[k] === propia || (etiqueta[k] < 0 && adentro(c, k) && !islas.some((o, j) => j !== n && adentro(agrandada(o), k)));
+		const x = Math.max(0, c.x0), y = Math.max(0, c.y0);
+		await piezaDeVajilla(id, a, b, { x, y, ancho: Math.min(a.ancho, c.x1 + 1) - x, alto: Math.min(a.alto, c.y1 + 1) - y }, datos, propio);
+	}
+	// Las pilas sucias, todas con el mismo recorte para que no salten al ir sacando piezas
+	const pilas = [];
+	for (let n = 1; n <= PILAS_SUCIAS; n++) pilas.push(await sinFondo(path.join(maestros, `vajilla_sucia_${n}.jpeg`)));
+	const cajas = pilas.map((p) => cajaVisible(p));
+	const x = Math.min(...cajas.map((c) => c.x)), y = Math.min(...cajas.map((c) => c.y));
+	const caja = { x, y, ancho: Math.max(...cajas.map((c) => c.x + c.ancho)) - x, alto: Math.max(...cajas.map((c) => c.y + c.alto)) - y };
+	for (const [n, p] of pilas.entries()) {
+		const r = recortar(p, caja);
+		await guardar(crudo(r.px, r.ancho, r.alto).resize({ width: MAXIMO.pila, withoutEnlargement: true }), `objetos/platos_pila_${n + 1}.webp`);
+	}
+	datos.pila = { aspecto: Math.round((caja.alto / caja.ancho) * 1000) / 1000 };
+	await writeFile(
+		path.join(raiz, 'public/jugar/keimy/vajilla-manchas.js'),
+		`// Generado por scripts/sprites-keimy.mjs a partir de los maestros de la vajilla: no editar a mano.\n` +
+			`// Por pieza: \`aspecto\` (alto / ancho del dibujo) y dónde está la mugre, [u, v, r] en fracciones del ancho y el alto\n` +
+			`// (r, del ancho): \`grandes\` (manchas) y \`chicas\` (manchitas sueltas, como migas).\n` +
+			`export const VAJILLA = ${JSON.stringify(datos)};\n`,
+	);
+	console.log(`  vajilla-manchas.js: ${Object.keys(datos).length - 1} piezas`);
 }
 
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
@@ -329,11 +563,13 @@ const PASOS = [
 	[fondos, ['../fondo_taller.jpeg', '../taller_desde_adentro.jpeg']],
 	[muebles, ['../estanteria.png', 'banco_trabajo.png']],
 	[tienda, ['../tienda.jpeg']],
-	[herramientas, Object.values(HERRAMIENTAS_DIBUJADAS)],
+	[herramientas, ['cepillo.png']],
+	[vajilla, [...VAJILLA.flatMap((v) => [v.limpio, v.sucio]), CUBIERTOS.limpio, CUBIERTOS.sucio, ...Array.from({ length: PILAS_SUCIAS }, (_, i) => `vajilla_sucia_${i + 1}.jpeg`)]],
 ];
 
 console.log('Maestros:', maestros);
 for (const [paso, necesita] of PASOS) {
+	if (pedidos.length && !pedidos.includes(paso.name)) continue;
 	const faltan = necesita.filter((f) => !existsSync(path.join(maestros, f)));
 	if (faltan.length) console.log(`✘ ${paso.name}: falta ${faltan.join(', ')}; se saltea (queda lo que había)`);
 	else await paso();

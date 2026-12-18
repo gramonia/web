@@ -15,10 +15,14 @@
 // Mancha: `mugre` (ver MUGRES en config.js), `forma` y, si hace falta, `capas`, `debajoDe`, `alFinal` (aparece cuando
 // el resto de la pieza está limpio: lo mojado) e `intensidad` (de 0 a 1: qué tan tapada se ve la pieza con la mugre entera).
 //
+// `dibujo` y `dibujoMugre` (solo la pieza, recortada) con `dibujoEntero` se dibujan enteros en la caja de la pieza.
+//
 // Formas: { tipo: 'rect', x, y, ancho, alto, radio }, { tipo: 'elipse', x, y, rx, ry } (x, y = centro),
 // { tipo: 'marco', x, y, ancho, alto, radio, borde } (un rectángulo con hueco) y { tipo: 'puntos', puntos: [[x, y, r]…] }.
 
 import { MIGAS_TECLADO } from './teclado-migas.js';
+import { VAJILLA } from './vajilla-manchas.js';
+import { caja } from './formas.js';
 
 export const CLIENTES = {
 	kiribiki: { nombre: 'Kiribiki', imagen: '/img/personajes/kiribiki.webp', color: '#f6c90e' },
@@ -236,50 +240,62 @@ const cajita = {
 	],
 };
 
-// Cada pieza del set se lava por separado, se seca con el repasador (lo mojado aparece al terminar la mugre) y se
-// deja en el escurridor
-const vajilla = (id, etiqueta, forma, estilo, manchas) => ({
-	id,
-	nombre: etiqueta,
-	etiqueta,
-	forma,
-	color: '#fffdf8',
-	estilo,
-	empiezaSuelta: true,
-	sonido: 'loza_clinc',
-	manchas: [...manchas, { id: 'mojado', mugre: 'mojado', alFinal: true, forma }],
-});
+// El set de Vaca y Toro llega en una pila sucia (img/objetos/platos_pila_1…6, de completa a casi vacía) y se toma de a
+// una pieza, siempre la de arriba (`pila.orden`). Cada pieza se lava por separado, se seca con el repasador (lo mojado
+// aparece al terminar la mugre) y se pone en la pila limpia, en cualquier orden: el juego la arma (`apilado`).
+// Los dibujos y dónde está la mugre de cada pieza salen de los maestros con scripts/sprites-keimy.mjs.
+const CENTRO_LIMPIA = { x: 240, y: 118 };
+// Un punto de mugre de vajilla-manchas.js (en fracciones de la pieza) en unidades del objeto. El radio mínimo asegura
+// que caiga al menos una celda de la grilla (CELDA = 10)
+const enCaja = (forma, [u, v, r]) => {
+	const c = caja(forma);
+	return [c.x + u * c.ancho, c.y + v * c.alto, Math.max(6, r * c.ancho)];
+};
+// `ancho` en unidades del objeto; el alto sale del dibujo. `mugre`: la de las manchas grandes; `migas`: si las
+// manchitas sueltas son migas (si no, van con las grandes).
+function vajilla(id, etiqueta, { ancho, forma: tipo, mugre, migas = false }) {
+	const datos = VAJILLA[id];
+	const alto = ancho * datos.aspecto;
+	const forma = tipo === 'elipse' ? elipse(CENTRO_LIMPIA.x, CENTRO_LIMPIA.y, ancho / 2, alto / 2) : rect(CENTRO_LIMPIA.x - ancho / 2, CENTRO_LIMPIA.y - alto / 2, ancho, alto, Math.min(10, ancho / 3));
+	const puntosDe = (lista) => ({ tipo: 'puntos', puntos: lista.map((pt) => enCaja(forma, pt)) });
+	const grandes = migas ? datos.grandes : [...datos.grandes, ...datos.chicas];
+	const manchas = [{ id: mugre, mugre, forma: puntosDe(grandes) }];
+	if (migas && datos.chicas.length) manchas.push({ id: 'migas', mugre: 'migas', forma: puntosDe(datos.chicas) });
+	return {
+		id,
+		nombre: etiqueta,
+		etiqueta,
+		forma,
+		color: tipo === 'elipse' || id === 'taza' ? '#fbf3e4' : '#d9dbe0',
+		dibujo: `objetos/platos_${id}`,
+		dibujoMugre: `objetos/platos_${id}_mugre`,
+		dibujoEntero: true,
+		empiezaSuelta: true,
+		sonido: 'loza_clinc',
+		manchas: [...manchas, { id: 'mojado', mugre: 'mojado', alFinal: true, forma }],
+	};
+}
 
 const platos = {
 	id: 'platos',
 	nombre: 'Set de platos y cubiertos',
 	cliente: 'pasteleros',
-	pedido: '¡Hicimos una torta de crema y dulce de leche! ¿Nos lavás los platos? Quedó todo pegoteado y con migas.',
+	pedido: '¡Hicimos una torta de crema y dulce de leche, y fideos con salsa! ¿Nos lavás todo? Quedó pegoteado y con migas.',
 	etapa: 1,
 	jugable: true,
-	ancho: 310,
+	ancho: 320,
 	alto: 200,
 	soloLimpias: true,
+	pila: { orden: ['cucharon', 'cuchillo', 'tenedor', 'cucharita', 'taza', 'platoHondo', 'platoPlayo'], dibujo: 'objetos/platos_pila', zona: rect(8, 40, 150, 150 * VAJILLA.pila.aspecto) },
+	apilado: { x: CENTRO_LIMPIA.x, y: 186, ancho: 130 },
 	piezas: [
-		{ id: 'escurridor', nombre: 'Escurridor', forma: rect(4, 118, 302, 78, 10), color: '#9fd3e6', estilo: 'escurridor', manchas: [] },
-		vajilla('platoPlayo', 'Plato playo', elipse(62, 96, 54, 54), 'plato', [
-			{ id: 'grasa', mugre: 'grasa', forma: elipse(52, 88, 32, 24) },
-			{ id: 'migas', mugre: 'migas', forma: puntos([80, 120, 10], [40, 120, 8], [90, 70, 9]) },
-		]),
-		vajilla('platoHondo', 'Plato hondo', elipse(152, 100, 46, 46), 'plato', [
-			{ id: 'grasa', mugre: 'grasa', forma: elipse(146, 108, 26, 18) },
-			{ id: 'dulce', mugre: 'pegajosa', forma: elipse(164, 84, 16, 12) },
-		]),
-		vajilla('taza', 'Taza', rect(200, 84, 52, 50, 12), 'taza', [
-			{ id: 'crema', mugre: 'pegajosa', forma: rect(204, 88, 44, 14, 6) },
-			{ id: 'migas', mugre: 'migas', forma: puntos([216, 120, 7], [236, 114, 6]) },
-		]),
-		vajilla('tenedor', 'Tenedor', rect(258, 30, 12, 110, 5), 'cubierto', [
-			{ id: 'migas', mugre: 'migas', forma: rect(258, 30, 12, 34, 5) },
-			{ id: 'crema', mugre: 'pegajosa', forma: rect(258, 64, 12, 20, 5) },
-		]),
-		vajilla('cuchara', 'Cuchara', rect(274, 30, 12, 110, 5), 'cubierto', [{ id: 'crema', mugre: 'pegajosa', forma: rect(274, 30, 12, 40, 5) }]),
-		vajilla('cuchillo', 'Cuchillo de untar', rect(290, 30, 12, 110, 4), 'cubierto', [{ id: 'dulce', mugre: 'pegajosa', forma: rect(290, 40, 12, 50, 4) }]),
+		vajilla('platoPlayo', 'Plato playo', { ancho: 124, forma: 'elipse', mugre: 'pegajosa', migas: true }),
+		vajilla('platoHondo', 'Plato hondo', { ancho: 110, forma: 'elipse', mugre: 'grasa' }),
+		vajilla('taza', 'Taza', { ancho: 76, forma: 'rect', mugre: 'pegajosa' }),
+		vajilla('tenedor', 'Tenedor', { ancho: 22, forma: 'rect', mugre: 'grasa' }),
+		vajilla('cuchillo', 'Cuchillo', { ancho: 17, forma: 'rect', mugre: 'grasa' }),
+		vajilla('cucharon', 'Cucharón', { ancho: 44, forma: 'rect', mugre: 'grasa' }),
+		vajilla('cucharita', 'Cucharita', { ancho: 34, forma: 'rect', mugre: 'pegajosa' }),
 	],
 };
 
