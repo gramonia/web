@@ -77,7 +77,7 @@ function tapada(estado, objeto, pieza, x, y, suelta) {
 // Una celda cuenta cuando el dedo entra en ella, o cada REINGRESO_MS si se queda adentro: frotar quieto no limpia al instante.
 export function pasada(estado, objeto, trazo, { herramienta, desde, hasta, ahora, suelta = null }) {
 	const radio = HERRAMIENTAS[herramienta]?.radio ?? 12;
-	// `porLaTela`: no salió nada porque la herramienta no sirve sobre esa tela (aunque sí sobre esa mugre)
+	// `porLaTela`: no salió nada y la herramienta no se usa sobre esa tela (el detergente sobre la caperuza)
 	const resultado = { sacadas: 0, noSirve: false, porLaTela: false, noSale: [], tocadas: [], terminadas: [] };
 	let porLaTela = 0;
 	const dentroAhora = new Set();
@@ -103,7 +103,7 @@ export function pasada(estado, objeto, trazo, { herramienta, desde, hasta, ahora
 				const saca = Math.min(capas[i], capasQueSaca(herramienta, mancha.mugre, pieza.tela));
 				if (saca === 0) {
 					inutiles++;
-					if (capasQueSaca(herramienta, mancha.mugre) > 0) porLaTela++;
+					if (pieza.tela && !TELAS[pieza.tela].sirven.includes(herramienta)) porLaTela++;
 					if (!resultado.noSale.includes(mancha.mugre)) resultado.noSale.push(mancha.mugre);
 					continue;
 				}

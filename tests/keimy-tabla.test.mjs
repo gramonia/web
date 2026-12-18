@@ -96,6 +96,8 @@ test('sobre la tela delicada, la pasada con quitamanchas no saca nada y avisa qu
 	assert.equal(estado.piezas.tela.manchas.barro[0], MUGRES.barro.capas);
 	frotar(estado, tela, 'jabonPetalos', enBarro);
 	assert.equal(estado.piezas.tela.manchas.barro[0], MUGRES.barro.capas - 2);
+	// El detergente no saca desteñido en ninguna tela, pero sobre esta tampoco se usa: también avisa
+	assert.equal(frotar(estado, tela, 'detergente', centroDe(tela, 'tela', 'gris')).porLaTela, true);
 	// El dedo tampoco saca barro, pero eso no es culpa de la tela
 	const dedo = frotar(estado, tela, 'dedo', enBarro, REINGRESO_MS);
 	assert.equal(dedo.noSirve, true);
