@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nuevaLimpieza } from '../public/jugar/keimy/limpieza.js';
-import { sacar, encastrar, puedeSacar, armado, sueltas, piezaEn, cercaDeSuLugar, visible, arreglosPendientes, lugarLibre } from '../public/jugar/keimy/piezas.js';
+import { sacar, encastrar, puedeSacar, armado, sueltas, piezaEn, cercaDeSuLugar, visible, lugarLibre } from '../public/jugar/keimy/piezas.js';
 import { objetoPorId } from '../public/jugar/keimy/catalogo.js';
 import { centro, caja } from '../public/jugar/keimy/formas.js';
 import { IMAN } from '../public/jugar/keimy/config.js';
@@ -51,13 +51,19 @@ test('se agarra la pieza de más arriba', () => {
 	assert.equal(piezaEn(e, cajita, c.x, c.y).id, 'tapa');
 });
 
-test('el modelo ya guarda piezas rotas y arreglos, aunque todavía no se usen', () => {
-	const e = nuevaLimpieza(telefono);
-	assert.equal(e.piezas.pantalla.rota, false);
-	assert.deepEqual(arreglosPendientes(e), []);
-	e.piezas.pantalla.rota = true;
-	e.piezas.pantalla.arreglos.push('rayon');
-	assert.deepEqual(arreglosPendientes(e), [{ pieza: 'pantalla', arreglo: 'rayon' }]);
+test('en un objeto solo para limpias (el escurridor), una pieza entra recién limpia y seca', () => {
+	const forma = { tipo: 'rect', x: 0, y: 0, ancho: 40, alto: 40, radio: 0 };
+	const escurridor = {
+		id: 'prueba',
+		soloLimpias: true,
+		piezas: [{ id: 'taza', forma, empiezaSuelta: true, manchas: [{ id: 'grasa', mugre: 'grasa', forma }, { id: 'mojado', mugre: 'mojado', alFinal: true, forma }] }],
+	};
+	const e = nuevaLimpieza(escurridor);
+	assert.equal(encastrar(e, escurridor, 'taza').motivo, 'sucia');
+	e.piezas.taza.manchas.grasa.fill(0);
+	assert.equal(encastrar(e, escurridor, 'taza').motivo, 'sucia');
+	e.piezas.taza.manchas.mojado.fill(0);
+	assert.ok(encastrar(e, escurridor, 'taza').ok);
 });
 
 test('una tecla entra en el hueco libre de su tipo más cercano, y en ninguno de otro tipo', () => {

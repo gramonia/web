@@ -50,6 +50,10 @@ export function comprar(partida, id) {
 	return { ok: true, producto: p };
 }
 
+export function usarRepuesto(partida, id) {
+	partida.repuestos[id] = Math.max(0, (partida.repuestos[id] ?? 0) - 1);
+}
+
 export function sumarPiedras(partida, colores) {
 	for (const c of colores) partida.piedras.porColor[c]++;
 	partida.piedras.total += colores.length;

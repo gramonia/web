@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nuevaLimpieza, pasada, nuevoTrazo, celdas, capasQueSaca, piezaLimpia } from '../public/jugar/keimy/limpieza.js';
+import { nuevaLimpieza, pasada, nuevoTrazo, celdas, capasQueSaca } from '../public/jugar/keimy/limpieza.js';
+import { piezaLimpia } from '../public/jugar/keimy/piezas.js';
 import { MUGRES, HERRAMIENTAS, REINGRESO_MS } from '../public/jugar/keimy/config.js';
 
 const rect = (x, y, ancho, alto) => ({ tipo: 'rect', x, y, ancho, alto, radio: 0 });

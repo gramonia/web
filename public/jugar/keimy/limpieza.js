@@ -136,7 +136,6 @@ function sumar(estado, objeto, filtro) {
 export const progreso = (estado, objeto) => sumar(estado, objeto, () => true);
 export const progresoDePieza = (estado, objeto, id) => sumar(estado, objeto, (p) => p.id === id);
 export const limpio = (estado, objeto) => progreso(estado, objeto) >= 1;
-export const piezaLimpia = (estado, id) => !Object.values(estado.piezas[id].manchas).some(sucia);
 
 export function opacidad(estado, objeto, piezaId, manchaId, i) {
 	const mancha = objeto.piezas.find((p) => p.id === piezaId).manchas.find((m) => m.id === manchaId);

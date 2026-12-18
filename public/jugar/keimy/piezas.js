@@ -36,11 +36,15 @@ export function sacar(estado, objeto, id) {
 	return r;
 }
 
-// Lo que va adentro se pone primero: la tapa no cierra si la bailarina está en la bandeja
+export const piezaLimpia = (estado, id) => !Object.values(estado.piezas[id].manchas).some((capas) => capas.some((n) => n > 0));
+
+// Lo que va adentro se pone primero (y arreglado): la tapa no cierra si la bailarina está en la bandeja o sin pegar.
+// En un objeto `soloLimpias` (el escurridor), una pieza entra recién limpia y seca.
 export function puedeEncastrar(estado, objeto, id) {
 	if (montada(estado, id)) return { ok: false, motivo: 'puesta' };
-	const falta = objeto.piezas.find((p) => p.debajoDe === id && !montada(estado, p.id));
+	const falta = objeto.piezas.find((p) => p.debajoDe === id && (!montada(estado, p.id) || estado.piezas[p.id].arreglos?.length));
 	if (falta) return { ok: false, motivo: 'antes', antes: falta.id };
+	if (objeto.soloLimpias && !piezaLimpia(estado, id)) return { ok: false, motivo: 'sucia' };
 	return { ok: true };
 }
 
@@ -70,8 +74,4 @@ export function encastrar(estado, objeto, id) {
 	const r = puedeEncastrar(estado, objeto, id);
 	if (r.ok) estado.piezas[id].montada = true;
 	return r;
-}
-
-export function arreglosPendientes(estado) {
-	return Object.entries(estado.piezas).flatMap(([id, p]) => (p.arreglos ?? []).map((arreglo) => ({ pieza: id, arreglo })));
 }
