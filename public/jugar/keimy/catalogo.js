@@ -36,7 +36,8 @@ export const CLIENTES = {
 	leon: { nombre: 'León', color: '#e0a339' },
 	hadaMadrina: { nombre: 'el Hada Madrina', imagen: '/img/personajes/hada_madrina.webp', color: '#a347c9' },
 	gobi: { nombre: 'Gobi', imagen: '/img/personajes/gobi.webp', color: '#8a6a45' },
-	pasteleros: { nombre: 'Vaca y Toro', color: '#f6b3c8', plural: true },
+	// `manos`: dónde llevan la vajilla, en fracciones del dibujo desde el centro de los pies (la jirafa, en el medio)
+	pasteleros: { nombre: 'el Oso, la Jirafa y el Alce', color: '#c98b5a', plural: true, manos: { x: 0.02, y: 0.42 } },
 };
 
 const rect = (x, y, ancho, alto, radio = 0) => ({ tipo: 'rect', x, y, ancho, alto, radio });
@@ -240,7 +241,7 @@ const cajita = {
 	],
 };
 
-// El set de Vaca y Toro llega en una pila sucia (img/objetos/platos_pila_1…6, de completa a casi vacía) y se toma de a
+// El set del Oso, la Jirafa y el Alce llega en una pila sucia (img/objetos/platos_pila_1…6, de completa a casi vacía) y se toma de a
 // una pieza, siempre la de arriba (`pila.orden`). Cada pieza se lava por separado, se seca con el repasador (lo mojado
 // aparece al terminar la mugre) y se pone en la pila limpia, en cualquier orden: el juego la arma (`apilado`).
 // Los dibujos y dónde está la mugre de cada pieza salen de los maestros con scripts/sprites-keimy.mjs.
@@ -300,7 +301,7 @@ const platos = {
 };
 
 // Una caperuza vieja de la colección de Gobi, el más chiquito de los Lobos guardianes: roja con lunares, encontrada
-// en el bosque. Tela delicada: solo el dedo, el trapo y los dos productos especiales del Lobo.
+// en el bosque. Tela delicada: solo el dedo, el trapo y los dos productos especiales de los enanitos.
 const caperuza = {
 	id: 'caperuza',
 	nombre: 'Caperuza vieja',

@@ -66,11 +66,11 @@ export const HERRAMIENTAS = {
 
 export const HERRAMIENTAS_INICIALES = ['dedo', 'trapo', 'repasador'];
 
-// Lo que el Lobo tiene a la venta por ahora: el resto del catálogo de abajo está cargado y se va sumando acá.
+// Lo que los enanitos tienen a la venta por ahora: el resto del catálogo de abajo está cargado y se va sumando acá.
 // Un objeto solo llega al taller si se puede terminar con lo que ya hay o con algo de esta lista.
 export const EN_VENTA = ['cepillo', 'cuerdaRepuesto', 'aguaJabon', 'pantallaRepuesto', 'detergente', 'pegamento', 'destornillador', 'jabonPetalos', 'quitamanchas', 'aguaPozo'];
 
-// Todo lo que vende el Lobo. La primera compra es el cepillo chico. `etapa`: en qué tienda aparece. Las ampliaciones desbloquean la etapa `abre`.
+// Todo lo que venden los enanitos. La primera compra es el cepillo chico. `etapa`: en qué tienda aparece. Las ampliaciones desbloquean la etapa `abre`.
 // Las herramientas (también las de arreglo) son para siempre; los repuestos se compran de a uno y se gastan al usarlos.
 export const PRODUCTOS = [
 	{ id: 'cepillo', tipo: 'herramienta', etapa: 1, precio: 4 },

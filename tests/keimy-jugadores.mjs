@@ -1,5 +1,5 @@
 // Jugador simulado del Taller de Keimy: atiende encargos con las mismas funciones del modelo que usa el juego
-// (sacar, limpiar con la mejor herramienta que tiene, arreglar, encastrar) y compra lo que aconseja el Lobo.
+// (sacar, limpiar con la mejor herramienta que tiene, arreglar, encastrar) y compra lo que aconsejan los enanitos.
 import { nuevoEncargo, empezarLimpieza, revisar, entregar, apartar, sePuedeTerminar, productoQueFalta } from '../public/jugar/keimy/partida.js';
 import { comprar } from '../public/jugar/keimy/tienda.js';
 import { objetoPorId } from '../public/jugar/keimy/catalogo.js';
@@ -60,7 +60,7 @@ export function terminarEncargo(partida) {
 	return entregar(partida, '2026-12-18');
 }
 
-// Juega desde una partida nueva: termina lo que puede, guarda para después lo que no y compra lo que aconseja el Lobo.
+// Juega desde una partida nueva: termina lo que puede, guarda para después lo que no y compra lo que aconsejan los enanitos.
 // Devuelve los objetos entregados en orden. Si queda trabado (un encargo imposible sin lugar para guardarlo), falla.
 export function jugar(partida, { hasta, clientes = 400 }) {
 	const entregados = [];

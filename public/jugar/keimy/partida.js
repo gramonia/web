@@ -57,7 +57,7 @@ export const sePuedeTerminar = (partida, objeto, limpieza) => necesidades(partid
 
 const aLaVenta = (partida, id) => EN_VENTA.includes(id) && PRODUCTOS.some((p) => p.id === id && p.etapa <= partida.etapa);
 
-// Llega al taller lo que se puede terminar con lo que hay o con algo que vende el Lobo: nunca un objeto imposible
+// Llega al taller lo que se puede terminar con lo que hay o con algo que venden los enanitos: nunca un objeto imposible
 export const alcanzable = (partida, objeto, limpieza) => necesidades(partida, objeto, limpieza).every((n) => n.opciones.some((id) => aLaVenta(partida, id)));
 
 export const jugables = (partida) => OBJETOS.filter((o) => o.jugable && o.etapa <= partida.etapa);
@@ -96,7 +96,7 @@ function costo(partida, lista) {
 	return total;
 }
 
-// El consejo del Lobo: lo más barato que le falta al objeto más barato de terminar. Primero cuentan el encargo de
+// El consejo de los enanitos: lo más barato que le falta al objeto más barato de terminar. Primero cuentan el encargo de
 // ahora y los guardados; si no les falta nada, los objetos que todavía no están en la estantería.
 export function productoQueFalta(partida) {
 	const empezados = [partida.encargo, ...partida.pendientes].filter(Boolean).map((e) => necesidades(partida, objetoPorId(e.objeto), e.limpieza));

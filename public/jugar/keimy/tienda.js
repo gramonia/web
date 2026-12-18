@@ -20,7 +20,7 @@ export function tiene(partida, id) {
 	return partida.herramientas.includes(id);
 }
 
-// El Lobo muestra lo de las etapas abiertas; lo de la siguiente, con candado
+// Los enanitos muestran lo de las etapas abiertas; lo de la siguiente, con candado
 export function vidriera(partida) {
 	return PRODUCTOS.filter((p) => !p.oculto && p.etapa <= partida.etapa + 1).map((p) => ({
 		...p,

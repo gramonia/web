@@ -44,7 +44,7 @@ test('los cuatro objetos nuevos se juegan desde la etapa 1', () => {
 		assert.equal(o.etapa, 1, id);
 	}
 	assert.equal(objetoPorId('platos').cliente, 'pasteleros');
-	assert.equal(CLIENTES.pasteleros.nombre, 'Vaca y Toro');
+	assert.equal(CLIENTES.pasteleros.nombre, 'el Oso, la Jirafa y el Alce');
 });
 
 for (const id of NUEVOS) {

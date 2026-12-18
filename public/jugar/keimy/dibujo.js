@@ -462,13 +462,21 @@ export function keimy(ctx, x, y, alto, t, pose = 'quieto') {
 	ctx.restore();
 }
 
+// Devuelve dónde quedó dibujado (centro de los pies, ancho y alto), para ponerle cosas en las manos.
+// Los grupos anchos (los animales del set de platos) se achican para entrar y se corren hacia el mostrador.
+const ANCHO_CLIENTE = 200;
 export function cliente(ctx, id, x, y, alto, t) {
 	const datos = CLIENTES[id] ?? { nombre: '?', color: '#cccccc' };
 	const img = cuadroDe(`personajes/${id}`, t) ?? (datos.imagen ? imagen(`personajes/${id}`, datos.imagen) : null);
 	if (img) {
-		const ancho = (img.width / img.height) * alto;
+		let ancho = (img.width / img.height) * alto;
+		if (ancho > ANCHO_CLIENTE) {
+			alto *= ANCHO_CLIENTE / ancho;
+			ancho = ANCHO_CLIENTE;
+		}
+		x -= Math.max(0, ancho / 2 - 70);
 		ctx.drawImage(img, x - ancho / 2, y - alto, ancho, alto);
-		return;
+		return { id, x, y, ancho, alto };
 	}
 	ctx.save();
 	ctx.fillStyle = datos.color;
@@ -492,6 +500,7 @@ export function cliente(ctx, id, x, y, alto, t) {
 	ctx.textAlign = 'center';
 	ctx.fillText(datos.nombre.replace(/^(el|la|los|las) /, ''), x, y - alto * 0.28);
 	ctx.restore();
+	return { id, x, y, ancho: alto * 0.56, alto };
 }
 
 function fondoDibujado(ctx, nombre, ancho, alto, t) {

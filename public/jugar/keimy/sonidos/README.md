@@ -31,7 +31,7 @@ un cambio chiquito de tono.
 - `reluciente`: el objeto quedó reluciente.
 - `piedra`: cada piedra del pago.
 - `campanita`: entra un cliente.
-- `compra`: compra en la tienda del Lobo.
+- `compra`: compra en la tienda de los enanitos.
 - `persiana`: se abre la persiana.
 - `loza_clinc`: una pieza de vajilla entra a la pila limpia (también al tomarla de la pila sucia, más bajito).
 - `chirrido_limpio`: una pieza quedó seca (sin lo mojado).

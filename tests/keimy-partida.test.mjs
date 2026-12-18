@@ -33,7 +33,7 @@ test('siempre hay al menos un objeto que se termina con las herramientas inicial
 	assert.ok(OBJETOS.filter((o) => o.jugable && o.etapa === 1).some((o) => sePuedeTerminar(p, o)));
 });
 
-test('todo lo que llega se puede terminar con lo que hay o con algo que vende el Lobo', () => {
+test('todo lo que llega se puede terminar con lo que hay o con algo que venden los enanitos', () => {
 	const p = nuevaPartida(3);
 	for (const o of OBJETOS.filter((x) => x.jugable && x.etapa === 1)) assert.equal(alcanzable(p, o), true, o.id);
 });

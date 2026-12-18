@@ -113,7 +113,7 @@ function avisarUnaVez(clave, texto, ms) {
 function avisarFalta(falta) {
 	const p = PRODUCTOS.find((x) => x.id === (falta.herramienta ?? falta.repuesto));
 	sonido.tocar('pista', { volumen: 0.8 });
-	avisarCliente(`Esto lo arregla el Lobo… digo, lo vende el Lobo.${p ? ` (${nombreDeProducto(p)})` : ''}`, 3400);
+	avisarCliente(`Esto lo arreglan los enanitos… digo, lo venden los enanitos.${p ? ` (${nombreDeProducto(p)})` : ''}`, 3400);
 }
 
 const visibleAhora = () => PANTALLAS.find((p) => !$(p).hidden) ?? null;
@@ -338,7 +338,7 @@ function irACobro() {
 	sonido.tocar('campanita', { variacion: 0.03 });
 }
 
-// Solo se recomienda lo que el Lobo ya tiene a la venta
+// Solo se recomienda lo que los enanitos ya tienen a la venta
 function consejoDeCompra() {
 	const consejo = productoQueFalta(partida);
 	return consejo && EN_VENTA.includes(consejo.id) ? consejo : null;
@@ -346,7 +346,7 @@ function consejoDeCompra() {
 
 function actualizarConsejo() {
 	const consejo = consejoDeCompra();
-	$('cobro-consejo').textContent = consejo ? `El Lobo vende ${consejo.nombre.toLowerCase()} (${consejo.precio} piedras): con eso vas a poder limpiar cosas nuevas.` : '';
+	$('cobro-consejo').textContent = consejo ? `Los enanitos venden ${consejo.nombre.toLowerCase()} (${consejo.precio} piedras): con eso vas a poder limpiar cosas nuevas.` : '';
 }
 
 // Si vuelve un encargo guardado, ya empezado, va directo al taller
@@ -813,7 +813,7 @@ function mejorHerramienta(mugre, tela) {
 	return partida.herramientas.filter((h) => capasQueSaca(h, mugre, tela) > 0).sort((a, b) => capasQueSaca(b, mugre, tela) - capasQueSaca(a, mugre, tela))[0];
 }
 
-// Lo más barato que vende el Lobo para esa mugre
+// Lo más barato que venden los enanitos para esa mugre
 const deLaTienda = (mugre, tela) =>
 	PRODUCTOS.filter((p) => p.tipo === 'herramienta' && EN_VENTA.includes(p.id) && capasQueSaca(p.id, mugre, tela) > 0).sort((a, b) => a.precio - b.precio)[0];
 
@@ -866,7 +866,7 @@ function frotar(dt) {
 			const con = juego.herramienta === 'dedo' ? 'Con el dedo' : `Con ${HERRAMIENTAS[juego.herramienta].nombre.toLowerCase()}`;
 			avisar(
 				`${con} no sale: ${MUGRES[mugre].nombre.toLowerCase()}.` +
-					(mejor ? ` Probá con ${HERRAMIENTAS[mejor].nombre.toLowerCase()}.` : tienda ? ` El Lobo vende ${nombreDeProducto(tienda).toLowerCase()}.` : ''),
+					(mejor ? ` Probá con ${HERRAMIENTAS[mejor].nombre.toLowerCase()}.` : tienda ? ` Los enanitos venden ${nombreDeProducto(tienda).toLowerCase()}.` : ''),
 			);
 		}
 	}
@@ -1181,11 +1181,11 @@ function escenaMostrador() {
 	// Cobrado, el cliente se va con su objeto
 	const salida = juego.escena === 'cobro' ? Math.min(1, Math.max(0, juego.t - juego.cobro.inicio - juego.cobro.piedras.length * 0.22 - 1.6)) : 0;
 	const cx = 290 + (1 - juego.llegada) * 120 + salida * 120;
-	dibujo.cliente(ctx, encargo()?.cliente ?? juego.cobro?.cliente, cx, piso + 90, 170, juego.t);
+	const quien = dibujo.cliente(ctx, encargo()?.cliente ?? juego.cobro?.cliente, cx, piso + 90, 170, juego.t);
 	const objeto = objetoPorId(encargo()?.objeto ?? juego.cobro?.objeto);
 	// La vajilla llega en las manos del cliente, en la pila sucia, y se va en la pila limpia
 	if (objeto?.pila) {
-		const manos = { x: cx - 6, y: piso + 90 - 170 * 0.22 };
+		const manos = { x: quien.x + quien.ancho * (CLIENTES[quien.id]?.manos?.x ?? -0.04), y: quien.y - quien.alto * (CLIENTES[quien.id]?.manos?.y ?? 0.22) };
 		if (juego.escena === 'cobro') dibujo.pilaDeVajilla(ctx, objeto, objeto.piezas.map((p) => p.id), manos.x, manos.y, 92);
 		else {
 			const img = imagen(`${objeto.pila.dibujo}_1`);

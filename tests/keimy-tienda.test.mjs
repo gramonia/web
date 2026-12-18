@@ -87,7 +87,7 @@ test('los repuestos se compran de a uno, todas las veces que se quiera, y se ve 
 	assert.equal(p.repuestos.pantallaRepuesto, 1);
 });
 
-test('precios de lo nuevo del Lobo', () => {
+test('precios de lo nuevo de los enanitos', () => {
 	const precio = (id) => PRODUCTOS.find((x) => x.id === id).precio;
 	assert.deepEqual(
 		['destornillador', 'pegamento', 'pantallaRepuesto', 'cuerdaRepuesto', 'jabonPetalos', 'aguaPozo', 'aguaJabon', 'detergente', 'quitamanchas'].map(precio),
