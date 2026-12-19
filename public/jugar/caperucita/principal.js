@@ -3,7 +3,10 @@ import { pasoVertical, cortarSalto } from './fisica.js';
 import { Mundo, ALTO_PINCHO, GROSOR_PLATAFORMA, VUELO_Y_MIN, VUELO_Y_MAX, probarGenerador } from './mundo.js';
 import { cargarSheets, cargarImagen, tintarCaperuza, tintarFlor, arcoirisPorMatiz, cuadroADataUrl } from './sprites.js';
 import { crearDibujo } from './dibujo.js';
-import { crearEntrada } from './entrada.js';
+import { crearBoton } from '../comun/entrada.js';
+import { mostrar as mostrarPantalla } from '../comun/pantallas.js';
+import { ajustarLienzo } from '../comun/lienzo.js';
+import { crearBucle, alOcultar } from '../comun/bucle.js';
 import { activarAudio, alternarSilencio, estaSilenciado, sonidos, tocarMusica, pausarMusica, seguirMusica, pararMusica, ritmoMusica } from './sonido.js';
 import { leerProgreso, guardarNivel, guardarRecord, guardarCompleto } from './guardado.js';
 import { nuevoEstado, tomarObjeto, perderCorazon, pasarDeNivel, premiosPorPuntos, empezarVuelo, diaDeVuelo, faseDelCielo, escenarioDeVuelo, velocidadActualDeVuelo, sumarFlores, floresDeLaFase } from './reglas.js';
@@ -21,18 +24,16 @@ const vista = { escala: 1, dpr: 1, ancho: MUNDO.anchoMin, offY: 0, cssW: 0, cssH
 
 function redimensionar() {
 	const cssW = window.innerWidth, cssH = window.innerHeight;
-	const dpr = Math.min(window.devicePixelRatio || 1, 2);
 	// En horizontal manda el alto; en vertical, el ancho mínimo (y el mundo queda centrado, con cielo y piso de más)
 	const vertical = cssH > cssW;
 	const escala = Math.min(cssH / MUNDO.alto, cssW / (vertical ? MUNDO.anchoMinVertical : MUNDO.anchoMin));
+	const dpr = ajustarLienzo(lienzo, cssW, cssH);
 	Object.assign(vista, {
 		escala, dpr, cssW, cssH,
 		ancho: Math.min(cssW / escala, MUNDO.anchoMax * 1.6),
 		offY: (cssH - MUNDO.alto * escala) / 2,
 		pos: vertical ? MUNDO.posJugadoraVertical : MUNDO.posJugadora,
 	});
-	lienzo.width = Math.round(cssW * dpr);
-	lienzo.height = Math.round(cssH * dpr);
 }
 window.addEventListener('resize', redimensionar);
 redimensionar();
@@ -211,7 +212,7 @@ function avisarFase() {
 }
 
 function mostrar(id) {
-	for (const p of document.querySelectorAll('.pantalla')) p.hidden = p.id !== id;
+	mostrarPantalla(id);
 	if (id && id !== 'p-pausa') {
 		$('aviso').hidden = true;
 		avisoHasta = 0;
@@ -942,29 +943,23 @@ function dibujar() {
 	}
 }
 
-let ultimo = performance.now();
-let acumulado = 0;
-function cuadro(ahora) {
-	const dt = Math.min(0.1, (ahora - ultimo) / 1000);
-	ultimo = ahora;
-	if (juego.estado !== 'pausa' && juego.estado !== 'cargando') {
-		acumulado += dt;
-		while (acumulado >= PASO) {
-			paso(PASO);
-			acumulado -= PASO;
+const bucle = crearBucle({
+	paso: PASO,
+	maxDt: 0.1,
+	activo: () => juego.estado !== 'pausa' && juego.estado !== 'cargando',
+	actualizar: paso,
+	dibujar(dt, ahora) {
+		if (dibujo) dibujar();
+		if (DEBUG) {
+			fpsCuadros++;
+			if (ahora - fpsDesde > 1000) {
+				fps = fpsCuadros;
+				fpsCuadros = 0;
+				fpsDesde = ahora;
+			}
 		}
-	}
-	if (dibujo) dibujar();
-	if (DEBUG) {
-		fpsCuadros++;
-		if (ahora - fpsDesde > 1000) {
-			fps = fpsCuadros;
-			fpsCuadros = 0;
-			fpsDesde = ahora;
-		}
-	}
-	requestAnimationFrame(cuadro);
-}
+	},
+});
 
 let antesDelRanking = null;
 function abrirRanking(resaltar = null) {
@@ -1002,7 +997,7 @@ function seguir() {
 	juego.estado = estadoAntesDePausa;
 	seguirMusica();
 	mostrar(null);
-	ultimo = performance.now();
+	bucle.reiniciarReloj();
 }
 
 function pintarSonido() {
@@ -1022,7 +1017,9 @@ async function iniciar() {
 		return;
 	}
 
-	entrada = crearEntrada($('juego'), {
+	entrada = crearBoton($('juego'), {
+		// Los botones ↑ y ↓ (#controles) tienen su propia escucha
+		ignorar: 'button, a, [data-sin-salto], #controles',
 		botones: { contenedor: $('controles'), arriba: $('b-arriba'), abajo: $('b-abajo') },
 		alApretar() {
 			activarAudio();
@@ -1089,9 +1086,7 @@ async function iniciar() {
 		guardarNivel(0);
 		empezar(0);
 	});
-	document.addEventListener('visibilitychange', () => {
-		if (document.hidden) pausar();
-	});
+	alOcultar(pausar);
 	pintarSonido();
 	pantallaInicio();
 
@@ -1102,5 +1097,5 @@ async function iniciar() {
 	}
 }
 
-requestAnimationFrame(cuadro);
+bucle.arrancar();
 iniciar();
