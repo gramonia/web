@@ -1,4 +1,8 @@
-export const LIENZO = { ancho: 360 };
+// El lienzo en unidades: parado, 360 de ancho (el alto sale de la pantalla). Acostado (celular girado), `altoAcostado`
+// de alto y el ancho que dé. El frente y el mostrador, acostado, se dibujan como parados en una columna de
+// `altoColumna` achicada al alto de la pantalla, centrada en `centroColumna` (fracción del ancho: a la derecha van los
+// carteles).
+export const LIENZO = { ancho: 360, altoAcostado: 400, altoColumna: 600, centroColumna: 0.3 };
 
 // Tamaño de cada celda de mugre y espera para que una celda vuelva a contar si el dedo se queda quieto en ella.
 // Se ajustan probando en el celular: celdas más chicas y espera más larga hacen la limpieza más lenta.

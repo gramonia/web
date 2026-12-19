@@ -361,9 +361,37 @@ h2 { font-size: 28px; }
 	.recuerdo.nuevo { animation: none; }
 }
 
-#girar { display: none; background: var(--papel); z-index: 9; }
-@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
-	#girar { display: grid; }
+/* Celular acostado: se usa todo el ancho (la misma condición que ACOSTADO en principal.js). Las herramientas van en una
+   columna a la derecha, lo que flota se centra sobre el lugar de trabajo y los carteles no se estiran de punta a punta */
+@media (orientation: landscape) and (max-height: 500px) {
+	#juego { --columna: 136px; width: 100vw; }
+	.barra {
+		left: auto;
+		right: calc(env(safe-area-inset-right) + 6px);
+		top: calc(max(8px, env(safe-area-inset-top)) + 52px);
+		bottom: calc(env(safe-area-inset-bottom) + 8px);
+		width: var(--columna);
+		align-content: flex-end;
+		gap: 8px 6px;
+		padding: 2px;
+		overflow-y: auto;
+	}
+	.barra .herramienta { width: 60px; font-size: 11px; }
+	.barra .herramienta canvas { width: 40px; height: 40px; }
+	.flotante, .aviso { left: calc((100% - var(--columna)) / 2); }
+	.aviso { top: calc(max(8px, env(safe-area-inset-top)) + 46px); }
+	.boton.apartar { right: auto; left: 100px; top: calc(max(8px, env(safe-area-inset-top)) + 2px); }
+	#b-al-objeto { --tx: 0; left: calc(env(safe-area-inset-left) + 10px); top: calc(max(8px, env(safe-area-inset-top)) + 110px); transform: none; }
+	#b-al-objeto:active { transform: translateY(3px); }
+	/* Los carteles de abajo, en la esquina de la derecha: la escena queda a la izquierda */
+	.pantalla.abajo { place-items: end; padding: 12px calc(env(safe-area-inset-right) + 14px) 12px 12px; }
+	.pantalla.abajo .cartel { width: min(54%, 440px); }
+	.cartel { max-width: 560px; }
+	/* La tienda: los enanitos a la izquierda y la lista a la derecha, de arriba abajo */
+	.pantalla.tienda { place-items: center end; }
+	.tienda .cartel { width: min(56%, 460px); max-height: 100%; }
+	.tienda .tendero { right: auto; left: 8%; bottom: 8%; height: 70%; }
+	.mueble { width: min(100%, 34dvh); }
 }
 
 .teclado { display: none; }

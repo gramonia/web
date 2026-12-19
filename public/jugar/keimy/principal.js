@@ -23,12 +23,16 @@ const ORDEN_HERRAMIENTAS = Object.keys(HERRAMIENTAS);
 
 const lienzo = $('lienzo');
 const ctx = lienzo.getContext('2d');
-const vista = { escala: 1, dpr: 1, alto: 640 };
+// Celular acostado: el taller se reparte a lo ancho, con las herramientas en una columna a la derecha (ver estilos.css)
+const ACOSTADO = matchMedia('(orientation: landscape) and (max-height: 500px)');
+const vista = { escala: 1, dpr: 1, alto: 640, ancho: LIENZO.ancho, acostado: false };
 
 function redimensionar() {
 	const r = lienzo.getBoundingClientRect();
 	vista.dpr = Math.min(window.devicePixelRatio || 1, 2);
-	vista.escala = r.width / LIENZO.ancho || 1;
+	vista.acostado = ACOSTADO.matches;
+	vista.escala = (vista.acostado ? r.height / LIENZO.altoAcostado : r.width / LIENZO.ancho) || 1;
+	vista.ancho = r.width / vista.escala;
 	vista.alto = r.height / vista.escala;
 	lienzo.width = Math.round(r.width * vista.dpr);
 	lienzo.height = Math.round(r.height * vista.dpr);
@@ -149,8 +153,16 @@ function actualizarHud() {
 function zonas() {
 	const A = vista.alto;
 	const hud = 64 / vista.escala;
-	const barra = ($('herramientas').offsetHeight + 18) / vista.escala;
-	const bandeja = { x: 12, y: A - barra - 80, ancho: 336, alto: 70 };
+	const barra = $('herramientas');
+	if (vista.acostado) {
+		const ancho = vista.ancho - (barra.offsetWidth ? (barra.offsetWidth + 12) / vista.escala : 0);
+		const bandeja = { x: 12, y: A - 80, ancho: ancho - 24, alto: 70 };
+		const frasco = { x: ancho - 54, y: hud + 4, ancho: 40, alto: 64 };
+		const trabajo = { x: 70, y: hud + 28, ancho: ancho - 140, alto: bandeja.y - hud - 38 };
+		return { hud, bandeja, frasco, trabajo };
+	}
+	const alto = (barra.offsetHeight + 18) / vista.escala;
+	const bandeja = { x: 12, y: A - alto - 80, ancho: 336, alto: 70 };
 	const frasco = { x: LIENZO.ancho - 54, y: hud + 4, ancho: 40, alto: 64 };
 	const trabajo = { x: 20, y: hud + 74, ancho: 320, alto: bandeja.y - hud - 86 };
 	return { hud, bandeja, frasco, trabajo };
@@ -167,7 +179,7 @@ function transformacion(objeto) {
 		return { s, ox: trabajo.x + trabajo.ancho / 2 - (c.x + c.ancho / 2) * s, oy: trabajo.y + trabajo.alto / 2 - (c.y + c.alto / 2) * s };
 	}
 	const s = Math.min((trabajo.ancho * 0.92) / objeto.ancho, (trabajo.alto * 0.82) / objeto.alto, 2);
-	return { s, ox: LIENZO.ancho / 2 - (objeto.ancho * s) / 2, oy: trabajo.y + trabajo.alto * 0.46 - (objeto.alto * s) / 2 };
+	return { s, ox: trabajo.x + trabajo.ancho / 2 - (objeto.ancho * s) / 2, oy: trabajo.y + trabajo.alto * 0.46 - (objeto.alto * s) / 2 };
 }
 
 const aObjeto = (T, p) => ({ x: (p.x - T.ox) / T.s, y: (p.y - T.oy) / T.s });
@@ -309,7 +321,8 @@ function irATaller() {
 function actualizarAlObjeto() {
 	const boton = $('b-al-objeto');
 	boton.hidden = !juego.suelta || juego.escena !== 'taller';
-	if (!boton.hidden) boton.style.top = `${(zonas().bandeja.y - 52) * vista.escala}px`;
+	// Acostado va arriba a la izquierda (ver estilos.css): abajo taparía la pieza
+	boton.style.top = boton.hidden || vista.acostado ? '' : `${(zonas().bandeja.y - 52) * vista.escala}px`;
 }
 
 function mostrarReluciente(festejar = true) {
@@ -1341,12 +1354,12 @@ function dibujarTaller() {
 	const estado = encargo().limpieza;
 	const A = vista.alto;
 	const z = zonas();
-	dibujo.fondoTaller(ctx, LIENZO.ancho, A, juego.t);
+	dibujo.fondoTaller(ctx, vista.ancho, A, juego.t);
 	const T = transformacion(objeto);
 	const pieza = juego.suelta ? objeto.piezas.find((p) => p.id === juego.suelta) : null;
 	const base = pieza ? cajaDe(pieza, estado) : { x: 0, y: 0, ancho: objeto.ancho, alto: objeto.alto };
 	const medio = desdeObjeto(T, base.x + base.ancho / 2, base.y + base.alto / 2);
-	dibujo.banco(ctx, medio.x, medio.y, Math.max(LIENZO.ancho * 1.06, base.ancho * T.s * 1.25), base.alto * T.s * 1.45);
+	dibujo.banco(ctx, medio.x, medio.y, Math.max(z.trabajo.ancho * 1.2, base.ancho * T.s * 1.25), base.alto * T.s * 1.45);
 	dibujarObjeto(ctx, objeto, estado, T, { suelta: juego.suelta, arrastrando: juego.arrastre?.origen === 'objeto' && juego.arrastre.movido ? juego.arrastre.pieza : null });
 	if (!juego.suelta && encargo().fase === 'limpiando') dibujarArreglos(objeto, estado, T);
 	if (juego.suelta && encargo().fase === 'limpiando') dibujarPedazos(objeto, estado, T);
@@ -1368,7 +1381,7 @@ function dibujarTaller() {
 // Sostiene la herramienta elegida; mientras arrastra una pieza, la pieza.
 function dibujarGarrita(z) {
 	const limpiando = encargo().fase === 'limpiando';
-	const reposo = { x: LIENZO.ancho - 34, y: z.bandeja.y - 80 };
+	const reposo = { x: z.bandeja.x + z.bandeja.ancho - 22, y: z.bandeja.y - 80 };
 	const destino = (limpiando && (juego.puntero ?? juego.mouse)) || reposo;
 	const dt = Math.min(0.1, juego.t - (juego.tGarrita ?? juego.t));
 	juego.tGarrita = juego.t;
@@ -1385,8 +1398,22 @@ function dibujarGarrita(z) {
 		dibujo.herramienta(ctx, juego.herramienta, x, y, 1, juego.t, { frota, temblor });
 }
 
-function escenaMostrador() {
-	const A = vista.alto;
+// Acostado, el frente y el mostrador se dibujan como parados, en una columna a la izquierda (los costados quedan
+// lilas, como en la compu; a la derecha, los carteles)
+function enColumna(escena) {
+	if (!vista.acostado) return escena(vista.alto);
+	const k = vista.alto / LIENZO.altoColumna;
+	ctx.save();
+	ctx.translate(Math.max(0, vista.ancho * LIENZO.centroColumna - (LIENZO.ancho * k) / 2), 0);
+	ctx.scale(k, k);
+	ctx.beginPath();
+	ctx.rect(0, 0, LIENZO.ancho, LIENZO.altoColumna);
+	ctx.clip();
+	escena(LIENZO.altoColumna);
+	ctx.restore();
+}
+
+function escenaMostrador(A) {
 	const piso = A * 0.5;
 	const adentro = dibujo.fondoAdentro(ctx, LIENZO.ancho, A, piso);
 	if (!adentro) {
@@ -1427,8 +1454,7 @@ function escenaMostrador() {
 	}
 }
 
-function dibujarInicio() {
-	const A = vista.alto;
+function dibujarInicio(A) {
 	const frente = dibujo.frenteTienda(ctx, LIENZO.ancho, A, juego.t);
 	const { puerta, piso } = frente;
 	ctx.save();
@@ -1449,9 +1475,9 @@ function dibujarInicio() {
 
 function dibujar() {
 	ctx.setTransform(vista.dpr * vista.escala, 0, 0, vista.dpr * vista.escala, 0, 0);
-	ctx.clearRect(0, 0, LIENZO.ancho, vista.alto);
-	if (juego.escena === 'inicio') dibujarInicio();
-	else if (juego.escena === 'cliente' || juego.escena === 'cobro') escenaMostrador();
+	ctx.clearRect(0, 0, vista.ancho, vista.alto);
+	if (juego.escena === 'inicio') enColumna(dibujarInicio);
+	else if (juego.escena === 'cliente' || juego.escena === 'cobro') enColumna(escenaMostrador);
 	else if (juego.escena === 'taller') dibujarTaller();
 	// En el taller, el cursor es la garrita
 	const cursor = juego.escena === 'taller' && encargo()?.fase === 'limpiando' ? 'none' : '';
