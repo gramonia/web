@@ -32,6 +32,7 @@
 			<div class="hud-grupo">
 				<span class="pastilla vidas" id="vidas" aria-label="Vidas"></span>
 				<span class="pastilla" id="puntos" aria-label="Metros">0 m</span>
+				<span class="pastilla" id="plumas" aria-label="Plumas">✦ 0</span>
 			</div>
 			<div class="hud-grupo">
 				<button type="button" class="redondo" id="b-pausa" aria-label="Pausa">❚❚</button>
@@ -48,8 +49,8 @@
 		<section id="p-inicio" class="pantalla" data-sin-salto hidden>
 			<div class="cartel">
 				<h1>Subir al Árbol</h1>
-				<p class="bajada">Rebotá de rama en rama y subí todo lo que puedas. Ojo con las hojas, que se caen, y con lo que vuela.</p>
-				<p class="ayuda">Con el dedo apoyado, se va adonde está el dedo.</p>
+				<p class="bajada">Rebotá de rama en rama y subí todo lo que puedas. Ojo con las ramitas, que se quiebran, y con las hojas, que se caen.</p>
+				<p class="ayuda">Tocá la mitad izquierda o derecha de la pantalla para ir para ese lado. Llegá a la copa, a 2500 metros.</p>
 				<p class="ayuda teclado">En la compu: ← → para moverte, Espacio para empezar, P para pausa, M para el sonido.</p>
 				<p class="ayuda">Récord: <span id="record-inicio">0</span> m</p>
 				<div class="acciones-pantalla">
@@ -71,8 +72,9 @@
 
 		<section id="p-fin" class="pantalla" data-sin-salto hidden>
 			<div class="cartel">
-				<h2>¡Se terminó!</h2>
+				<h2 id="fin-titulo">¡Se terminó!</h2>
 				<p class="puntaje-final">Subiste <strong data-fin="puntos">0</strong> metros</p>
+				<p class="ayuda">Plumas: <span id="fin-plumas">0</span> · Tiempo: <span id="fin-tiempo">0:00</span></p>
 				<p class="nuevo-record" data-fin="nuevo-record" hidden>¡Récord nuevo!</p>
 				<p class="ayuda">Récord: <span data-fin="record">0</span> m</p>
 				<div class="acciones-pantalla">

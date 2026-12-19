@@ -1,0 +1,107 @@
+{
+	"ramaGruesaBase": {
+		"x": 0,
+		"y": 0,
+		"w": 16,
+		"h": 16,
+		"superficie": 2,
+		"pisableDesde": 10,
+		"pisableHasta": 16
+	},
+	"ramaGruesaCentro": {
+		"x": 17,
+		"y": 0,
+		"w": 16,
+		"h": 16,
+		"superficie": 2,
+		"pisableDesde": 0,
+		"pisableHasta": 16
+	},
+	"ramaGruesaPunta": {
+		"x": 34,
+		"y": 0,
+		"w": 16,
+		"h": 16,
+		"superficie": 2,
+		"pisableDesde": 0,
+		"pisableHasta": 6
+	},
+	"ramaFinaCentro": {
+		"x": 51,
+		"y": 0,
+		"w": 16,
+		"h": 8,
+		"superficie": 0,
+		"pisableDesde": 0,
+		"pisableHasta": 16
+	},
+	"ramaFinaPunta": {
+		"x": 68,
+		"y": 0,
+		"w": 16,
+		"h": 8,
+		"superficie": 0,
+		"pisableDesde": 0,
+		"pisableHasta": 6
+	},
+	"ramita1": {
+		"x": 85,
+		"y": 0,
+		"w": 32,
+		"h": 8,
+		"superficie": 1,
+		"pisableDesde": 0,
+		"pisableHasta": 30
+	},
+	"ramita2": {
+		"x": 0,
+		"y": 17,
+		"w": 32,
+		"h": 8,
+		"superficie": 1,
+		"pisableDesde": 0,
+		"pisableHasta": 30
+	},
+	"ramita3": {
+		"x": 33,
+		"y": 17,
+		"w": 32,
+		"h": 8,
+		"superficie": 2,
+		"pisableDesde": 0,
+		"pisableHasta": 29
+	},
+	"hoja1": {
+		"x": 66,
+		"y": 17,
+		"w": 24,
+		"h": 12,
+		"superficie": 2,
+		"pisableDesde": 3,
+		"pisableHasta": 23
+	},
+	"hoja2": {
+		"x": 91,
+		"y": 17,
+		"w": 24,
+		"h": 12,
+		"superficie": 2,
+		"pisableDesde": 3,
+		"pisableHasta": 23
+	},
+	"hoja3": {
+		"x": 0,
+		"y": 30,
+		"w": 24,
+		"h": 12,
+		"superficie": 2,
+		"pisableDesde": 2,
+		"pisableHasta": 20
+	},
+	"tronco": {
+		"x": 25,
+		"y": 30,
+		"w": 32,
+		"h": 32
+	}
+}

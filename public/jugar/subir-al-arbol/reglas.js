@@ -1,109 +1,251 @@
-// Modelo de Subir al Árbol: subir rebotando de rama en rama. Sin DOM: lo usan el juego y los tests (Node).
-// Con la misma semilla y las mismas acciones sale siempre lo mismo (candidato a ranking).
-import { MUNDO, METRO, PERSONAJE, FISICA, RAMAS, BICHOS, ETAPAS, VIDAS, INVULNERABLE } from './config.js';
-import { generadorDeSemilla, entre, elegir } from '../comun/azar.js';
+// Modelo de Subir al Árbol: subir rebotando de rama en rama hasta la copa. Sin DOM: lo usan el juego, los tests
+// y (con el ranking) el Worker. Con la misma semilla y los mismos controles sale siempre lo mismo.
+import { MUNDO, METRO, UNIDADES_POR_PIXEL, COPA, PERSONAJE, FISICA, TIPOS, CAIDA, PIEZAS, GOLPE, CAMINO, DIFICULTAD, DESCANSO, ETAPAS, VIDAS, INVULNERABLE, RESCATE, PUNTAJE } from './config.js';
+import { generadorDeSemilla, entre } from '../comun/azar.js';
 import { nuevasVidas, perderVida, sinVidas, vidasPorPuntos } from '../comun/vidas.js';
 
-export const etapaDe = (metros) => ETAPAS.findLast((et) => metros >= et.desde);
-export const metros = (e) => Math.floor(e.maxima / METRO);
+const ALTURA_COPA = COPA * METRO;
+export const PIES = PERSONAJE.ancho / 2; // ancho con el que se pisa: hace falta apoyar al menos medio cuerpo
+const GENERAR_ARRIBA = 1400; // más que lo que entra en cualquier pantalla
 
-function anchoDeRama(y) {
-	return Math.max(RAMAS.anchoMin, RAMAS.anchoInicial - Math.floor(y / RAMAS.afinarCada) * 10);
+export const etapaDe = (m) => ETAPAS.findLast((et) => m >= et.desde);
+export const metros = (e) => Math.min(COPA, Math.floor(e.maxima / METRO));
+
+export function puntaje(e) {
+	const bonus = e.ganado ? Math.max(0, PUNTAJE.bonusCopa - Math.floor(e.t) * PUNTAJE.bonusMenosPorSegundo) : 0;
+	return metros(e) + e.plumas * PUNTAJE.pluma + bonus;
 }
 
-function nuevaRama(e, y) {
-	const ancho = anchoDeRama(y);
-	const m = y / METRO;
-	const probHoja = m < RAMAS.hojaDesde ? 0 : Math.min(RAMAS.probHojaMax, (m - RAMAS.hojaDesde) / 600);
-	const tipo = e.rng() < probHoja ? 'hoja' : 'rama';
-	return { x: entre(e.rng, ancho / 2, MUNDO.ancho - ancho / 2), y, ancho, tipo, cae: false, vy: 0 };
+export const gravedadEn = (y) => FISICA.gravedad * (y >= etapaDe(1e9).desde * METRO ? FISICA.gravedadEspacio : 1);
+
+/** Cuánto sube un rebote desde una rama de ese tipo y esa altura. */
+export function alturaDeSalto(tipo, y) {
+	const v = FISICA.rebote * TIPOS[tipo].rebote;
+	return (v * v) / (2 * gravedadEn(y));
 }
 
-function crecer(e) {
-	while (e.ultimaRama < e.camara + MUNDO.alto + 200) {
-		const extra = Math.min(RAMAS.separacionExtra, e.ultimaRama / 400);
-		e.ultimaRama += entre(e.rng, RAMAS.separacionMin, RAMAS.separacionMax) + extra;
-		e.ramas.push(nuevaRama(e, e.ultimaRama));
+/** Cuánto se llega de costado rebotando desde (tipo, y) hasta caer sobre algo `dy` más arriba, a la velocidad dada. */
+export function alcanceDeCostado(tipo, y, dy, velocidad = PERSONAJE.velocidad) {
+	const v = FISICA.rebote * TIPOS[tipo].rebote;
+	const g = gravedadEn(y);
+	const t = (v + Math.sqrt(Math.max(0, v * v - 2 * g * dy))) / g;
+	return velocidad * t;
+}
+
+export function dificultad(m) {
+	const i = DIFICULTAD.findLastIndex((d) => m >= d.desde);
+	const d = DIFICULTAD[i];
+	const sig = DIFICULTAD[i + 1];
+	const f = sig ? (m - d.desde) / (sig.desde - d.desde) : 0;
+	const mezcla = ([a, b], [c, e]) => [a + (c - a) * f, b + (e - b) * f];
+	return { ...d, sep: sig ? mezcla(d.sep, sig.sep) : d.sep, ancho: sig ? mezcla(d.ancho, sig.ancho) : d.ancho };
+}
+
+function elegirPorPeso(rng, pesos) {
+	const tipos = Object.keys(pesos);
+	let r = rng() * tipos.reduce((s, t) => s + pesos[t], 0);
+	for (const t of tipos) if ((r -= pesos[t]) < 0) return t;
+	return tipos.at(-1);
+}
+
+/** Medidas de una rama según el arte: `ancho` pisable y `visual` en unidades, y cuántos centros lleva. */
+export function medidas(tipo, deseado) {
+	const px = UNIDADES_POR_PIXEL;
+	const fija = PIEZAS[tipo];
+	if (fija) return { ancho: (fija.pisableHasta - fija.pisableDesde) * px, visual: fija.ancho * px, tramos: 0 };
+	const { tramo, sinPisarEnPunta, tramosMin, tramosMax } = PIEZAS;
+	const tramos = Math.max(tramosMin, Math.min(tramosMax, Math.round((deseado / px + 2 * sinPisarEnPunta) / tramo - 2)));
+	const visual = (tramos + 2) * tramo;
+	return { ancho: (visual - 2 * sinPisarEnPunta) * px, visual: visual * px, tramos };
+}
+
+function nuevaRama(x, y, deseado, tipo, extra = {}) {
+	const m = medidas(tipo, deseado);
+	return { x: dentro(x, m.visual), y, ...m, tipo, cae: false, vy: 0, giro: 0, golpe: 0, fase: 0, ...extra, base: dentro(x, m.visual) };
+}
+const dentro = (x, ancho) => Math.max(ancho / 2 + CAMINO.borde, Math.min(MUNDO.ancho - ancho / 2 - CAMINO.borde, x));
+const enDescanso = (m) => m >= DESCANSO.desde && m < DESCANSO.hasta && m % DESCANSO.cada < DESCANSO.largo;
+
+// Las ramas que no son del camino no pueden quedar arriba de la rama del camino de abajo: taparían la caída sobre ella
+function ponerExtras(e, u, y) {
+	const d = dificultad(u.y / METRO);
+	if (e.rngRamas() >= d.extras) return;
+	const tipo = elegirPorPeso(e.rngRamas, d.tiposExtra);
+	const deseado = entre(e.rngRamas, d.ancho[0], d.ancho[1]);
+	const { ancho, visual } = medidas(tipo, deseado);
+	const vaiven = tipo === 'mece' ? TIPOS.mece.amplitud : 0;
+	const alto = entre(e.rngRamas, u.y + 30, y - 10);
+	for (let intento = 0; intento < 4; intento++) {
+		const x = dentro(entre(e.rngRamas, 0, MUNDO.ancho), visual + vaiven * 2);
+		if (Math.abs(x - u.x) < ancho / 2 + vaiven + u.ancho / 2 + PERSONAJE.ancho) continue;
+		e.ramas.push(nuevaRama(x, alto, deseado, tipo, { fase: e.rngRamas() * Math.PI * 2 }));
+		return;
 	}
 }
 
+// Una rama más del camino: siempre al alcance de un rebote desde la anterior (regla de oro)
+function siguienteDelCamino(e) {
+	const u = e.cadena;
+	const alto = alturaDeSalto(u.tipo, u.y) * CAMINO.margenSalto;
+	if (ALTURA_COPA - u.y <= alto) {
+		e.ramas.push(nuevaRama(MUNDO.ancho / 2, ALTURA_COPA, MUNDO.ancho - 60, 'copa', { camino: true }));
+		e.copaPuesta = true;
+		return;
+	}
+	const m = u.y / METRO;
+	const d = dificultad(m);
+	const descanso = enDescanso(m);
+	const dy = Math.min(alto, descanso ? DESCANSO.sep : entre(e.rngRamas, d.sep[0], d.sep[1]));
+	const tipo = descanso ? 'gruesa' : elegirPorPeso(e.rngRamas, d.camino);
+	const ancho = descanso ? DESCANSO.ancho : entre(e.rngRamas, d.ancho[0], d.ancho[1]);
+	const costado = alcanceDeCostado(u.tipo, u.y, dy) * CAMINO.margenCostado;
+	const rama = nuevaRama(u.x + entre(e.rngRamas, -costado, costado), u.y + dy, ancho, tipo, { camino: true });
+	if (!descanso) ponerExtras(e, u, rama.y);
+	e.ramas.push(rama);
+	e.cadena = rama;
+}
+
+function crecer(e) {
+	while (!e.copaPuesta && e.cadena.y < e.camara + GENERAR_ARRIBA) siguienteDelCamino(e);
+}
+
 export function nuevoEstado({ semilla }) {
+	const piso = nuevaRama(MUNDO.ancho / 2, 0, MUNDO.ancho, 'gruesa', { piso: true, camino: true });
 	const e = {
-		rng: generadorDeSemilla(semilla),
+		rngRamas: generadorDeSemilla(semilla),
 		t: 0,
 		x: MUNDO.ancho / 2,
-		objetivo: MUNDO.ancho / 2,
+		vx: 0,
+		izquierda: false,
+		derecha: false,
 		y: 0, // altura de los pies
 		vy: FISICA.rebote,
+		apoyo: null, // la hoja sobre la que está parada
 		maxima: 0,
 		camara: 0, // altura del borde de abajo de la pantalla
-		ramas: [{ x: MUNDO.ancho / 2, y: 0, ancho: MUNDO.ancho, tipo: 'piso', cae: false, vy: 0 }],
-		ultimaRama: 0,
-		bichos: [],
-		proximoBicho: BICHOS.cadaMax,
+		ramas: [piso],
+		cadena: piso,
+		copaPuesta: false,
 		vidas: nuevasVidas(VIDAS),
+		plumas: 0,
 		invulnerable: 0,
+		triste: 0,
+		ganado: false,
 		terminado: false,
 	};
 	crecer(e);
 	return e;
 }
 
-/** Adónde ir de costado (unidades del mundo). Lo marca el dedo o las flechas. */
-export function apuntar(e, x) {
-	e.objetivo = Math.max(PERSONAJE.radio, Math.min(MUNDO.ancho - PERSONAJE.radio, x));
+/** Qué lados están apretados. Lo único que decide quien juega (y lo que anota el ranking). */
+export function controlar(e, izquierda, derecha) {
+	e.izquierda = izquierda;
+	e.derecha = derecha;
 }
 
-function aterrizar(e, antes) {
-	if (e.vy > 0) return null;
-	for (const r of e.ramas) {
-		if (r.cae || antes < r.y || e.y > r.y) continue;
-		if (Math.abs(e.x - r.x) > r.ancho / 2 + PERSONAJE.radio * 0.5) continue;
-		e.y = r.y;
-		e.vy = FISICA.rebote;
-		if (r.tipo === 'hoja') r.cae = true;
-		return r;
+function moverDeCostado(e, dt) {
+	const dir = (e.derecha ? 1 : 0) - (e.izquierda ? 1 : 0);
+	const meta = dir * PERSONAJE.velocidad;
+	const cambio = (dir === 0 || Math.sign(meta) !== Math.sign(e.vx) ? PERSONAJE.frenado : PERSONAJE.aceleracion) * dt;
+	e.vx += Math.max(-cambio, Math.min(cambio, meta - e.vx));
+	e.x += e.vx * dt;
+	const borde = PERSONAJE.ancho / 2;
+	if (e.x < borde || e.x > MUNDO.ancho - borde) {
+		e.x = Math.max(borde, Math.min(MUNDO.ancho - borde, e.x));
+		e.vx = 0;
 	}
-	return null;
+}
+
+function moverRamas(e, dt) {
+	for (const r of e.ramas) {
+		r.golpe = Math.max(0, r.golpe - dt / GOLPE.dura);
+		if (r.tipo === 'mece' && !r.cae) r.x = r.base + Math.sin(r.fase + e.t * TIPOS.mece.velocidad) * TIPOS.mece.amplitud;
+		if (!r.cae || e.t - (r.quebrada ?? -Infinity) < TIPOS.ramita.quiebre) continue;
+		r.vy += CAIDA * dt;
+		r.y -= r.vy * dt;
+		r.giro += dt * (r.tipo === 'hoja' ? 3 : 6);
+	}
+}
+
+const pisa = (e, r) => Math.abs(e.x - r.x) <= r.ancho / 2 + PIES / 2;
+
+function aterrizar(e, antes, pasa) {
+	if (e.vy > 0) return;
+	let rama = null;
+	for (const r of e.ramas) {
+		if (r.cae || r === e.soltada || antes < r.y || e.y > r.y || !pisa(e, r)) continue;
+		if (!rama || r.y > rama.y) rama = r;
+	}
+	if (!rama) return;
+	const tipo = TIPOS[rama.tipo];
+	e.y = rama.y;
+	pasa.rama = rama;
+	if (tipo.rebote === 0) {
+		e.vy = 0;
+		e.apoyo = rama;
+		rama.pisada = 0;
+		pasa.hoja = true;
+		return;
+	}
+	e.vy = FISICA.rebote * tipo.rebote;
+	pasa.rebote = true;
+	rama.golpe = 1;
+	if (tipo.quiebra) {
+		rama.cae = true;
+		rama.quebrada = e.t;
+		pasa.quiebre = true;
+	}
+	if (rama.tipo === 'copa') {
+		e.ganado = true;
+		e.terminado = true;
+		pasa.copa = true;
+		pasa.fin = true;
+	}
+}
+
+// En la hoja: se hunde un poco y a los `aguante` segundos se suelta y cae (con ella encima, si sigue ahí)
+function sobreHoja(e, dt) {
+	const h = e.apoyo;
+	h.pisada += dt;
+	if (h.pisada < TIPOS.hoja.aguante && pisa(e, h)) {
+		h.y -= TIPOS.hoja.hundimiento * dt;
+		e.y = h.y;
+		e.vy = 0;
+		return;
+	}
+	h.cae = true;
+	e.soltada = h;
+	e.apoyo = null;
 }
 
 function rescatar(e) {
-	const y = e.camara + 140;
-	e.ramas.push({ x: e.x, y, ancho: RAMAS.anchoInicial, tipo: 'rama', cae: false, vy: 0, rescate: true });
+	const y = e.camara + RESCATE.altura;
+	e.ramas.push(nuevaRama(e.x, y, RESCATE.ancho, 'gruesa', { rescate: true }));
 	e.y = y;
 	e.vy = FISICA.rebote;
+	e.vx = 0;
+	e.apoyo = null;
 	e.invulnerable = INVULNERABLE;
+	e.triste = INVULNERABLE;
 }
 
-function soltarBicho(e) {
-	const etapa = etapaDe(metros(e));
-	const deIzquierda = e.rng() < 0.5;
-	const v = entre(e.rng, BICHOS.velocidadMin, BICHOS.velocidadMax);
-	e.bichos.push({
-		tipo: elegir(e.rng, etapa.bichos),
-		x: deIzquierda ? -BICHOS.radio * 2 : MUNDO.ancho + BICHOS.radio * 2,
-		y: e.camara + entre(e.rng, MUNDO.alto * 0.45, MUNDO.alto * 0.9),
-		vx: deIzquierda ? v : -v,
-	});
-}
-
-// Avanza dt segundos. Devuelve lo que pasó: { rebote, hoja, golpe, caida, vidaExtra, etapa, fin }
+// Avanza dt segundos. Devuelve lo que pasó: { rama, rebote, hoja, quiebre, caida, vidaExtra, etapa, copa, fin }
 export function avanzar(e, dt) {
-	const pasa = { rebote: false, hoja: false, golpe: false, caida: false, vidaExtra: false, etapa: null, fin: false };
+	const pasa = { rama: null, rebote: false, hoja: false, quiebre: false, caida: false, vidaExtra: false, etapa: null, copa: false, fin: false };
 	if (e.terminado) return pasa;
 	e.t += dt;
 	e.invulnerable = Math.max(0, e.invulnerable - dt);
+	e.triste = Math.max(0, e.triste - dt);
 
-	const paso = PERSONAJE.velocidad * dt;
-	e.x += Math.max(-paso, Math.min(paso, e.objetivo - e.x));
-
-	const antes = e.y;
-	e.vy -= FISICA.gravedad * dt;
-	e.y += e.vy * dt;
-	const rama = aterrizar(e, antes);
-	if (rama) {
-		pasa.rebote = true;
-		pasa.hoja = rama.tipo === 'hoja';
+	moverDeCostado(e, dt);
+	moverRamas(e, dt);
+	if (e.apoyo) sobreHoja(e, dt);
+	if (!e.apoyo) {
+		const antes = e.y;
+		e.vy -= gravedadEn(e.y) * dt;
+		e.y += e.vy * dt;
+		aterrizar(e, antes, pasa);
+		if (e.vy > 0) e.soltada = null;
 	}
 
 	const metrosAntes = metros(e);
@@ -115,41 +257,16 @@ export function avanzar(e, dt) {
 		if (etapaDe(m) !== etapaDe(metrosAntes)) pasa.etapa = etapaDe(m);
 	}
 
-	for (const r of e.ramas) {
-		if (!r.cae) continue;
-		r.vy += RAMAS.caidaHoja * dt;
-		r.y -= r.vy * dt;
-	}
-	e.ramas = e.ramas.filter((r) => r.y > e.camara - 80);
+	e.ramas = e.ramas.filter((r) => r.y > e.camara - 100);
 	crecer(e);
 
-	if (m >= BICHOS.desde) {
-		e.proximoBicho -= dt;
-		if (e.proximoBicho <= 0) {
-			soltarBicho(e);
-			e.proximoBicho = entre(e.rng, BICHOS.cadaMin, BICHOS.cadaMax);
-		}
-	}
-	for (const b of e.bichos) {
-		b.x += b.vx * dt;
-		const toca = Math.hypot(b.x - e.x, b.y - (e.y + PERSONAJE.radio)) < BICHOS.radio + PERSONAJE.radio * 0.8;
-		if (toca && e.invulnerable <= 0) {
-			perderVida(e.vidas);
-			e.invulnerable = INVULNERABLE;
-			pasa.golpe = true;
-		}
-	}
-	e.bichos = e.bichos.filter((b) => b.x > -BICHOS.radio * 3 && b.x < MUNDO.ancho + BICHOS.radio * 3 && b.y > e.camara - 80);
-
-	if (e.y < e.camara - PERSONAJE.radio * 3) {
+	if (!e.terminado && e.y < e.camara - PERSONAJE.alto) {
 		perderVida(e.vidas);
 		pasa.caida = true;
-		if (!sinVidas(e.vidas)) rescatar(e);
-	}
-
-	if (sinVidas(e.vidas)) {
-		e.terminado = true;
-		pasa.fin = true;
+		if (sinVidas(e.vidas)) {
+			e.terminado = true;
+			pasa.fin = true;
+		} else rescatar(e);
 	}
 	return pasa;
 }

@@ -1,10 +1,9 @@
 // Subir al Árbol: une el modelo (reglas.js), el dibujo (dibujo.js) y la base común (../comun/).
-import { MUNDO, PASO } from './config.js';
-import { nuevoEstado, avanzar, apuntar, metros } from './reglas.js';
-import { dibujar } from './dibujo.js';
-import { crearVista } from '../comun/lienzo.js';
+import { PASO, METRO, PERSONAJE, FISICA } from './config.js';
+import { nuevoEstado, avanzar, controlar, metros } from './reglas.js';
+import { dibujar, cargarSprites } from './dibujo.js';
+import { crearPixeles } from './pixeles.js';
 import { crearBucle, alOcultar } from '../comun/bucle.js';
-import { crearMandoHorizontal } from '../comun/entrada.js';
 import { mostrar, llenarFin } from '../comun/pantallas.js';
 import { crearAlmacen } from '../comun/guardado.js';
 import { semillaNueva } from '../comun/azar.js';
@@ -13,9 +12,24 @@ import { configurarSonido, activarAudio, alternarSilencio, estaSilenciado, tono,
 const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
 const $ = (id) => document.getElementById(id);
 const lienzo = $('lienzo');
-const ctx = lienzo.getContext('2d', { alpha: false });
-const { vista, preparar, aMundo } = crearVista(lienzo, { alto: MUNDO.alto, anchoMin: MUNDO.anchoMin, anchoMax: MUNDO.anchoMax });
-const mando = crearMandoHorizontal(lienzo, aMundo);
+const pixeles = crearPixeles(lienzo);
+
+// Tocar o mantener la mitad izquierda o derecha de la pantalla; en la compu, flechas o A/D
+const dedos = new Map();
+const teclas = new Set();
+const lado = (ev) => (ev.clientX < innerWidth / 2 ? 'izquierda' : 'derecha');
+lienzo.addEventListener('pointerdown', (ev) => {
+	lienzo.setPointerCapture?.(ev.pointerId);
+	dedos.set(ev.pointerId, lado(ev));
+});
+lienzo.addEventListener('pointermove', (ev) => dedos.has(ev.pointerId) && dedos.set(ev.pointerId, lado(ev)));
+for (const tipo of ['pointerup', 'pointercancel']) lienzo.addEventListener(tipo, (ev) => dedos.delete(ev.pointerId));
+const TECLAS = { ArrowLeft: 'izquierda', KeyA: 'izquierda', ArrowRight: 'derecha', KeyD: 'derecha' };
+addEventListener('keydown', (ev) => TECLAS[ev.code] && teclas.add(TECLAS[ev.code]));
+addEventListener('keyup', (ev) => teclas.delete(TECLAS[ev.code]));
+const apretado = (l) => teclas.has(l) || [...dedos.values()].includes(l);
+const soltarTodo = () => (dedos.clear(), teclas.clear());
+addEventListener('blur', soltarTodo);
 
 const almacen = crearAlmacen('gramonia-subir-al-arbol');
 const silencio = Boolean(almacen.leer().silencio);
@@ -23,19 +37,36 @@ configurarSonido({ preferencias: { efectos: !silencio, musica: !silencio }, volu
 
 const sonidos = {
 	rebote: () => tono(300, 520, 0.08, 'sine', 0.06),
-	hoja: () => tono(500, 200, 0.2, 'triangle', 0.08),
-	golpe: () => tono(220, 90, 0.3, 'sawtooth', 0.15),
+	quiebre: () => tono(700, 160, 0.15, 'square', 0.05),
+	hoja: () => tono(500, 200, 0.25, 'triangle', 0.08),
+	caida: () => tono(220, 90, 0.3, 'sawtooth', 0.15),
 	vida: () => melodia([523, 659, 784], 0.07, 'sine', 0.2),
 	etapa: () => melodia([392, 523, 659, 784], 0.09, 'triangle', 0.18),
+	copa: () => melodia([523, 659, 784, 1047, 784, 1047], 0.12, 'triangle', 0.22),
 	fin: () => melodia([523, 440, 349, 262], 0.16, 'triangle', 0.2),
 };
 
-const juego = { estado: 'inicio', partida: null, t: 0, aviso: null };
+const juego = { estado: 'cargando', partida: null, aviso: null, sprites: null, verCajas: false };
+
+function vidasHtml(v) {
+	return Array.from({ length: v.max }, (_, i) => `<span${i < v.quedan ? '' : ' class="vacia"'}>♥</span>`).join('');
+}
+
+function festejar(id) {
+	const el = $(id);
+	el.classList.remove('festeja');
+	void el.offsetWidth;
+	el.classList.add('festeja');
+}
 
 function actualizarHud() {
 	const p = juego.partida;
-	$('puntos').textContent = `${p ? metros(p) : 0} m`;
-	$('vidas').textContent = p ? '♥'.repeat(p.vidas.quedan) || '–' : '';
+	if (p) {
+		$('vidas').innerHTML = vidasHtml(p.vidas);
+		$('vidas').setAttribute('aria-label', `${p.vidas.quedan} vidas`);
+		$('puntos').textContent = `${metros(p)} m`;
+		$('plumas').textContent = `✦ ${p.plumas}`;
+	}
 	$('b-sonido').textContent = estaSilenciado() ? '🔇' : '🔊';
 	$('b-sonido').setAttribute('aria-label', estaSilenciado() ? 'Activar sonido' : 'Silenciar');
 }
@@ -58,8 +89,9 @@ function empezar() {
 	activarAudio();
 	juego.partida = nuevoEstado({ semilla: semillaNueva() });
 	juego.estado = 'jugando';
-	mando.cancelar();
+	soltarTodo();
 	$('hud').hidden = false;
+	$('aviso').hidden = true;
 	mostrar(null);
 	actualizarHud();
 	bucle.reiniciarReloj();
@@ -75,35 +107,48 @@ function pausar() {
 function seguir() {
 	if (juego.estado !== 'pausa') return;
 	juego.estado = 'jugando';
-	mando.cancelar();
+	soltarTodo();
 	mostrar(null);
 	bucle.reiniciarReloj();
 }
 
+const reloj = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
 function terminar() {
+	const p = juego.partida;
 	juego.estado = 'fin';
-	const puntos = metros(juego.partida);
+	const puntos = metros(p);
 	const nuevoRecord = almacen.guardarRecord(puntos);
 	llenarFin($('p-fin'), { puntos, record: almacen.leerRecord(), nuevoRecord });
-	sonidos.fin();
+	$('fin-titulo').textContent = p.ganado ? '¡Llegaste a la copa!' : '¡Se terminó!';
+	$('fin-plumas').textContent = p.plumas;
+	$('fin-tiempo').textContent = reloj(p.t);
+	(p.ganado ? sonidos.copa : sonidos.fin)();
+	$('hud').hidden = true;
 	mostrar('p-fin');
+	$('b-otra-vez').focus();
 }
 
 function paso(dt) {
-	juego.t += dt;
 	if (juego.estado !== 'jugando') return;
 	const p = juego.partida;
-	apuntar(p, mando.objetivo(p.x, dt));
+	controlar(p, apretado('izquierda'), apretado('derecha'));
 	const antes = metros(p);
 	const pasa = avanzar(p, dt);
-	if (pasa.rebote) (pasa.hoja ? sonidos.hoja : sonidos.rebote)();
-	if (pasa.vidaExtra) sonidos.vida();
-	if (pasa.golpe || pasa.caida) sonidos.golpe();
+	if (pasa.rebote) sonidos.rebote();
+	if (pasa.quiebre) sonidos.quiebre();
+	if (pasa.hoja) sonidos.hoja();
+	if (pasa.caida) sonidos.caida();
+	if (pasa.vidaExtra) {
+		sonidos.vida();
+		avisar('¡Una vida más!');
+		festejar('vidas');
+	}
 	if (pasa.etapa) {
 		sonidos.etapa();
 		avisar(pasa.etapa.nombre);
 	}
-	if (metros(p) !== antes || pasa.golpe || pasa.caida || pasa.vidaExtra) actualizarHud();
+	if (metros(p) !== antes || pasa.caida || pasa.vidaExtra) actualizarHud();
 	if (pasa.fin) terminar();
 }
 
@@ -112,9 +157,9 @@ const bucle = crearBucle({
 	activo: () => juego.estado !== 'pausa',
 	actualizar: paso,
 	dibujar() {
-		ctx.setTransform(1, 0, 0, 1, 0, 0);
-		preparar(ctx);
-		dibujar(ctx, vista, juego.partida);
+		if (!juego.sprites) return;
+		const enJuego = juego.estado === 'jugando' || juego.estado === 'pausa' || juego.estado === 'fin';
+		pixeles.presentar(dibujar(pixeles.ctx, pixeles.vista, juego.sprites, enJuego ? juego.partida : null, { verCajas: juego.verCajas }));
 	},
 });
 
@@ -124,7 +169,14 @@ addEventListener('keydown', (e) => {
 	else if (e.code === 'KeyM') {
 		alternarSilencio();
 		actualizarHud();
-	}
+	} else if (DEBUG && e.code === 'KeyU' && juego.estado === 'jugando') {
+		// Atajo para probar las etapas de arriba: 100 m más, cayendo sobre lo que haya
+		const p = juego.partida;
+		p.y += 100 * METRO;
+		p.vy = FISICA.rebote;
+		p.apoyo = null;
+		p.camara = Math.max(p.camara, p.y - PERSONAJE.abajo);
+	} else if (DEBUG && e.code === 'KeyC') juego.verCajas = !juego.verCajas;
 });
 
 $('b-jugar').addEventListener('click', empezar);
@@ -139,5 +191,10 @@ $('b-sonido').addEventListener('click', () => {
 alOcultar(pausar);
 
 if (DEBUG) window.juego = juego;
-irAlInicio();
 bucle.arrancar();
+cargarSprites()
+	.then((sprites) => {
+		juego.sprites = sprites;
+		irAlInicio();
+	})
+	.catch(() => ($('p-cargando').querySelector('p').textContent = 'No se pudo cargar el juego. Probá recargar la página.'));

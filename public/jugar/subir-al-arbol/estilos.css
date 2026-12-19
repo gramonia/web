@@ -1,2 +1,13 @@
 /* La base (pantallas, carteles, botones, HUD) es la común. Acá, solo lo propio de Subir al Árbol. */
 @import url("../comun/juego.css");
+
+/* El lienzo de pixel art se agranda sin suavizar (ver pixeles.js) */
+#lienzo { image-rendering: pixelated; }
+
+.vidas span { color: var(--arcoiris-rojo); }
+.vidas .vacia { color: var(--suave); opacity: .45; }
+.vidas { font-size: 18px; letter-spacing: 1px; }
+#plumas { color: var(--oro-oscuro); }
+/* Tres pastillas y dos botones en 360 px: más chicas, y si no entran, bajan */
+#hud .hud-grupo:first-child { flex-wrap: wrap; gap: 6px; }
+#hud .pastilla { font-size: 17px; padding: 1px 8px; }
