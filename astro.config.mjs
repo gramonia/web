@@ -1,7 +1,7 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
-import pwaCaperucita from './scripts/pwa-caperucita.mjs';
+import pwaJuegos from './scripts/pwa-juegos.mjs';
 
 const site = 'https://gramonia.com.ar';
 
@@ -10,8 +10,8 @@ export default defineConfig({
 	// La barra de herramientas de desarrollo se superponía al contenido en `npm run dev`.
 	devToolbar: { enabled: false },
 	integrations: [
-		// El juego vive en public/ (no es una página de Astro): se suma a mano
-		sitemap({ customPages: [`${site}/jugar/caperucita/`] }),
-		pwaCaperucita(),
+		// Los juegos viven en public/ (no son páginas de Astro): se suman a mano
+		sitemap({ customPages: [`${site}/jugar/caperucita/`, `${site}/jugar/keimy/`] }),
+		pwaJuegos(),
 	],
 });

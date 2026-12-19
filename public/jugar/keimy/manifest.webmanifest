@@ -1,0 +1,19 @@
+{
+	"id": "/jugar/keimy/",
+	"name": "Taller de limpieza de Keimy",
+	"short_name": "Keimy",
+	"description": "Keimy, un osito panda chiquito, tiene un taller de limpieza. Limpiá con el dedo las cosas que le traen los vecinos de Gramonia.",
+	"lang": "es-AR",
+	"start_url": "/jugar/keimy/",
+	"scope": "/jugar/keimy/",
+	"display": "fullscreen",
+	"orientation": "portrait",
+	"background_color": "#f6eee2",
+	"theme_color": "#4fb8ec",
+	"categories": ["games", "kids"],
+	"icons": [
+		{ "src": "iconos/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+		{ "src": "iconos/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+		{ "src": "iconos/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+	]
+}

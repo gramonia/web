@@ -38,8 +38,10 @@ cuentos/                   # Copia en Markdown de cada cuento de Substack (front
 scripts/
   descargar-juegos.mjs     # Prebuild: baja y descomprime los builds web de los Releases
   sprites-caperucita.mjs   # Genera los sprites del juego Caperucita a partir del arte original
-  imagenes-og.mjs          # Genera las imágenes de public/img/og/ y los íconos del juego instalable (a mano)
-  pwa-caperucita.mjs       # Integración de Astro: completa versión y archivos de sw.js del juego en el build
+  sprites-keimy.mjs        # Genera los dibujos de Keimy (teclado, teclas, vajilla, teléfono antiguo, Keimy, garrita, fondos) desde temp/ (a mano)
+  sonidos-keimy.mjs        # Recorta y pasa a mp3 los sonidos grabados de temp/sonidos/ (a mano; necesita ffmpeg)
+  imagenes-og.mjs          # Genera las imágenes de public/img/og/ y los íconos de los juegos instalables (a mano; se pueden nombrar tareas: `node scripts/imagenes-og.mjs keimy`)
+  pwa-juegos.mjs           # Integración de Astro: completa versión y archivos del sw.js de cada juego instalable (y el recursos.json de Keimy) en el build
   ranking.mjs              # Moderación del ranking: listar y borrar entradas (wrangler d1 execute)
 .github/workflows/
   rebuild-semanal.yml      # Llama al Deploy Hook de Cloudflare (secreto CF_DEPLOY_HOOK)
@@ -101,6 +103,11 @@ Array de juegos. Cada juego lleva solo las plataformas que tiene:
 - Debe publicarse aquí con el mismo contenido antes de cambiar el link en Play Console y mudar el repo.
 - No borrar ni mover URLs de privacidad ya publicadas sin avisar.
 
+## Taller de limpieza de Keimy
+- Juego web en `public/jugar/keimy/`, en desarrollo, sin ranking ni servidor: todo el progreso en `localStorage` (`gramonia_keimy`, con `version`). Al cambiar el formato, subir `VERSION` en `partida.js` y leer las versiones viejas en `migrar()` con `>=`; la partida v1 de `tests/keimy-guardado.test.mjs` se tiene que seguir abriendo igual.
+- Tabla de mugres y herramientas, precios, pagos, `CELDA` y `REINGRESO_MS` en `config.js`; objetos y clientes en `catalogo.js`. No cambiar las piezas o manchas de un objeto sin pensar en los encargos guardados (si no coinciden, el encargo vuelve a empezar sucio).
+- Dibujos y sonidos: los nombres que busca el juego están en `img/README.md` y `sonidos/README.md` (webp). Los maestros van en `temp/` (ignorado por git: no se sube nada de ahí) y se pasan con `scripts/sprites-keimy.mjs` (se pueden nombrar pasos: `node scripts/sprites-keimy.mjs vajilla`); `teclado-migas.js`, `vajilla-manchas.js` y `telefono-antiguo.js` los escribe ese script. Los sonidos grabados (`temp/sonidos/*.m4a`) se pasan con `scripts/sonidos-keimy.mjs`.
+
 ## Privacidad del ranking (juegos web)
 - Lo usan chicos: sin login ni datos personales.
 - Se guarda solo: juego, apodo, puntaje, nivel y fecha (tabla `puntajes`). Ni IP, ni navegador, ni identificadores.
@@ -121,7 +128,7 @@ Array de juegos. Cada juego lleva solo las plataformas que tiene:
 ## Vista previa, buscadores y juego instalable
 - `site` está en `astro.config.mjs`; `Base.astro` arma canonical, Open Graph y Twitter con URLs absolutas.
 - Cada página pasa su imagen con la prop `imagen` (`{ ruta, alt }`) de `Base.astro`: JPG o PNG de 1200×630 en `public/img/og/` (no webp: WhatsApp no siempre lo muestra).
-- El juego Caperucita es PWA (`manifest.webmanifest`, `sw.js`, `sin-conexion.js`); se instala con "Descargar" en /juegos/. En el menú del juego un toque no arranca la partida: solo el botón "Jugar" (o Espacio). El service worker nunca guarda `/api/` ni Turnstile. La versión de la caché la pone el build: no se toca a mano. Ver README.
+- Los juegos Caperucita y Keimy son PWA (`manifest.webmanifest`, `sw.js`, `sin-conexion.js`). Caperucita se instala con "Descargar" en /juegos/; Keimy todavía no tiene ese botón (sin `plataformas.pwa`, porque /juegos/ enlaza un solo manifest) y se instala desde el navegador. En el menú de cada juego un toque no arranca la partida: solo el botón "Jugar" (o Espacio). El service worker nunca guarda `/api/` ni Turnstile. La versión de la caché la pone el build: no se toca a mano. Ver README.
 
 ## Convenciones
 - Textos del sitio en español rioplatense.

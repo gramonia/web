@@ -1,5 +1,5 @@
 // Service worker del juego: guarda todos sus archivos para que se pueda jugar sin internet.
-// VERSION y ARCHIVOS los completa el build (scripts/pwa-caperucita.mjs); estos valores son los de `npm run dev`,
+// VERSION y ARCHIVOS los completa el build (scripts/pwa-juegos.mjs); estos valores son los de `npm run dev`,
 // donde no se guarda nada y todo sale de la red.
 const VERSION = 'dev';
 const ARCHIVOS = [];

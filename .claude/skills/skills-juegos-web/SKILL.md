@@ -65,7 +65,7 @@ Un archivo por responsabilidad. Separar el **modelo** (sin DOM) del **dibujo** n
 Partir de los archivos de Caperucita: `manifest.webmanifest`, `sw.js`, `sin-conexion.js` e íconos (192, 512 y maskable 512, más `apple-touch-icon` de 180, generados desde la portada en `scripts/imagenes-og.mjs`). En `index.html`: `<link rel="manifest">`, `apple-touch-icon` y `<script type="module" src="sin-conexion.js">`.
 
 - `manifest`: `id`, `start_url` y `scope` = `/jugar/<slug>/`, `display: fullscreen`, `orientation: any`, colores del juego.
-- **La versión de la caché la pone el build.** `scripts/pwa-caperucita.mjs` es una integración de Astro que completa `VERSION` y `ARCHIVOS` de `dist/jugar/caperucita/sw.js` con un hash del contenido. Hoy está fija para un juego: para el segundo, **generalizarla** a una lista de juegos (`{ carpeta, deAfuera: [...] }`), en vez de duplicarla. Lo que el juego use desde fuera de su carpeta (sprites en `public/img/…`, fuentes) va en `deAfuera`; si falta, ese archivo no anda sin internet.
+- **La versión de la caché la pone el build.** `scripts/pwa-juegos.mjs` es una integración de Astro que completa `VERSION` y `ARCHIVOS` del `sw.js` de cada juego de su lista `JUEGOS` (`{ nombre, carpeta, deAfuera, recursos }`) con un hash del contenido. Un juego instalable nuevo se suma a esa lista, no se duplica el script. Lo que el juego use desde fuera de su carpeta (sprites en `public/img/…`, fuentes) va en `deAfuera`; si falta, ese archivo no anda sin internet. `recursos` (opcional) son carpetas de dibujos o sonidos que todavía pueden no existir: el build escribe `recursos.json` con los que hay, para que el juego no pida archivos que faltan (ver `keimy/recursos.js`).
 - Detalles de `sw.js` que ya están resueltos y no hay que perder:
   - nunca interceptar `/api/` ni otros dominios (Turnstile): `return` sin `respondWith`;
   - `cache.match(…, { ignoreVary: true })`: los módulos y las fuentes se piden con `Origin`, y con `Vary: Origin` no coincidirían;
@@ -73,7 +73,7 @@ Partir de los archivos de Caperucita: `manifest.webmanifest`, `sw.js`, `sin-cone
   - responder `Range` con 206 desde la caché (Safari no reproduce la música si no);
   - la página se guarda como `/jugar/<slug>/`, no `index.html` (el hosting redirige).
 - `sin-conexion.js` recarga cuando llega una versión nueva solo si se está en el menú, nunca en medio de una partida.
-- **Instalar** se ofrece desde la tarjeta de `/juegos/` ("Descargar", solo en pantallas táctiles), no desde el menú del juego. `/juegos/` enlaza **un solo** manifest (el del primer juego con `pwa`): con dos juegos instalables hay que repensarlo (por ejemplo, una página por juego) antes de sumar el segundo.
+- **Instalar** se ofrece desde la tarjeta de `/juegos/` ("Descargar", solo en pantallas táctiles), no desde el menú del juego. `/juegos/` enlaza **un solo** manifest (el del primer juego con `pwa`): por eso Keimy es instalable pero no lleva `plataformas.pwa`. Para darle "Descargar" a un segundo juego hay que repensarlo (por ejemplo, que abra el juego con `?instalar` y ofrezca instalar ahí).
 - En `npm run dev` el SW no guarda nada (`VERSION = 'dev'`), así que el desarrollo no se ve afectado.
 
 ## Ranking (opcional)
