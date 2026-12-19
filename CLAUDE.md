@@ -6,9 +6,9 @@ Dominio: `gramonia.com.ar` (registrado en NIC Argentina; NIC solo permite delega
 
 ## Stack
 - Astro (template minimal), sin framework de UI salvo que haga falta.
-- `npm run build` corre primero el prebuild (descarga de juegos web) y después Astro → salida en `dist/`.
+- `npm run build` corre Astro → salida en `dist/`. Antes valida el catálogo (`scripts/validar-catalogo.mjs`): si `juegos.json` no es válido, el build falla. El prebuild que descarga los juegos web está **pendiente (no implementado)**: todavía no hay ningún juego con `plataformas.web`.
 - `npm run dev` usa `astro dev --host` (se trabaja dentro de un devcontainer).
-- `npm test` corre los tests del modelo de los juegos (`tests/`, con `node:test`, sin dependencias): reglas, verificación de partidas, generador del mundo, tope de puntaje y apodos. No testean el dibujo ni las imágenes. Corren en cada PR (`.github/workflows/tests.yml`) junto con el build.
+- `npm test` corre los tests del modelo de los juegos (`tests/`, con `node:test`, sin dependencias): reglas, verificación de partidas, generador del mundo, tope de puntaje, apodos y validez del catálogo. No testean el dibujo ni las imágenes. Corren en cada PR (`.github/workflows/tests.yml`) junto con el build.
 - Sin servidor propio ni secretos en el código. La única base es D1 `gramonia-ranking` (ranking); el único secreto, `TURNSTILE_SECRET`, vive en Cloudflare (`.dev.vars` en local, no se versiona).
 
 ## Estructura
@@ -20,9 +20,12 @@ src/
     juegos.astro           # Catálogo de juegos (generado desde juegos.json)
     galeria.astro          # Galería de imágenes principales
     quienes-somos.astro
-    privacidad/            # Políticas de privacidad de las apps (ES y /en)
+    privacidad/            # PENDIENTE (no existe todavía): políticas de privacidad de las apps (ES y /en)
   data/
     juegos.json            # Catálogo de juegos (fuente única de verdad)
+    categorias.json        # Lista cerrada de categorías (slug, nombre)
+    tags.json              # Lista cerrada de tags (slug, nombre)
+    zonas.json             # Zonas del mapa de Gramonia (slug, nombre, descripcion, idMapa)
   layouts/
   components/
   worker.ts                # Worker: /api/* (ranking) y el resto a los assets (binding ASSETS)
@@ -30,13 +33,14 @@ public/
   img/                     # Imágenes del sitio y portadas
   img/og/                  # Imágenes para compartir (1200×630, JPG). Las genera scripts/imagenes-og.mjs
   robots.txt               # Todo permitido menos /api/; apunta al sitemap
-  juegos/<slug>/           # Builds web descargados en el prebuild. NO se versionan (.gitignore)
+  juegos/<slug>/           # Builds web descargados en el prebuild (pendiente). NO se versionan (.gitignore)
   jugar/<slug>/            # Juegos web hechos acá (HTML + JS, sin build). Sí se versionan. Ver README.md
 tests/                     # Tests del modelo de los juegos (npm test). jugadores.mjs simula partidas y vuelos
 migrations/                # Esquema de la D1 gramonia-ranking (wrangler d1 migrations): puntajes y partidas
 cuentos/                   # Copia en Markdown de cada cuento de Substack (frontmatter: titulo, subtitulo, resumen, fecha, slug, url, autores, portada)
 scripts/
-  descargar-juegos.mjs     # Prebuild: baja y descomprime los builds web de los Releases
+  descargar-juegos.mjs     # PENDIENTE (no implementado): prebuild que baja y descomprime los builds web de los Releases
+  validar-catalogo.mjs     # Valida juegos.json contra categorias, tags y zonas (integración del build y npm test; también `node scripts/validar-catalogo.mjs`)
   sprites-caperucita.mjs   # Genera los sprites del juego Caperucita a partir del arte original
   sprites-keimy.mjs        # Genera los dibujos de Keimy (teclado, teclas, vajilla, teléfono antiguo, Keimy, garrita, fondos) desde temp/ (a mano)
   sonidos-keimy.mjs        # Recorta y pasa a mp3 los sonidos grabados de temp/sonidos/ (a mano; necesita ffmpeg)
@@ -68,6 +72,10 @@ Array de juegos. Cada juego lleva solo las plataformas que tiene:
 - `tipo` (opcional, string): qué clase de juego es, en pocas palabras ("Pintar por números"). Va arriba del nombre en la tarjeta.
 - `requisitos` (opcional, string): requisitos para jugar ("Android 7 o más"). Va al pie de la tarjeta.
 - `estado` (opcional, string): aviso destacado al lado del tipo ("En desarrollo").
+- `categoria` (obligatorio, string): un `slug` de `src/data/categorias.json` (lista cerrada: `correr`, `escalada`, `atrapar`, `laberinto`, `batalla`, `limpiar`, `pintar`, `caminar`, `concentracion`). Es la clasificación para filtrar y buscar; `tipo` sigue siendo el texto libre de la tarjeta. Para sumar una categoría, agregarla a esa lista.
+- `tags` (obligatorio, lista, puede ir vacía): slugs de `src/data/tags.json` (lista cerrada), sin repetir. Para sumar un tag, agregarlo a esa lista.
+- `zona` (obligatorio, string): un `slug` de `src/data/zonas.json`, la zona del mapa donde aparece el juego.
+- `personajes` (obligatorio, lista, puede ir vacía): nombres de los personajes que aparecen, como se escriben en los cuentos. Los usa el buscador.
 - `plataformas.web` (opcional, string): URL de un zip con el build web. Un solo build por juego.
 - `plataformas.local` (opcional, string): ruta de un juego web que vive en este repo (`public/jugar/<slug>/`), por ejemplo `/jugar/caperucita/`. Muestra el botón "Jugar" sin pasar por el prebuild.
 - `plataformas.pwa` (opcional, string): ruta del `manifest.webmanifest` de un juego web instalable (va junto con `local`). En el celular muestra el botón "Descargar", que instala el juego; si el navegador no lo permite (iPhone, Firefox), explica cómo agregarlo a inicio. Solo se enlaza el manifest del primero que lo tenga.
@@ -76,7 +84,10 @@ Array de juegos. Cada juego lleva solo las plataformas que tiene:
 - Dos juegos que salen del mismo Release son dos entradas distintas, cada una apuntando a su archivo.
 - Preferir links `releases/latest/download/<archivo>` con nombre de archivo fijo: así no hay que tocar el JSON en cada versión. Requiere repos públicos.
 - La página de juegos muestra un botón por plataforma presente: "Jugar" (web o local), "Descargar" (pwa, solo en celular), "Google Play", y uno por cada APK.
-- No inventar campos sin actualizar este archivo.
+- No inventar campos sin actualizar este archivo. `scripts/validar-catalogo.mjs` rechaza cualquier campo que no conozca: un campo nuevo se suma ahí y acá.
+
+### `src/data/zonas.json`
+Lista de zonas: `slug`, `nombre`, `descripcion` (una o dos oraciones) e `idMapa` (el id del elemento en el SVG del mapa, único). El `idMapa` es el contrato entre el catálogo y el dibujo del mapa.
 
 ## Juegos web: cómo llegan al sitio
 1. En el repo del juego se compila con:
@@ -85,7 +96,7 @@ Array de juegos. Cada juego lleva solo las plataformas que tiene:
    ```
    El `<slug>` tiene que coincidir con el de `juegos.json`, con barra al principio y al final. Sin esto el juego carga en blanco.
 2. Se comprime el contenido de `build/web/` (los archivos en la raíz del zip, sin carpeta contenedora) como `web.zip` y se sube al Release del juego.
-3. En el build del sitio, `scripts/descargar-juegos.mjs`:
+3. **Pendiente (no implementado).** En el build del sitio, `scripts/descargar-juegos.mjs` haría esto:
    - lee `juegos.json`, baja cada `plataformas.web` y lo descomprime en `public/juegos/<slug>/`;
    - si una descarga falla, avisa por consola y sigue (no rompe el build); ese juego se muestra sin el botón "Jugar";
    - borra `public/juegos/` antes de empezar para no dejar builds viejos.
@@ -100,7 +111,7 @@ Array de juegos. Cada juego lleva solo las plataformas que tiene:
 
 ## Privacidad de apps
 - La política de gramonia-color vive hoy en `ivanknop.github.io/gramonia-color/privacidad/` (y `/en`) y está cargada en Play Console.
-- Debe publicarse aquí con el mismo contenido antes de cambiar el link en Play Console y mudar el repo.
+- Debe publicarse aquí con el mismo contenido antes de cambiar el link en Play Console y mudar el repo. **Pendiente**: `src/pages/privacidad/` todavía no existe (es una tarea aparte).
 - No borrar ni mover URLs de privacidad ya publicadas sin avisar.
 
 ## Taller de limpieza de Keimy

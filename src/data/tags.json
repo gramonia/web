@@ -1,0 +1,14 @@
+[
+  { "slug": "saltar", "nombre": "Saltar" },
+  { "slug": "esquivar", "nombre": "Esquivar" },
+  { "slug": "punteria", "nombre": "Puntería" },
+  { "slug": "pensar", "nombre": "Pensar" },
+  { "slug": "infinito", "nombre": "Infinito" },
+  { "slug": "niveles", "nombre": "Niveles" },
+  { "slug": "un-dedo", "nombre": "Con un dedo" },
+  { "slug": "vidas", "nombre": "Vidas" },
+  { "slug": "ranking", "nombre": "Ranking" },
+  { "slug": "relajado", "nombre": "Relajado" },
+  { "slug": "asmr", "nombre": "ASMR" },
+  { "slug": "android", "nombre": "Android" }
+]

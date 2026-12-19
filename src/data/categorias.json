@@ -1,0 +1,11 @@
+[
+  { "slug": "correr", "nombre": "Correr" },
+  { "slug": "escalada", "nombre": "Escalada" },
+  { "slug": "atrapar", "nombre": "Atrapar" },
+  { "slug": "laberinto", "nombre": "Laberintos" },
+  { "slug": "batalla", "nombre": "Batallas" },
+  { "slug": "limpiar", "nombre": "Limpiar" },
+  { "slug": "pintar", "nombre": "Pintar" },
+  { "slug": "caminar", "nombre": "Caminar" },
+  { "slug": "concentracion", "nombre": "Concentración" }
+]

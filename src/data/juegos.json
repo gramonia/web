@@ -6,6 +6,20 @@
     "portada": "/img/juegos/caperucita.webp",
     "tipo": "Correr y saltar",
     "requisitos": "Se juega en el navegador, en compu o celular",
+    "categoria": "correr",
+    "tags": [
+      "saltar",
+      "esquivar",
+      "niveles",
+      "vidas",
+      "ranking",
+      "un-dedo"
+    ],
+    "zona": "prado-de-las-hadas",
+    "personajes": [
+      "Regina",
+      "Rocanón"
+    ],
     "plataformas": {
       "local": "/jugar/caperucita/",
       "pwa": "/jugar/caperucita/manifest.webmanifest"
@@ -19,6 +33,30 @@
     "tipo": "Limpiar (ASMR)",
     "requisitos": "Se juega en el navegador, mejor en el celular",
     "estado": "En desarrollo",
+    "categoria": "limpiar",
+    "tags": [
+      "relajado",
+      "asmr"
+    ],
+    "zona": "reino-animal",
+    "personajes": [
+      "Keimy",
+      "Kiribiki",
+      "Papá",
+      "Anita",
+      "Lobo",
+      "Dragones",
+      "SirenHadas",
+      "Hadas",
+      "Cleo",
+      "León",
+      "Hada Madrina",
+      "Gobi",
+      "Enanitos",
+      "Oso",
+      "Jirafa",
+      "Alce"
+    ],
     "plataformas": {
       "local": "/jugar/keimy/"
     }
@@ -30,9 +68,24 @@
     "portada": "/img/juegos/colores.webp",
     "tipo": "Pintar por números",
     "requisitos": "Android 7 o más",
+    "categoria": "pintar",
+    "tags": [
+      "relajado",
+      "niveles",
+      "android"
+    ],
+    "zona": "arbol-magico",
+    "personajes": [
+      "Gobi",
+      "Mututu",
+      "Lobos guardianes"
+    ],
     "plataformas": {
       "apk": [
-        { "etiqueta": "Bajar para Android", "url": "https://github.com/Ivanknop/gramonia-color/releases/latest" }
+        {
+          "etiqueta": "Bajar para Android",
+          "url": "https://github.com/Ivanknop/gramonia-color/releases/latest"
+        }
       ]
     }
   },
@@ -43,9 +96,24 @@
     "portada": "/img/juegos/caminando.webp",
     "tipo": "Caminar de verdad",
     "requisitos": "Android 8 o más, con sensor de pasos",
+    "categoria": "caminar",
+    "tags": [
+      "relajado",
+      "niveles",
+      "android"
+    ],
+    "zona": "isla-negra",
+    "personajes": [
+      "Sofía",
+      "Mututu",
+      "Rocanón"
+    ],
     "plataformas": {
       "apk": [
-        { "etiqueta": "Bajar para Android", "url": "https://github.com/Ivanknop/gramonia-steps/releases" }
+        {
+          "etiqueta": "Bajar para Android",
+          "url": "https://github.com/Ivanknop/gramonia-steps/releases"
+        }
       ]
     }
   },
@@ -57,9 +125,22 @@
     "tipo": "Concentración",
     "requisitos": "Android 7 o más",
     "estado": "En desarrollo",
+    "categoria": "concentracion",
+    "tags": [
+      "relajado",
+      "android"
+    ],
+    "zona": "arbol-magico",
+    "personajes": [
+      "Magalí",
+      "Rocanón"
+    ],
     "plataformas": {
       "apk": [
-        { "etiqueta": "Bajar para Android", "url": "https://github.com/Ivanknop/gramonia-focus/releases" }
+        {
+          "etiqueta": "Bajar para Android",
+          "url": "https://github.com/Ivanknop/gramonia-focus/releases"
+        }
       ]
     }
   }
