@@ -135,6 +135,29 @@ h2 { font-size: clamp(26px, 5vw, 40px); font-size: clamp(26px, 5cqi, 40px); }
 .boton:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--contorno); }
 .boton.claro { background: #fff; }
 
+/* Anuncio breve durante la partida (etapa, nivel, ronda): no tapa los toques */
+.anuncio {
+	--tx: -50%;
+	position: absolute;
+	left: 50%;
+	top: 22%;
+	transform: translateX(-50%);
+	width: max-content;
+	max-width: 90%;
+	padding: 8px 20px;
+	background: var(--tarjeta);
+	border: var(--trazo) solid var(--contorno);
+	border-radius: var(--borde-dibujo);
+	box-shadow: 0 5px 0 var(--contorno);
+	font-family: var(--letra-titulo);
+	font-size: clamp(20px, 6cqi, 30px);
+	color: var(--fuego);
+	-webkit-text-stroke: 1px var(--contorno);
+	paint-order: stroke fill;
+	pointer-events: none;
+	animation: entra .35s cubic-bezier(.2, 1.6, .5, 1);
+}
+
 /* Pantallas bajas (celular acostado): más compacto */
 @media (max-height: 430px) {
 	.cartel { padding: 12px 18px; }

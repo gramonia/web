@@ -136,5 +136,94 @@
         }
       ]
     }
+  },
+  {
+    "nombre": "Subir al Árbol",
+    "slug": "subir-al-arbol",
+    "descripcion": "Trepá el Árbol Mágico rebotando de rama en rama: de la mañana a la noche, después las nubes y al final el espacio. Las ramas se van afinando, las hojas se caen y por ahí vuelan pájaros, dragones y el Rocanón.",
+    "portada": "/img/juegos/proximamente.webp",
+    "tipo": "Escalada",
+    "estado": "Próximamente",
+    "categoria": "escalada",
+    "tags": [
+      "infinito",
+      "vidas",
+      "esquivar",
+      "un-dedo"
+    ],
+    "zona": "arbol-magico",
+    "personajes": [
+      "Rocanón",
+      "Dragones"
+    ],
+    "plataformas": {
+      "local": "/jugar/subir-al-arbol/"
+    }
+  },
+  {
+    "nombre": "Los quesos de Kiribiki",
+    "slug": "quesos-de-kiribiki",
+    "descripcion": "Kiribiki quiere juntar todos los quesos que caen del cielo. Atrapalos con la canasta, pero ojo con el barro y las hojas podridas: si agarrás mugre, el queso se ensucia y perdés una vida.",
+    "portada": "/img/juegos/proximamente.webp",
+    "tipo": "Atrapar",
+    "estado": "Próximamente",
+    "categoria": "atrapar",
+    "tags": [
+      "infinito",
+      "vidas",
+      "esquivar",
+      "un-dedo"
+    ],
+    "zona": "reino-animal",
+    "personajes": [
+      "Kiribiki"
+    ],
+    "plataformas": {
+      "local": "/jugar/quesos-de-kiribiki/"
+    }
+  },
+  {
+    "nombre": "El laberinto de las hormigas",
+    "slug": "laberinto-de-hormigas",
+    "descripcion": "Llevá a la hormiguita hasta la miga de pan por los túneles del Bosque de las Hormigas. Cada laberinto es más grande, y las Hormigas guardianas patrullan los pasillos.",
+    "portada": "/img/juegos/proximamente.webp",
+    "tipo": "Laberintos",
+    "estado": "Próximamente",
+    "categoria": "laberinto",
+    "tags": [
+      "pensar",
+      "niveles",
+      "vidas",
+      "esquivar"
+    ],
+    "zona": "bosque-de-las-hormigas",
+    "personajes": [
+      "Hormigas"
+    ],
+    "plataformas": {
+      "local": "/jugar/laberinto-de-hormigas/"
+    }
+  },
+  {
+    "nombre": "Batalla de Caperucitas",
+    "slug": "batalla-de-caperucitas",
+    "descripcion": "Una batalla naval en la que nadie se hunde: las Caperucitas-Piratas se tiran globos de agua de barco a barco. La que queda empapada se va a secarse.",
+    "portada": "/img/juegos/proximamente.webp",
+    "tipo": "Batallas",
+    "estado": "Próximamente",
+    "categoria": "batalla",
+    "tags": [
+      "punteria",
+      "esquivar",
+      "niveles",
+      "un-dedo"
+    ],
+    "zona": "mares-de-las-islas-arcoiris",
+    "personajes": [
+      "Caperucitas-Piratas"
+    ],
+    "plataformas": {
+      "local": "/jugar/batalla-de-caperucitas/"
+    }
   }
 ]

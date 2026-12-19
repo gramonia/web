@@ -4,6 +4,8 @@
 //   Los menús no cuentan: se ignoran los toques sobre `ignorar` (botones, links y [data-sin-salto]), así deslizar
 //   un cartel en el celu no arranca la partida. Opcional: dirección (↑/↓ con teclas o botones táctiles).
 // crearArrastre: un solo dedo (o mouse) que se apoya y se mueve sobre el lienzo, con su velocidad.
+// crearMandoHorizontal: mover algo de costado. El dedo marca adónde ir; en la compu, ← → (o A D). Más un "acción"
+//   (dedo apoyado o Espacio) para tirar, atrapar, etc.
 export const IGNORAR = 'button, a, [data-sin-salto]';
 
 // `botones` (opcional): { contenedor, arriba, abajo } en pantallas táctiles. Mientras se ven, tocar el resto de la
@@ -181,6 +183,43 @@ export function crearArrastre(lienzo, aMundo, { alApoyar, alMover, alSoltar, alP
 		// Olvida el dedo sin avisar (por ejemplo, al cambiar de pantalla)
 		cancelar() {
 			activo = null;
+		},
+	};
+}
+
+const IZQUIERDA = ['ArrowLeft', 'KeyA'];
+const DERECHA = ['ArrowRight', 'KeyD'];
+
+export function crearMandoHorizontal(lienzo, aMundo, { velocidadTeclas = 420, teclasAccion = ['Space'] } = {}) {
+	let dedo = null;
+	const apretadas = new Set();
+	const arrastre = crearArrastre(lienzo, aMundo, {
+		alApoyar: (p) => (dedo = p.x),
+		alMover: (p) => (dedo = p.x),
+		alSoltar: () => (dedo = null),
+	});
+	const vigiladas = [...IZQUIERDA, ...DERECHA, ...teclasAccion];
+	addEventListener('keydown', (e) => {
+		if (!vigiladas.includes(e.code)) return;
+		e.preventDefault();
+		apretadas.add(e.code);
+	});
+	addEventListener('keyup', (e) => apretadas.delete(e.code));
+	addEventListener('blur', () => apretadas.clear());
+	const algunaDe = (lista) => lista.some((c) => apretadas.has(c));
+
+	return {
+		/** Adónde tiene que ir lo que se mueve, en unidades del mundo, dado dónde está ahora. */
+		objetivo(xActual, dt) {
+			if (dedo !== null) return dedo;
+			const dir = (algunaDe(DERECHA) ? 1 : 0) - (algunaDe(IZQUIERDA) ? 1 : 0);
+			return xActual + dir * velocidadTeclas * dt;
+		},
+		accion: () => dedo !== null || algunaDe(teclasAccion),
+		cancelar() {
+			dedo = null;
+			apretadas.clear();
+			arrastre.cancelar();
 		},
 	};
 }
