@@ -1,10 +1,9 @@
 // Subir al Árbol: une el modelo (reglas.js), el dibujo (dibujo.js) y la base común (../comun/).
 import { MUNDO, PASO } from './config.js';
-import { nuevoEstado, avanzar, apuntar, metros } from './reglas.js';
+import { nuevoEstado, avanzar, controlar, metros } from './reglas.js';
 import { dibujar } from './dibujo.js';
 import { crearVista } from '../comun/lienzo.js';
 import { crearBucle, alOcultar } from '../comun/bucle.js';
-import { crearMandoHorizontal } from '../comun/entrada.js';
 import { mostrar, llenarFin } from '../comun/pantallas.js';
 import { crearAlmacen } from '../comun/guardado.js';
 import { semillaNueva } from '../comun/azar.js';
@@ -14,8 +13,20 @@ const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
 const $ = (id) => document.getElementById(id);
 const lienzo = $('lienzo');
 const ctx = lienzo.getContext('2d', { alpha: false });
-const { vista, preparar, aMundo } = crearVista(lienzo, { alto: MUNDO.alto, anchoMin: MUNDO.anchoMin, anchoMax: MUNDO.anchoMax });
-const mando = crearMandoHorizontal(lienzo, aMundo);
+const { vista, preparar } = crearVista(lienzo, { alto: MUNDO.alto, anchoMin: MUNDO.anchoMin, anchoMax: MUNDO.anchoMax });
+
+// Tocar o mantener la mitad izquierda o derecha de la pantalla; en la compu, flechas o A/D
+const dedos = new Map();
+const teclas = new Set();
+const lado = (ev) => (ev.clientX < innerWidth / 2 ? 'izquierda' : 'derecha');
+lienzo.addEventListener('pointerdown', (ev) => dedos.set(ev.pointerId, lado(ev)));
+lienzo.addEventListener('pointermove', (ev) => dedos.has(ev.pointerId) && dedos.set(ev.pointerId, lado(ev)));
+for (const tipo of ['pointerup', 'pointercancel', 'pointerleave']) lienzo.addEventListener(tipo, (ev) => dedos.delete(ev.pointerId));
+const TECLAS = { ArrowLeft: 'izquierda', KeyA: 'izquierda', ArrowRight: 'derecha', KeyD: 'derecha' };
+addEventListener('keydown', (ev) => TECLAS[ev.code] && teclas.add(TECLAS[ev.code]));
+addEventListener('keyup', (ev) => teclas.delete(TECLAS[ev.code]));
+const apretado = (l) => teclas.has(l) || [...dedos.values()].includes(l);
+const soltarTodo = () => (dedos.clear(), teclas.clear());
 
 const almacen = crearAlmacen('gramonia-subir-al-arbol');
 const silencio = Boolean(almacen.leer().silencio);
@@ -58,7 +69,7 @@ function empezar() {
 	activarAudio();
 	juego.partida = nuevoEstado({ semilla: semillaNueva() });
 	juego.estado = 'jugando';
-	mando.cancelar();
+	soltarTodo();
 	$('hud').hidden = false;
 	mostrar(null);
 	actualizarHud();
@@ -75,7 +86,7 @@ function pausar() {
 function seguir() {
 	if (juego.estado !== 'pausa') return;
 	juego.estado = 'jugando';
-	mando.cancelar();
+	soltarTodo();
 	mostrar(null);
 	bucle.reiniciarReloj();
 }
@@ -85,6 +96,7 @@ function terminar() {
 	const puntos = metros(juego.partida);
 	const nuevoRecord = almacen.guardarRecord(puntos);
 	llenarFin($('p-fin'), { puntos, record: almacen.leerRecord(), nuevoRecord });
+	$('p-fin').querySelector('h2').textContent = juego.partida.ganado ? '¡Llegaste a la copa!' : '¡Se terminó!';
 	sonidos.fin();
 	mostrar('p-fin');
 }
@@ -93,17 +105,19 @@ function paso(dt) {
 	juego.t += dt;
 	if (juego.estado !== 'jugando') return;
 	const p = juego.partida;
-	apuntar(p, mando.objetivo(p.x, dt));
+	controlar(p, apretado('izquierda'), apretado('derecha'));
 	const antes = metros(p);
 	const pasa = avanzar(p, dt);
-	if (pasa.rebote) (pasa.hoja ? sonidos.hoja : sonidos.rebote)();
+	if (pasa.rebote) sonidos.rebote();
+	if (pasa.hoja || pasa.quiebre) sonidos.hoja();
 	if (pasa.vidaExtra) sonidos.vida();
-	if (pasa.golpe || pasa.caida) sonidos.golpe();
+	if (pasa.caida) sonidos.golpe();
+	if (pasa.copa) avisar('¡Llegaste a la copa!');
 	if (pasa.etapa) {
 		sonidos.etapa();
 		avisar(pasa.etapa.nombre);
 	}
-	if (metros(p) !== antes || pasa.golpe || pasa.caida || pasa.vidaExtra) actualizarHud();
+	if (metros(p) !== antes || pasa.caida || pasa.vidaExtra) actualizarHud();
 	if (pasa.fin) terminar();
 }
 

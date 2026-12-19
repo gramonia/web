@@ -1,10 +1,10 @@
 // Dibujo de Subir al Árbol en el canvas, en unidades del mundo. Provisorio: formas simples hasta tener los dibujos.
 // La altura del modelo crece hacia arriba; en pantalla, y = alto - (altura - cámara).
-import { MUNDO, PERSONAJE, BICHOS } from './config.js';
+import { MUNDO, PERSONAJE } from './config.js';
 import { etapaDe, metros } from './reglas.js';
 import { paleta } from '../comun/estetica.js';
 
-const { contorno, oro, arcoirisRojo } = paleta();
+const { contorno, arcoirisRojo } = paleta();
 // Colores del escenario (propios de este juego): cielo de cada etapa, arriba y abajo
 const CIELOS = {
 	manana: ['#9fd3ec', '#e6f5fb'],
@@ -13,9 +13,8 @@ const CIELOS = {
 	nubes: ['#c9b3e6', '#ffffff'],
 	espacio: ['#0d0b1e', '#2b2350'],
 };
-const MADERA = '#8a5a2e';
-const HOJA = '#6fbf5a';
-const COLOR_BICHO = { pajaro: '#4fb8ec', dragon: '#3fae4a', rocanon: oro };
+const COLOR_RAMA = { gruesa: '#8a5a2e', fina: '#a8743f', ramita: '#c4955e', hoja: '#6fbf5a', mece: '#9c6a3a', luz: '#f2e6a0', copa: '#4f9a3e' };
+const ALTO_RAMA = { gruesa: 16, fina: 10, ramita: 7, mece: 12, luz: 14, copa: 30 };
 
 const enPantalla = (e, y) => MUNDO.alto - (y - e.camara);
 
@@ -56,59 +55,39 @@ function ramas(ctx, e) {
 	ctx.strokeStyle = contorno;
 	for (const r of e.ramas) {
 		const y = enPantalla(e, r.y);
-		if (y < -30 || y > MUNDO.alto + 30) continue;
-		ctx.fillStyle = r.tipo === 'hoja' ? HOJA : MADERA;
+		if (y < -40 || y > MUNDO.alto + 40) continue;
+		ctx.save();
+		ctx.translate(r.x, y + r.doblez * 5);
+		ctx.rotate(r.cae ? r.giro : 0);
+		ctx.fillStyle = COLOR_RAMA[r.tipo];
 		ctx.beginPath();
-		if (r.tipo === 'hoja') ctx.ellipse(r.x, y + 6, r.ancho / 2, 10, 0, 0, Math.PI * 2);
-		else ctx.roundRect(r.x - r.ancho / 2, y, r.ancho, r.tipo === 'piso' ? 40 : 14, 7);
+		if (r.tipo === 'hoja') ctx.ellipse(0, 6, r.ancho / 2, 10, 0, 0, Math.PI * 2);
+		else ctx.roundRect(-r.ancho / 2, 0, r.ancho, r.piso ? 40 : ALTO_RAMA[r.tipo], 5);
 		ctx.fill();
 		ctx.stroke();
-	}
-}
-
-function bichos(ctx, e) {
-	for (const b of e.bichos) {
-		const y = enPantalla(e, b.y);
-		const aleteo = Math.sin(e.t * 14 + b.x) * 8;
-		ctx.fillStyle = COLOR_BICHO[b.tipo];
-		ctx.strokeStyle = contorno;
-		ctx.lineWidth = 3;
-		ctx.beginPath();
-		ctx.ellipse(b.x, y, BICHOS.radio, BICHOS.radio * 0.7, 0, 0, Math.PI * 2);
-		ctx.fill();
-		ctx.stroke();
-		ctx.beginPath();
-		ctx.moveTo(b.x - 4, y - 4);
-		ctx.lineTo(b.x - 18, y - 14 - aleteo);
-		ctx.lineTo(b.x + 8, y - 6);
-		ctx.fill();
-		ctx.stroke();
-		ctx.fillStyle = contorno;
-		ctx.beginPath();
-		ctx.arc(b.x + Math.sign(b.vx) * 9, y - 3, 2.5, 0, Math.PI * 2);
-		ctx.fill();
+		ctx.restore();
 	}
 }
 
 function personaje(ctx, e) {
 	if (e.invulnerable > 0 && Math.floor(e.t * 12) % 2 === 0) return;
-	const y = enPantalla(e, e.y) - PERSONAJE.radio;
+	const { ancho, alto } = PERSONAJE;
+	const y = enPantalla(e, e.y) - alto;
 	ctx.fillStyle = arcoirisRojo;
 	ctx.strokeStyle = contorno;
 	ctx.lineWidth = 3;
 	ctx.beginPath();
-	ctx.arc(e.x, y, PERSONAJE.radio, 0, Math.PI * 2);
+	ctx.roundRect(e.x - ancho / 2, y, ancho, alto, 10);
 	ctx.fill();
 	ctx.stroke();
 	ctx.fillStyle = '#f6d7b8';
 	ctx.beginPath();
-	ctx.arc(e.x, y + 3, PERSONAJE.radio * 0.62, 0, Math.PI * 2);
+	ctx.arc(e.x, y + 18, ancho * 0.32, 0, Math.PI * 2);
 	ctx.fill();
 	ctx.fillStyle = contorno;
-	ctx.beginPath();
-	ctx.arc(e.x - 4, y + 1, 2, 0, Math.PI * 2);
-	ctx.arc(e.x + 4, y + 1, 2, 0, Math.PI * 2);
-	ctx.fill();
+	const ojos = e.triste > 0 ? 3 : 1;
+	ctx.fillRect(e.x - 6, y + 15 + ojos, 3, 3);
+	ctx.fillRect(e.x + 3, y + 15 + ojos, 3, 3);
 }
 
 export function dibujar(ctx, vista, e) {
@@ -116,7 +95,6 @@ export function dibujar(ctx, vista, e) {
 	tronco(ctx, e);
 	if (!e) return;
 	ramas(ctx, e);
-	bichos(ctx, e);
 	personaje(ctx, e);
 }
 
