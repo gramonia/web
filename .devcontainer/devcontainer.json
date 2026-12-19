@@ -14,7 +14,8 @@
   "containerEnv": {
     "CLAUDE_CONFIG_DIR": "/home/node/.claude"
   },
-
+  // Variables del .env de la raíz (ignorado por git): PIXELLAB_TOKEN, CLOUDFLARE_API_TOKEN
+  "runArgs": ["--env-file", "${localWorkspaceFolder}/.env"],
   // Astro dev server
   "forwardPorts": [4321],
   "portsAttributes": {
