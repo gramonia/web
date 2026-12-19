@@ -1,12 +1,10 @@
 import { PRODUCTOS, HERRAMIENTAS, ETAPAS, PIEDRAS, PIEDRA_PERFUME } from './config.js';
+import { mezclar, PASO_AZAR } from '../comun/azar.js';
 
 // Azar con semilla guardada en la partida (mulberry32): el modelo no usa Math.random, así los tests repiten
 export function azar(partida) {
-	partida.azar = (partida.azar + 0x6d2b79f5) >>> 0;
-	let t = partida.azar;
-	t = Math.imul(t ^ (t >>> 15), t | 1);
-	t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-	return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+	partida.azar = (partida.azar + PASO_AZAR) >>> 0;
+	return mezclar(partida.azar);
 }
 
 export const entero = (partida, min, max) => min + Math.floor(azar(partida) * (max - min + 1));

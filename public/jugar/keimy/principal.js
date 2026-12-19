@@ -12,6 +12,9 @@ import * as particulas from './particulas.js';
 import { dibujarMugre, marcarSucia, marcarTodo, olvidar } from './mugre.js';
 import * as dibujo from './dibujo.js';
 import { crearEntrada } from './entrada.js';
+import { mostrar as mostrarPantalla } from '../comun/pantallas.js';
+import { ajustarLienzo } from '../comun/lienzo.js';
+import { crearBucle, alOcultar } from '../comun/bucle.js';
 import { caja, centro, contiene } from './formas.js';
 import { cargarRecursos } from './recursos.js';
 import { alCargar, imagen } from './imagenes.js';
@@ -29,13 +32,11 @@ const vista = { escala: 1, dpr: 1, alto: 640, ancho: LIENZO.ancho, acostado: fal
 
 function redimensionar() {
 	const r = lienzo.getBoundingClientRect();
-	vista.dpr = Math.min(window.devicePixelRatio || 1, 2);
 	vista.acostado = ACOSTADO.matches;
 	vista.escala = (vista.acostado ? r.height / LIENZO.altoAcostado : r.width / LIENZO.ancho) || 1;
 	vista.ancho = r.width / vista.escala;
 	vista.alto = r.height / vista.escala;
-	lienzo.width = Math.round(r.width * vista.dpr);
-	lienzo.height = Math.round(r.height * vista.dpr);
+	vista.dpr = ajustarLienzo(lienzo, r.width, r.height);
 }
 window.addEventListener('resize', () => {
 	redimensionar();
@@ -97,7 +98,7 @@ const plural = (id, una, varias) => (CLIENTES[id]?.plural ? varias : una);
 const conMayuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function mostrar(id) {
-	for (const p of PANTALLAS) $(p).hidden = p !== id;
+	mostrarPantalla(id);
 }
 
 // Un globito del cliente del encargo, con el borde de su color
@@ -1505,11 +1506,8 @@ function avanzarCobro() {
 	}
 }
 
-let antes = performance.now();
 let guardadoHace = 0;
-function cuadro(ahora) {
-	const dt = Math.min(0.05, (ahora - antes) / 1000);
-	antes = ahora;
+function avanzar(dt) {
 	juego.t += dt;
 	juego.temblor = Math.max(0, juego.temblor - dt);
 	juego.festejo = Math.max(0, juego.festejo - dt * 0.4);
@@ -1535,10 +1533,10 @@ function cuadro(ahora) {
 		guardadoHace = 0;
 		guardarYa();
 	}
-	dibujar();
-	requestAnimationFrame(cuadro);
 }
 
+// Sin pasos fijos (no hay ranking que repita la partida): avanza una vez por cuadro
+const bucle = crearBucle({ maxDt: 0.05, actualizar: avanzar, dibujar });
 
 $('b-jugar').addEventListener('click', abrirTaller);
 $('b-manos').addEventListener('click', () => {
@@ -1623,14 +1621,15 @@ window.addEventListener('keydown', (e) => {
 	}
 });
 
-document.addEventListener('visibilitychange', () => {
-	if (document.hidden) {
+alOcultar(
+	() => {
 		entrada.cancelar();
 		cortarGesto();
 		sonido.pausarTodo();
 		guardarYa();
-	} else sonido.seguirTodo();
-});
+	},
+	() => sonido.seguirTodo(),
+);
 window.addEventListener('pagehide', guardarYa);
 
 alCargar((url) => url.endsWith('_mugre.webp') && marcarTodo());
@@ -1647,7 +1646,7 @@ try {
 	actualizarHud();
 	$('hud').hidden = false;
 	irAInicio();
-	requestAnimationFrame(cuadro);
+	bucle.arrancar();
 } catch (err) {
 	mostrar('p-error');
 	$('error-detalle').textContent = err.message;

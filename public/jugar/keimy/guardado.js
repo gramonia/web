@@ -3,6 +3,7 @@ import { objetoPorId } from './catalogo.js';
 import { nuevaLimpieza } from './limpieza.js';
 import { PASOS } from './arreglos.js';
 import { nuevaPartida, VERSION } from './partida.js';
+import { crearAlmacen } from '../comun/guardado.js';
 
 export const CLAVE = 'gramonia_keimy';
 
@@ -109,18 +110,9 @@ export function deserializar(texto) {
 
 export const serializar = (partida) => JSON.stringify(partida);
 
-export function cargar() {
-	try {
-		return deserializar(localStorage.getItem(CLAVE));
-	} catch {
-		return migrar(null);
-	}
-}
+// Sin almacenamiento (modo privado), el almacén común devuelve null y no guarda: se juega igual, sin guardar
+const almacen = crearAlmacen(CLAVE);
 
-export function guardar(partida) {
-	try {
-		localStorage.setItem(CLAVE, serializar(partida));
-	} catch {
-		/* sin almacenamiento (modo privado): se juega igual, sin guardar */
-	}
-}
+export const cargar = () => deserializar(almacen.leerTexto());
+
+export const guardar = (partida) => almacen.escribirTexto(serializar(partida));
