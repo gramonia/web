@@ -6,6 +6,12 @@
     "idMapa": "zona-arbol-magico"
   },
   {
+    "slug": "gramonia-total",
+    "nombre": "Toda Gramonia",
+    "descripcion": "Juegos que recorren la isla entera, de punta a punta.",
+    "idMapa": "zona-gramonia-total"
+  },
+  {
     "slug": "bosque-de-las-hormigas",
     "nombre": "Bosque de las Hormigas",
     "descripcion": "Un bosque donde cada sendero se parece a otro. Lo cuidan su Lobo Guardián y, sobre todo, las Hormiguitas.",
