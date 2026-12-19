@@ -11,12 +11,15 @@ interface Props {
 	titulo: string;
 	descripcion?: string;
 	imagen?: Imagen;
+	// Páginas que no van a los buscadores (también se sacan del sitemap en astro.config.mjs)
+	noindex?: boolean;
 }
 
 const {
 	titulo,
 	descripcion = 'Juegos gratis y cuentos de Gramonia, la isla del Árbol Mágico. Para chicas y chicos de primaria.',
 	imagen = { ruta: '/img/og/inicio.jpg', alt: 'El Árbol Mágico en el centro del mapa de la isla de Gramonia, con el Rocanón volando' },
+	noindex = false,
 } = Astro.props;
 
 const enlaces = [
@@ -42,6 +45,7 @@ const imagenAbsoluta = new URL(imagen.ruta, Astro.site).href;
 		<title>{tituloCompleto}</title>
 		<meta name="description" content={descripcion} />
 		<link rel="canonical" href={canonica} />
+		{noindex && <meta name="robots" content="noindex" />}
 		<meta property="og:type" content="website" />
 		<meta property="og:site_name" content="Gramonia" />
 		<meta property="og:locale" content="es_AR" />

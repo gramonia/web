@@ -15,16 +15,19 @@ import Base from '../layouts/Base.astro';
 			</p>
 			<p class="acciones">
 				<a class="boton" href="/juegos/">Ver los juegos</a>
+				<a class="boton claro" href="/mapa/">Explorar el mapa</a>
 				<a class="boton claro" href="/cuentos/">Leer los cuentos</a>
 			</p>
 		</div>
 		<figure class="mapa">
+			<a class="ir-al-mapa" href="/mapa/" aria-label="Explorar el mapa de Gramonia">
 			<img
 				src="/img/mapa.webp"
 				alt="Mapa pintado de la isla de Gramonia, con el Árbol Mágico en el centro, la Montaña Dragón y el Muelle"
 				width="768"
 				height="1376"
 			/>
+			</a>
 			<img class="rocanon" src="/img/personajes/rocanon.webp" alt="El Rocanón, un ave rojiza enorme" width="320" height="320" />
 		</figure>
 	</section>
@@ -84,7 +87,12 @@ import Base from '../layouts/Base.astro';
 		width: min(86%, 380px);
 	}
 
-	.mapa > img:first-child {
+	.ir-al-mapa {
+		display: block;
+		border-radius: var(--borde-dibujo);
+	}
+
+	.ir-al-mapa img {
 		border: 4px solid var(--contorno);
 		border-radius: var(--borde-dibujo);
 		box-shadow: 0 6px 0 var(--contorno);
@@ -140,7 +148,8 @@ import Base from '../layouts/Base.astro';
 			aspect-ratio: 768 / 1376;
 		}
 
-		.mapa > img:first-child {
+		.ir-al-mapa,
+		.ir-al-mapa img {
 			height: 100%;
 		}
 

@@ -1,0 +1,106 @@
+---
+import Base from '../layouts/Base.astro';
+import Encabezado from '../components/Encabezado.astro';
+import Mapa from '../components/Mapa.astro';
+import { zonas, juegosDeZona, cantidadDeJuegos } from '../lib/catalogo';
+---
+
+<Base
+	titulo="Mapa de Gramonia"
+	descripcion="El mapa de la isla de Gramonia: tocá una zona y descubrí los juegos que pasan ahí, del Árbol Mágico al Bosque de las Hormigas."
+	imagen={{ ruta: '/img/og/inicio.jpg', alt: 'El Árbol Mágico en el centro del mapa de la isla de Gramonia, con el Rocanón volando' }}
+>
+	<section class="banda">
+		<div class="contenido">
+			<Encabezado titulo="Mapa de Gramonia" personaje="rocanon" alt="El Rocanón, un ave rojiza enorme, que ve toda Gramonia desde arriba">
+				<p class="intro">Cada juego pasa en algún lugar de la isla. Tocá una zona para ver sus juegos.</p>
+			</Encabezado>
+			<div class="mapa-y-zonas">
+				<Mapa />
+				<nav class="zonas" aria-label="Zonas de Gramonia">
+					<h2>Zonas</h2>
+					<ul>
+						{
+							zonas.map((z) => {
+								const n = juegosDeZona(z.slug).length;
+								return (
+									<li>
+										<a href={`/zonas/${z.slug}/`}>
+											<span class="nombre">{z.nombre}</span>
+											<span class="cuantos">{n ? cantidadDeJuegos(n) : 'Pronto'}</span>
+										</a>
+									</li>
+								);
+							})
+						}
+					</ul>
+				</nav>
+			</div>
+		</div>
+	</section>
+</Base>
+
+<style>
+	.mapa-y-zonas {
+		display: grid;
+		gap: 32px;
+		margin-top: 16px;
+	}
+
+	.zonas h2 {
+		margin: 0 0 8px;
+		font-size: 28px;
+		color: var(--lila);
+	}
+
+	.zonas ul {
+		display: grid;
+		gap: 10px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.zonas a {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 12px;
+		min-height: 48px;
+		padding: 8px 16px;
+		border: 3px solid var(--contorno);
+		border-radius: var(--borde-boton);
+		background: var(--tarjeta);
+		box-shadow: 0 3px 0 var(--contorno);
+		font-weight: 800;
+		text-decoration: none;
+	}
+
+	.zonas a:hover {
+		background: var(--oro);
+		color: var(--contorno);
+	}
+
+	.cuantos {
+		flex: none;
+		font-size: 15px;
+		color: var(--suave);
+	}
+
+	.zonas a:hover .cuantos {
+		color: inherit;
+	}
+
+	/* Celu acostado, tablet y compu: el mapa al lado de la lista, y que entre en el alto de la pantalla */
+	@media (min-width: 640px) {
+		.mapa-y-zonas {
+			grid-template-columns: minmax(0, 1.4fr) minmax(220px, 1fr);
+			align-items: start;
+		}
+
+		.mapa-y-zonas :global(.mapa-navegable) {
+			/* Que el mapa entero entre en el alto de la pantalla (4:5) al hacer scroll hasta él */
+			max-width: min(560px, calc((100svh - 32px) * 0.8));
+		}
+	}
+</style>

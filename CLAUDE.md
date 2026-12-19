@@ -17,7 +17,10 @@ src/
   pages/
     index.astro            # Inicio
     cuentos.astro          # Lista de cuentos (desde el RSS de Substack)
-    juegos.astro           # Catálogo de juegos (generado desde juegos.json)
+    juegos.astro           # Catálogo de juegos (generado desde juegos.json), con buscador y chips
+    mapa.astro             # Mapa de Gramonia con zonas cliqueables (ver docs/mapa.md)
+    categorias/[categoria].astro  # Juegos de una categoría (solo las que tienen juegos)
+    zonas/[zona].astro     # Una zona y sus juegos (todas; las vacías van con noindex y fuera del sitemap)
     galeria.astro          # Galería de imágenes principales
     quienes-somos.astro
     privacidad/            # PENDIENTE (no existe todavía): políticas de privacidad de las apps (ES y /en)
@@ -26,8 +29,12 @@ src/
     categorias.json        # Lista cerrada de categorías (slug, nombre)
     tags.json              # Lista cerrada de tags (slug, nombre)
     zonas.json             # Zonas del mapa de Gramonia (slug, nombre, descripcion, idMapa)
+    sinonimos.json         # Diccionario del buscador de /juegos/ (palabra → términos) y palabras que ignora
+  lib/catalogo.ts          # Lee el catálogo y arma lo que usan las páginas (por categoría, por zona, texto para buscar)
+  lib/mapa.mjs             # Envuelve en links las zonas del dibujo del mapa
+  mapa/mapa.svg            # Dibujo del mapa. Se reemplaza sin tocar la lógica: ver docs/mapa.md
   layouts/
-  components/
+  components/              # Encabezado, TarjetaJuego, GrillaJuegos, Mapa
   worker.ts                # Worker: /api/* (ranking) y el resto a los assets (binding ASSETS)
 public/
   img/                     # Imágenes del sitio y portadas
@@ -35,6 +42,7 @@ public/
   robots.txt               # Todo permitido menos /api/; apunta al sitemap
   juegos/<slug>/           # Builds web descargados en el prebuild (pendiente). NO se versionan (.gitignore)
   jugar/<slug>/            # Juegos web hechos acá (HTML + JS, sin build). Sí se versionan. Ver README.md
+docs/                      # mapa.md: cómo cambiar el arte del mapa
 tests/                     # Tests del modelo de los juegos (npm test). jugadores.mjs simula partidas y vuelos
 migrations/                # Esquema de la D1 gramonia-ranking (wrangler d1 migrations): puntajes y partidas
 cuentos/                   # Copia en Markdown de cada cuento de Substack (frontmatter: titulo, subtitulo, resumen, fecha, slug, url, autores, portada)
@@ -85,6 +93,10 @@ Array de juegos. Cada juego lleva solo las plataformas que tiene:
 - Preferir links `releases/latest/download/<archivo>` con nombre de archivo fijo: así no hay que tocar el JSON en cada versión. Requiere repos públicos.
 - La página de juegos muestra un botón por plataforma presente: "Jugar" (web o local), "Descargar" (pwa, solo en celular), "Google Play", y uno por cada APK.
 - No inventar campos sin actualizar este archivo. `scripts/validar-catalogo.mjs` rechaza cualquier campo que no conozca: un campo nuevo se suma ahí y acá.
+
+### Buscador de /juegos/
+JS propio, sin dependencias. Busca en nombre, descripción, tipo, requisitos, categoría, tags, personajes y zona, sin importar tildes ni mayúsculas. Cada palabra tiene que aparecer (o alguno de sus sinónimos). `src/data/sinonimos.json` tiene `sinonimos` (palabra en singular → términos que también busca; los plurales se resuelven solos) e `ignorar` (palabras que no cuentan, como "quiero" o "jugar"). La búsqueda queda en la dirección (`?q=…&categoria=…&tags=…`). Sin JS se ve el catálogo completo y los links a cada categoría.
+Un juego con `estado: "Próximamente"` se lista sin botón "Jugar" (ni "Descargar" ni APK).
 
 ### `src/data/zonas.json`
 Lista de zonas: `slug`, `nombre`, `descripcion` (una o dos oraciones) e `idMapa` (el id del elemento en el SVG del mapa, único). El `idMapa` es el contrato entre el catálogo y el dibujo del mapa.

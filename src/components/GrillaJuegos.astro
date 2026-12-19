@@ -1,0 +1,23 @@
+---
+import TarjetaJuego from './TarjetaJuego.astro';
+import type { Juego } from '../lib/catalogo';
+
+interface Props {
+	juegos: Juego[];
+}
+
+const { juegos } = Astro.props;
+---
+
+<div class="grilla">
+	{juegos.map((juego) => <TarjetaJuego juego={juego} />)}
+</div>
+
+<style>
+	.grilla {
+		display: grid;
+		/* auto-fill: si hay una sola tarjeta, ocupa una columna (no se estira a todo el ancho) */
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+		gap: 24px 20px;
+	}
+</style>
