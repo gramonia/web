@@ -8,7 +8,7 @@ Dominio: `gramonia.com.ar` (registrado en NIC Argentina; NIC solo permite delega
 - Astro (template minimal), sin framework de UI salvo que haga falta.
 - `npm run build` corre Astro → salida en `dist/`. Antes valida el catálogo (`scripts/validar-catalogo.mjs`): si `juegos.json` no es válido, el build falla. El prebuild que descarga los juegos web está **pendiente (no implementado)**: todavía no hay ningún juego con `plataformas.web`.
 - `npm run dev` usa `astro dev --host` (se trabaja dentro de un devcontainer).
-- `npm test` corre los tests del modelo de los juegos (`tests/`, con `node:test`, sin dependencias): reglas, verificación de partidas, generador del mundo, tope de puntaje, apodos y validez del catálogo. No testean el dibujo ni las imágenes. Corren en cada PR (`.github/workflows/tests.yml`) junto con el build.
+- `npm test` corre los tests del modelo de los juegos (`tests/`, con `node:test`, sin dependencias): reglas, verificación de partidas, generador del mundo, tope de puntaje, apodos, validez del catálogo, el mapa y que el Worker cargue (sus imports de `public/jugar/`). En CI también se arma el bundle del Worker con `wrangler deploy --dry-run`. No testean el dibujo ni las imágenes. Corren en cada PR (`.github/workflows/tests.yml`) junto con el build.
 - Sin servidor propio ni secretos en el código. La única base es D1 `gramonia-ranking` (ranking); el único secreto, `TURNSTILE_SECRET`, vive en Cloudflare (`.dev.vars` en local, no se versiona).
 
 ## Estructura
@@ -42,12 +42,16 @@ public/
   robots.txt               # Todo permitido menos /api/; apunta al sitemap
   juegos/<slug>/           # Builds web descargados en el prebuild (pendiente). NO se versionan (.gitignore)
   jugar/<slug>/            # Juegos web hechos acá (HTML + JS, sin build). Sí se versionan. Ver README.md
+  jugar/comun/             # Base común de los juegos (entrada, sonido, guardado, pantallas, lienzo, bucle, azar, ranking, sw). Ver su README.md
+  img/juegos/proximamente.webp  # Portada provisoria de los juegos nuevos
 docs/                      # mapa.md: cómo cambiar el arte del mapa
+plantillas/juego/          # Plantilla de juego nuevo (la copia scripts/nuevo-juego.mjs); plantillas/juego.test.mjs, su test
 tests/                     # Tests del modelo de los juegos (npm test). jugadores.mjs simula partidas y vuelos
 migrations/                # Esquema de la D1 gramonia-ranking (wrangler d1 migrations): puntajes y partidas
 cuentos/                   # Copia en Markdown de cada cuento de Substack (frontmatter: titulo, subtitulo, resumen, fecha, slug, url, autores, portada)
 scripts/
   descargar-juegos.mjs     # PENDIENTE (no implementado): prebuild que baja y descomprime los builds web de los Releases
+  nuevo-juego.mjs          # `node scripts/nuevo-juego.mjs <slug> "<Nombre>" <categoria> [zona]`: juego nuevo desde la plantilla, con su test y su entrada "Próximamente"
   validar-catalogo.mjs     # Valida juegos.json contra categorias, tags y zonas (integración del build y npm test; también `node scripts/validar-catalogo.mjs`)
   sprites-caperucita.mjs   # Genera los sprites del juego Caperucita a partir del arte original
   sprites-keimy.mjs        # Genera los dibujos de Keimy (teclado, teclas, vajilla, teléfono antiguo, Keimy, garrita, fondos) desde temp/ (a mano)

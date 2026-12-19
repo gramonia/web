@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+	<title>__NOMBRE__ · Juegos de Gramonia</title>
+	<meta name="description" content="__NOMBRE__: un juego de Gramonia para chicas y chicos. Se juega en el navegador, en compu o celular." />
+	<!-- Mientras esté "Próximamente", fuera de los buscadores. Al publicarlo: borrar esta línea y sumarlo al sitemap -->
+	<meta name="robots" content="noindex" />
+	<link rel="canonical" href="https://gramonia.com.ar/jugar/__SLUG__/" />
+	<meta property="og:type" content="website" />
+	<meta property="og:site_name" content="Gramonia" />
+	<meta property="og:locale" content="es_AR" />
+	<meta property="og:url" content="https://gramonia.com.ar/jugar/__SLUG__/" />
+	<meta property="og:title" content="__NOMBRE__ · Juegos de Gramonia" />
+	<meta property="og:description" content="Un juego de Gramonia para chicas y chicos." />
+	<meta property="og:image" content="https://gramonia.com.ar/img/og/juegos.jpg" />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta property="og:image:alt" content="Las portadas de los juegos de Gramonia" />
+	<meta name="twitter:card" content="summary_large_image" />
+	<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+	<link rel="preload" href="/fuentes/LuckiestGuy-Regular.ttf" as="font" type="font/ttf" crossorigin />
+	<link rel="stylesheet" href="estilos.css" />
+	<script type="module" src="principal.js"></script>
+</head>
+<body>
+	<main id="juego">
+		<canvas id="lienzo"></canvas>
+
+		<div id="hud" hidden>
+			<div class="hud-grupo">
+				<span class="pastilla vidas" id="vidas" aria-label="Vidas"></span>
+				<span class="pastilla" id="puntos" aria-label="Puntos">0</span>
+			</div>
+			<div class="hud-grupo">
+				<button type="button" class="redondo" id="b-pausa" aria-label="Pausa">❚❚</button>
+				<button type="button" class="redondo" id="b-sonido" aria-label="Silenciar">🔊</button>
+			</div>
+		</div>
+
+		<section id="p-cargando" class="pantalla">
+			<div class="cartel"><p>Cargando…</p></div>
+		</section>
+
+		<section id="p-inicio" class="pantalla" data-sin-salto hidden>
+			<div class="cartel">
+				<h1>__NOMBRE__</h1>
+				<p class="bajada">Tocá la pantalla para saltar las piedras.</p>
+				<p class="ayuda teclado">En la compu: Espacio para saltar, P para pausa, M para el sonido.</p>
+				<p class="ayuda">Récord: <span id="record-inicio">0</span></p>
+				<div class="acciones-pantalla">
+					<button type="button" class="boton" id="b-jugar">▶ Jugar</button>
+					<a class="boton claro" href="/mapa/">Volver al mapa</a>
+				</div>
+			</div>
+		</section>
+
+		<section id="p-pausa" class="pantalla" data-sin-salto hidden>
+			<div class="cartel">
+				<h2>Pausa</h2>
+				<div class="acciones-pantalla">
+					<button type="button" class="boton" id="b-seguir">▶ Seguir</button>
+					<a class="boton claro" href="/mapa/">Volver al mapa</a>
+				</div>
+			</div>
+		</section>
+
+		<section id="p-fin" class="pantalla" data-sin-salto hidden>
+			<div class="cartel">
+				<h2>¡Se terminó!</h2>
+				<p class="puntaje-final">Puntos: <strong data-fin="puntos">0</strong></p>
+				<p class="nuevo-record" data-fin="nuevo-record" hidden>¡Récord nuevo!</p>
+				<p class="ayuda">Récord: <span data-fin="record">0</span></p>
+				<div class="acciones-pantalla">
+					<button type="button" class="boton" id="b-otra-vez">Jugar otra vez</button>
+					<a class="boton claro" href="/mapa/">Volver al mapa</a>
+				</div>
+			</div>
+		</section>
+	</main>
+</body>
+</html>
