@@ -1,11 +1,14 @@
-// Dibujo de Subir al Árbol en el canvas, en unidades del mundo. Provisorio: formas simples hasta tener los dibujos.
-// La altura del modelo crece hacia arriba; en pantalla, y = alto - (altura - cámara).
+// Dibujo de Subir al Árbol en pixel art provisorio: formas simples en el lienzo chico (pixeles.js), siempre en
+// píxeles enteros. Una unidad del mundo es medio píxel. La altura del modelo crece hacia arriba; en pantalla no.
 import { MUNDO, PERSONAJE } from './config.js';
 import { etapaDe, metros } from './reglas.js';
+import { ANCHO_COLUMNA } from './pixeles.js';
 import { paleta } from '../comun/estetica.js';
 
-const { contorno, arcoirisRojo } = paleta();
-// Colores del escenario (propios de este juego): cielo de cada etapa, arriba y abajo
+const U = MUNDO.ancho / ANCHO_COLUMNA; // unidades por píxel
+const { contorno, arcoirisRojo, oro } = paleta();
+
+// Colores del escenario, propios de este juego (la paleta por etapa se define en la fase 3)
 const CIELOS = {
 	manana: ['#9fd3ec', '#e6f5fb'],
 	tarde: ['#f4a46a', '#fde2c4'],
@@ -13,88 +16,127 @@ const CIELOS = {
 	nubes: ['#c9b3e6', '#ffffff'],
 	espacio: ['#0d0b1e', '#2b2350'],
 };
-const COLOR_RAMA = { gruesa: '#8a5a2e', fina: '#a8743f', ramita: '#c4955e', hoja: '#6fbf5a', mece: '#9c6a3a', luz: '#f2e6a0', copa: '#4f9a3e' };
-const ALTO_RAMA = { gruesa: 16, fina: 10, ramita: 7, mece: 12, luz: 14, copa: 30 };
+const RAMA = {
+	gruesa: { color: '#8a5a2e', alto: 7 },
+	fina: { color: '#a8743f', alto: 5 },
+	ramita: { color: '#c4955e', alto: 3 },
+	mece: { color: '#9c6a3a', alto: 5 },
+	luz: { color: '#f2e6a0', alto: 6 },
+	copa: { color: '#4f9a3e', alto: 14 },
+	hoja: { color: '#6fbf5a', alto: 6 },
+};
+const TRONCO = '#a0704a';
+const FOLLAJE = '#3e7a35';
+const PIEL = '#f6d7b8';
+const LAGRIMA = '#4fb8ec';
 
-const enPantalla = (e, y) => MUNDO.alto - (y - e.camara);
+const px = (u) => Math.round(u / U);
 
-function cielo(ctx, ancho, e) {
+function caja(ctx, x, y, ancho, alto, color) {
+	ctx.fillStyle = contorno;
+	ctx.fillRect(x, y, ancho, alto);
+	if (ancho > 2 && alto > 2) {
+		ctx.fillStyle = color;
+		ctx.fillRect(x + 1, y + 1, ancho - 2, alto - 2);
+	}
+}
+
+function cielo(ctx, v, e) {
 	const [arriba, abajo] = CIELOS[etapaDe(e ? metros(e) : 0).id];
-	const g = ctx.createLinearGradient(0, 0, 0, MUNDO.alto);
+	const g = ctx.createLinearGradient(0, 0, 0, v.alto);
 	g.addColorStop(0, arriba);
 	g.addColorStop(1, abajo);
 	ctx.fillStyle = g;
-	// Mucho más allá de los bordes: con la pantalla acostada la columna queda centrada y no se tiene que ver el corte
-	ctx.fillRect(-ancho * 4, -MUNDO.alto, ancho * 9, MUNDO.alto * 3);
-	if (e && etapaDe(metros(e)).id !== 'manana' && etapaDe(metros(e)).id !== 'tarde') {
-		ctx.fillStyle = 'rgba(255, 255, 255, .8)';
-		for (let i = 0; i < 40; i++) {
-			const x = ((i * 97) % (MUNDO.ancho + 200)) - 100;
-			const y = (((i * 61 + e.camara * 0.2) % MUNDO.alto) + MUNDO.alto) % MUNDO.alto;
-			ctx.fillRect(x, y, 2, 2);
+	ctx.fillRect(0, 0, v.ancho, v.alto);
+	return arriba;
+}
+
+// Los costados de la copa marcan hasta dónde se puede ir; con la pantalla acostada, más allá sigue el cielo
+function costados(ctx, v, camara) {
+	const salto = Math.round(camara / U / 2) % 8;
+	for (const x of [v.columna - 4, v.columna + ANCHO_COLUMNA]) {
+		ctx.fillStyle = FOLLAJE;
+		ctx.fillRect(x, 0, 4, v.alto);
+		for (let y = -8 + salto; y < v.alto; y += 8) ctx.fillRect(x + (x < v.columna ? -2 : 2), y, 4, 4);
+	}
+}
+
+function tronco(ctx, v, camara) {
+	const x = v.columna + ANCHO_COLUMNA / 2 - 12;
+	caja(ctx, x, -1, 24, v.alto + 2, TRONCO);
+	ctx.fillStyle = contorno;
+	const salto = Math.round(camara / U) % 24;
+	for (let y = v.alto + salto; y > -24; y -= 24) {
+		ctx.fillRect(x + 6, y - 10, 1, 6);
+		ctx.fillRect(x + 15, y - 22, 1, 7);
+	}
+}
+
+function ramas(ctx, v, e, abajo) {
+	for (const r of e.ramas) {
+		const { color, alto } = RAMA[r.tipo];
+		const y = abajo - px(r.y - e.camara) + Math.round(r.doblez * 2);
+		if (y < -20 || y > v.alto + 20) continue;
+		// Lo que se cae da vueltas: se angosta y se ensancha (rotar desarmaría los píxeles)
+		const ancho = Math.max(r.tipo === 'hoja' ? 6 : 2, Math.round(px(r.ancho) * (r.cae ? Math.abs(Math.cos(r.giro)) : 1)));
+		const x = v.columna + px(r.x) - Math.floor(ancho / 2);
+		if (r.tipo === 'hoja') {
+			caja(ctx, x + 2, y, ancho - 4, alto, color);
+			ctx.fillStyle = contorno;
+			ctx.fillRect(x, y + 2, ancho, alto - 4);
+			ctx.fillStyle = color;
+			ctx.fillRect(x + 1, y + 2, ancho - 2, alto - 4);
+			ctx.fillStyle = contorno;
+			ctx.fillRect(x + 3, y + Math.floor(alto / 2), ancho - 6, 1);
+		} else caja(ctx, x, y, ancho, r.piso ? v.alto : alto, color);
+		if (r.tipo === 'luz') {
+			ctx.fillStyle = '#ffffff';
+			ctx.fillRect(x + 2 + (Math.floor(e.t * 8) % Math.max(1, ancho - 5)), y + 2, 2, 1);
+		}
+		if (r.tipo === 'copa') {
+			ctx.fillStyle = oro;
+			ctx.fillRect(x + Math.floor(ancho / 2) - 3, y - 6, 6, 6);
 		}
 	}
 }
 
-function tronco(ctx, e) {
-	const desplazamiento = ((e ? e.camara : 0) % 80) - 80;
-	ctx.fillStyle = '#a0704a';
-	ctx.fillRect(MUNDO.ancho / 2 - 26, -10, 52, MUNDO.alto + 20);
-	ctx.strokeStyle = 'rgba(59, 42, 20, .35)';
-	ctx.lineWidth = 2;
-	for (let y = MUNDO.alto + desplazamiento; y > -80; y -= 80) {
-		ctx.beginPath();
-		ctx.moveTo(MUNDO.ancho / 2 - 14, y);
-		ctx.quadraticCurveTo(MUNDO.ancho / 2, y - 20, MUNDO.ancho / 2 + 12, y - 40);
-		ctx.stroke();
-	}
-}
-
-function ramas(ctx, e) {
-	ctx.lineWidth = 3;
-	ctx.strokeStyle = contorno;
-	for (const r of e.ramas) {
-		const y = enPantalla(e, r.y);
-		if (y < -40 || y > MUNDO.alto + 40) continue;
-		ctx.save();
-		ctx.translate(r.x, y + r.doblez * 5);
-		ctx.rotate(r.cae ? r.giro : 0);
-		ctx.fillStyle = COLOR_RAMA[r.tipo];
-		ctx.beginPath();
-		if (r.tipo === 'hoja') ctx.ellipse(0, 6, r.ancho / 2, 10, 0, 0, Math.PI * 2);
-		else ctx.roundRect(-r.ancho / 2, 0, r.ancho, r.piso ? 40 : ALTO_RAMA[r.tipo], 5);
-		ctx.fill();
-		ctx.stroke();
-		ctx.restore();
-	}
-}
-
-function personaje(ctx, e) {
+function personaje(ctx, v, e, abajo) {
 	if (e.invulnerable > 0 && Math.floor(e.t * 12) % 2 === 0) return;
-	const { ancho, alto } = PERSONAJE;
-	const y = enPantalla(e, e.y) - alto;
-	ctx.fillStyle = arcoirisRojo;
-	ctx.strokeStyle = contorno;
-	ctx.lineWidth = 3;
-	ctx.beginPath();
-	ctx.roundRect(e.x - ancho / 2, y, ancho, alto, 10);
-	ctx.fill();
-	ctx.stroke();
-	ctx.fillStyle = '#f6d7b8';
-	ctx.beginPath();
-	ctx.arc(e.x, y + 18, ancho * 0.32, 0, Math.PI * 2);
-	ctx.fill();
+	const ancho = px(PERSONAJE.ancho);
+	const alto = px(PERSONAJE.alto);
+	const x = v.columna + px(e.x) - Math.floor(ancho / 2);
+	const y = abajo - px(e.y - e.camara) - alto;
+	// Estirada al subir, achatada al caer
+	const estira = e.vy > 300 ? 1 : e.vy < -300 ? -1 : 0;
+	caja(ctx, x, y - estira, ancho, alto + estira, arcoirisRojo);
+	caja(ctx, x + 3, y + 4 - estira, ancho - 6, 9, PIEL);
 	ctx.fillStyle = contorno;
-	const ojos = e.triste > 0 ? 3 : 1;
-	ctx.fillRect(e.x - 6, y + 15 + ojos, 3, 3);
-	ctx.fillRect(e.x + 3, y + 15 + ojos, 3, 3);
+	const ojos = y + 7 - estira + (e.triste > 0 ? 2 : 0);
+	ctx.fillRect(x + 6, ojos, 1, 2);
+	ctx.fillRect(x + ancho - 7, ojos, 1, 2);
+	if (e.triste > 0) {
+		ctx.fillStyle = LAGRIMA;
+		ctx.fillRect(x + 6, ojos + 3 + (Math.floor(e.t * 6) % 3), 1, 2);
+	}
+	const mira = Math.sign(e.vx);
+	if (mira) {
+		ctx.fillStyle = PIEL;
+		ctx.fillRect(mira > 0 ? x + ancho - 1 : x - 2, y + 15, 3, 3);
+	}
 }
 
-export function dibujar(ctx, vista, e) {
-	cielo(ctx, vista.ancho, e);
-	tronco(ctx, e);
-	if (!e) return;
-	ramas(ctx, e);
-	personaje(ctx, e);
+/** Dibuja la partida (o solo el fondo, sin partida) y devuelve el color para el borde de afuera. */
+export function dibujar(ctx, v, e) {
+	const relleno = cielo(ctx, v, e);
+	const camara = e ? e.camara : 0;
+	costados(ctx, v, camara);
+	tronco(ctx, v, camara);
+	const abajo = v.alto;
+	if (!e) {
+		caja(ctx, v.columna - 2, abajo - 10, ANCHO_COLUMNA + 4, 12, RAMA.gruesa.color);
+		return relleno;
+	}
+	ramas(ctx, v, e, abajo);
+	personaje(ctx, v, e, abajo);
+	return relleno;
 }
-
