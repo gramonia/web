@@ -1,7 +1,7 @@
 // Subir al Árbol: une el modelo (reglas.js), el dibujo (dibujo.js) y la base común (../comun/).
 import { PASO, METRO, PERSONAJE, FISICA } from './config.js';
 import { nuevoEstado, avanzar, controlar, metros } from './reglas.js';
-import { dibujar } from './dibujo.js';
+import { dibujar, cargarSprites } from './dibujo.js';
 import { crearPixeles } from './pixeles.js';
 import { crearBucle, alOcultar } from '../comun/bucle.js';
 import { mostrar, llenarFin } from '../comun/pantallas.js';
@@ -46,7 +46,7 @@ const sonidos = {
 	fin: () => melodia([523, 440, 349, 262], 0.16, 'triangle', 0.2),
 };
 
-const juego = { estado: 'inicio', partida: null, aviso: null };
+const juego = { estado: 'cargando', partida: null, aviso: null, sprites: null, verCajas: false };
 
 function vidasHtml(v) {
 	return Array.from({ length: v.max }, (_, i) => `<span${i < v.quedan ? '' : ' class="vacia"'}>♥</span>`).join('');
@@ -157,8 +157,9 @@ const bucle = crearBucle({
 	activo: () => juego.estado !== 'pausa',
 	actualizar: paso,
 	dibujar() {
+		if (!juego.sprites) return;
 		const enJuego = juego.estado === 'jugando' || juego.estado === 'pausa' || juego.estado === 'fin';
-		pixeles.presentar(dibujar(pixeles.ctx, pixeles.vista, enJuego ? juego.partida : null));
+		pixeles.presentar(dibujar(pixeles.ctx, pixeles.vista, juego.sprites, enJuego ? juego.partida : null, { verCajas: juego.verCajas }));
 	},
 });
 
@@ -175,7 +176,7 @@ addEventListener('keydown', (e) => {
 		p.vy = FISICA.rebote;
 		p.apoyo = null;
 		p.camara = Math.max(p.camara, p.y - PERSONAJE.abajo);
-	}
+	} else if (DEBUG && e.code === 'KeyC') juego.verCajas = !juego.verCajas;
 });
 
 $('b-jugar').addEventListener('click', empezar);
@@ -190,5 +191,10 @@ $('b-sonido').addEventListener('click', () => {
 alOcultar(pausar);
 
 if (DEBUG) window.juego = juego;
-irAlInicio();
 bucle.arrancar();
+cargarSprites()
+	.then((sprites) => {
+		juego.sprites = sprites;
+		irAlInicio();
+	})
+	.catch(() => ($('p-cargando').querySelector('p').textContent = 'No se pudo cargar el juego. Probá recargar la página.'));

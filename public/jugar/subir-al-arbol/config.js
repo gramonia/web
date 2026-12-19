@@ -2,6 +2,7 @@
 // la altura crece hacia arriba y 20 unidades = 1 metro. En pantalla, 1 píxel del arte = 2 unidades (180 px de ancho).
 export const MUNDO = { ancho: 360, alto: 640, anchoMin: 360, anchoMax: 360 };
 export const METRO = 20;
+export const UNIDADES_POR_PIXEL = 2; // el arte va a 180 px de ancho
 export const COPA = 2500; // metros: quien llega, gana
 
 // Caja de Regina (24×32 px de arte). `abajo`: a cuántas unidades del borde inferior la sigue la cámara.
@@ -17,13 +18,26 @@ export const FISICA = { gravedad: 2600, rebote: 1100, gravedadEspacio: 0.7 };
 export const TIPOS = {
 	gruesa: { rebote: 1 },
 	fina: { rebote: 0.9 },
-	ramita: { rebote: 1, quiebra: true },
+	ramita: { rebote: 1, quiebra: true, quiebre: 0.15 }, // `quiebre`: lo que tarda en partirse antes de caer
 	hoja: { rebote: 0, aguante: 0.4, hundimiento: 25 },
 	mece: { rebote: 1, amplitud: 50, velocidad: 1.4 },
 	luz: { rebote: 1 },
 	copa: { rebote: 1 },
 };
-export const CAIDA = 1400; // aceleración de lo que se cae (ramitas quebradas y hojas sueltas)
+export const CAIDA = 1400;
+
+// Medidas del arte en píxeles, copiadas de img/ramas.json (un test avisa si dejan de coincidir). Las ramas que se
+// estiran son base + centros + punta, de `tramo` px cada una; en la base y en la punta solo se pisan 6 de los 16.
+export const PIEZAS = {
+	tramo: 16,
+	sinPisarEnPunta: 10,
+	tramosMin: 1,
+	tramosMax: 9,
+	ramita: { ancho: 32, pisableDesde: 0, pisableHasta: 30 },
+	hoja: { ancho: 24, pisableDesde: 3, pisableHasta: 23 },
+};
+// Solo para el dibujo (px): cuánto se hunde la gruesa y cuánto se curva la fina al pisarlas
+export const GOLPE = { hundimientoGruesa: 1, curvaturaFina: 2, dura: 0.25 }; // aceleración de lo que se cae (ramitas quebradas y hojas sueltas)
 
 // Regla de oro: el camino nunca separa dos ramas pisables más que el salto × `margenSalto`, ni más de costado
 // que lo que se alcanza moviéndose a `margenCostado` de la velocidad máxima.

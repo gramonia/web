@@ -1,8 +1,9 @@
 // Tests del modelo de Subir al Árbol (public/jugar/subir-al-arbol/reglas.js). No se testea el dibujo.
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { nuevoEstado, avanzar, controlar, metros, puntaje, etapaDe, alturaDeSalto, alcanceDeCostado } from '../public/jugar/subir-al-arbol/reglas.js';
-import { PASO, FISICA, METRO, COPA, PERSONAJE, CAMINO, TIPOS, VIDAS, PUNTAJE } from '../public/jugar/subir-al-arbol/config.js';
+import { nuevoEstado, avanzar, controlar, metros, puntaje, etapaDe, alturaDeSalto, alcanceDeCostado, medidas } from '../public/jugar/subir-al-arbol/reglas.js';
+import { PASO, FISICA, METRO, COPA, PERSONAJE, CAMINO, TIPOS, VIDAS, PUNTAJE, PIEZAS, UNIDADES_POR_PIXEL } from '../public/jugar/subir-al-arbol/config.js';
 
 // Juega hasta `segundos`; `decidir(estado, pasa)` devuelve -1, 0 o 1 (izquierda, quieta, derecha)
 function jugar(semilla, segundos, decidir = () => 0) {
@@ -107,24 +108,47 @@ test('sin vidas se termina la partida', () => {
 
 function caerSobre(tipo, y = 50) {
 	const e = nuevoEstado({ semilla: 5 });
-	const rama = { x: e.x, base: e.x, y, ancho: 80, tipo, cae: false, vy: 0, giro: 0, doblez: 0, fase: 0 };
+	const rama = { x: e.x, base: e.x, y, ancho: 80, tipo, cae: false, vy: 0, giro: 0, golpe: 0, fase: 0 };
 	e.ramas.push(rama);
 	e.y = y + 0.5;
 	e.vy = -100;
 	return { e, rama, pasa: avanzar(e, PASO) };
 }
 
-test('la ramita aguanta un rebote y se quiebra', () => {
-	const { rama, pasa } = caerSobre('ramita');
+test('la ramita aguanta un rebote, se parte y después cae', () => {
+	const { e, rama, pasa } = caerSobre('ramita', 600);
 	assert.equal(pasa.rebote, true);
 	assert.equal(pasa.quiebre, true);
 	assert.equal(rama.cae, true);
+	for (let t = 0; t < TIPOS.ramita.quiebre - 0.02; t += PASO) avanzar(e, PASO);
+	assert.equal(rama.y, 600);
+	for (let t = 0; t < 0.1; t += PASO) avanzar(e, PASO);
+	assert.ok(rama.y < 600);
+});
+
+test('las medidas de las ramas salen del arte (img/ramas.json)', () => {
+	const arte = JSON.parse(readFileSync(new URL('../public/jugar/subir-al-arbol/img/ramas.json', import.meta.url)));
+	const { tramo, sinPisarEnPunta } = PIEZAS;
+	assert.equal(arte.ramaGruesaCentro.w, tramo);
+	assert.deepEqual([arte.ramaGruesaCentro.pisableDesde, arte.ramaGruesaCentro.pisableHasta], [0, tramo]);
+	assert.equal(arte.ramaGruesaBase.pisableDesde, sinPisarEnPunta);
+	assert.equal(tramo - arte.ramaGruesaPunta.pisableHasta, sinPisarEnPunta);
+	assert.equal(tramo - arte.ramaFinaPunta.pisableHasta, sinPisarEnPunta);
+	for (const tipo of ['ramita', 'hoja']) {
+		const { ancho, pisableDesde, pisableHasta } = arte[`${tipo}1`];
+		assert.deepEqual(PIEZAS[tipo], { ancho: arte[`${tipo}1`].w, pisableDesde, pisableHasta }, tipo);
+		assert.equal(ancho, undefined);
+	}
+	const g = medidas('gruesa', 100);
+	assert.equal(g.visual, (g.tramos + 2) * tramo * UNIDADES_POR_PIXEL);
+	assert.equal(g.ancho, g.visual - 2 * sinPisarEnPunta * UNIDADES_POR_PIXEL);
+	assert.equal(medidas('hoja', 999).ancho, 40);
 });
 
 test('la fina rebota menos y se dobla', () => {
 	const { e, rama, pasa } = caerSobre('fina');
 	assert.equal(pasa.rebote, true);
-	assert.ok(rama.doblez > 0);
+	assert.ok(rama.golpe > 0);
 	assert.ok(alturaDeSalto('fina', 0) < alturaDeSalto('gruesa', 0));
 	assert.ok(e.vy < FISICA.rebote);
 });
