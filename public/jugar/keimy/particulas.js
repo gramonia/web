@@ -1,5 +1,6 @@
 import { PARTICULAS, COLORES_MUGRE } from './config.js';
 import { cuadroDe, imagen } from './imagenes.js';
+import { paleta } from '../comun/estetica.js';
 
 const movimientoReducido = matchMedia('(prefers-reduced-motion: reduce)');
 export const pocoMovimiento = () => movimientoReducido.matches;
@@ -135,7 +136,7 @@ export function dibujar(ctx) {
 				break;
 			}
 			case 'destellos':
-				ctx.fillStyle = p.color ?? '#fff6c4';
+				ctx.fillStyle = p.color ?? paleta().resaltado;
 				estrella(ctx, p.x, p.y, p.tam * (0.5 + f * 0.5));
 				break;
 			case 'hojas':

@@ -123,30 +123,24 @@ const miniatura = (url: string) => url.replace('f_auto,', 'w_640,c_limit,f_webp,
 		width: 46px;
 		height: 46px;
 		border-radius: 50%;
-		border: 3px solid var(--contorno);
+		border: 3px solid var(--borde);
 		background: var(--oro);
 		color: var(--contorno);
 		font: 800 28px/1 'Nunito', system-ui, sans-serif;
-		box-shadow: 0 4px 0 var(--contorno);
+		box-shadow: 0 4px 0 var(--borde);
 		cursor: pointer;
 	}
 
 	.flecha:active {
 		transform: translateY(3px);
-		box-shadow: 0 1px 0 var(--contorno);
+		box-shadow: 0 1px 0 var(--borde);
 	}
 
 	.flecha:disabled {
 		opacity: 0.4;
 		cursor: default;
 		transform: none;
-		box-shadow: 0 4px 0 var(--contorno);
-	}
-
-	.flecha:focus-visible,
-	.pista:focus-visible {
-		outline: 3px solid var(--oro);
-		outline-offset: 3px;
+		box-shadow: 0 4px 0 var(--borde);
 	}
 
 	.pista {
@@ -198,15 +192,15 @@ const miniatura = (url: string) => url.replace('f_auto,', 'w_640,c_limit,f_webp,
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
-		border: 3px solid var(--contorno);
+		border: 3px solid var(--borde);
 		border-radius: var(--borde-dibujo);
 		background: var(--tarjeta);
-		box-shadow: 0 6px 0 var(--contorno);
+		box-shadow: 0 6px 0 var(--borde);
 	}
 
 	.imagen {
 		display: block;
-		border-bottom: 3px solid var(--contorno);
+		border-bottom: 3px solid var(--borde);
 	}
 
 	.imagen img {

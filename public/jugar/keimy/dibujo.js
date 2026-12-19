@@ -552,7 +552,7 @@ function fondoDibujado(ctx, nombre, ancho, alto, t) {
 export function fondoTaller(ctx, ancho, alto, t = 0) {
 	if (fondoDibujado(ctx, 'taller', ancho, alto, t)) return;
 	const g = ctx.createLinearGradient(0, 0, 0, alto);
-	g.addColorStop(0, '#f6eee2');
+	g.addColorStop(0, paleta().crema);
 	g.addColorStop(1, '#e9dcc8');
 	ctx.fillStyle = g;
 	ctx.fillRect(0, 0, ancho, alto);

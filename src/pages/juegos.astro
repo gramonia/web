@@ -189,10 +189,10 @@ const sinonimos = {
 		display: block;
 		margin: 16px 0 8px;
 		padding: 16px;
-		border: 3px solid var(--contorno);
+		border: 3px solid var(--borde);
 		border-radius: var(--borde-dibujo);
 		background: var(--tarjeta);
-		box-shadow: 0 4px 0 var(--contorno);
+		box-shadow: 0 4px 0 var(--borde);
 	}
 
 	.buscador[hidden],
@@ -213,17 +213,12 @@ const sinonimos = {
 		width: 100%;
 		min-height: 48px;
 		padding: 8px 16px;
-		border: 3px solid var(--contorno);
+		border: 3px solid var(--borde);
 		border-radius: var(--borde-boton);
 		background: var(--papel);
 		color: var(--tinta);
 		font: inherit;
 		font-weight: 700;
-	}
-
-	#buscar:focus-visible {
-		outline: 3px solid var(--oro);
-		outline-offset: 2px;
 	}
 
 	.chips,
@@ -239,7 +234,7 @@ const sinonimos = {
 		align-items: center;
 		min-height: 40px;
 		padding: 4px 14px;
-		border: 2px solid var(--contorno);
+		border: 2px solid var(--borde);
 		border-radius: var(--borde-boton);
 		background: var(--tarjeta);
 		color: var(--tinta);
@@ -261,12 +256,6 @@ const sinonimos = {
 		border-style: solid;
 	}
 
-	.chip:focus-visible,
-	.limpiar:focus-visible {
-		outline: 3px solid var(--oro);
-		outline-offset: 2px;
-	}
-
 	.a-la-izquierda {
 		text-align: left;
 	}
@@ -282,11 +271,6 @@ const sinonimos = {
 		font-weight: 800;
 		color: var(--lila);
 		cursor: pointer;
-	}
-
-	.mas summary:focus-visible {
-		outline: 3px solid var(--oro);
-		outline-offset: 2px;
 	}
 
 	.mas .chips {

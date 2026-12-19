@@ -99,6 +99,7 @@ const imagenAbsoluta = new URL(imagen.ruta, Astro.site).href;
 
 <style>
 	.barra {
+		--foco: var(--oro);
 		position: sticky;
 		top: 0;
 		z-index: 5;
@@ -167,14 +168,15 @@ const imagenAbsoluta = new URL(imagen.ruta, Astro.site).href;
 	nav a[aria-current='page'] {
 		background: #fff;
 		color: var(--contorno);
-		box-shadow: inset 0 0 0 2px var(--contorno);
+		box-shadow: inset 0 0 0 2px var(--borde);
 	}
 
 	.pie {
+		--foco: var(--oro);
 		position: relative;
 		overflow: hidden;
 		background: var(--contorno);
-		color: #f6ecdc;
+		color: var(--crema);
 		padding: 48px clamp(16px, 4vw, 40px) 10px;
 		font-size: 13px;
 		line-height: 1.4;

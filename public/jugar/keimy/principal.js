@@ -346,7 +346,7 @@ function mostrarReluciente(festejar = true) {
 	const o = objetoActual();
 	for (let i = 0; i < 14; i++) {
 		const p = desdeObjeto(T, Math.random() * o.ancho, Math.random() * o.alto);
-		particulas.soltar('destellos', p.x, p.y, 2, i % 2 ? '#fff6c4' : '#ffffff');
+		particulas.soltar('destellos', p.x, p.y, 2, i % 2 ? paleta().resaltado : '#ffffff');
 	}
 }
 
@@ -1249,7 +1249,7 @@ function dibujarBandeja(objeto, estado) {
 		}
 		const enMano = juego.arrastre?.pieza === cas.pieza.id && juego.arrastre.movido && !juego.suelta;
 		if (enMano && cas.cantidad === 1) continue;
-		ctx.fillStyle = juego.suelta === cas.pieza.id ? '#fff3c4' : '#fffaf2';
+		ctx.fillStyle = juego.suelta === cas.pieza.id ? paleta().resaltado : '#fffaf2';
 		ctx.lineWidth = 2;
 		ctx.beginPath();
 		ctx.roundRect(cas.x, cas.y, cas.ancho, cas.alto, 10);
@@ -1464,7 +1464,7 @@ function dibujarInicio(A) {
 	ctx.rect(puerta.x, puerta.y, puerta.ancho, puerta.alto);
 	ctx.clip();
 	if (!dibujo.adentroPorLaPuerta(ctx, puerta)) {
-		ctx.fillStyle = '#f6eee2';
+		ctx.fillStyle = paleta().crema;
 		ctx.fillRect(puerta.x, puerta.y, puerta.ancho, puerta.alto);
 		ctx.fillStyle = '#c99a6b';
 		ctx.fillRect(puerta.x, piso - 40, puerta.ancho, 40);

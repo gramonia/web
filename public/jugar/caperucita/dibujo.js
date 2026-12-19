@@ -286,7 +286,7 @@ export function crearDibujo(ctx, recursos) {
 				const img = recursos.objetos.pluma.img;
 				ctx.save();
 				ctx.globalAlpha = 0.5 + Math.sin(t * 4) * 0.2;
-				ctx.fillStyle = '#fff6c8';
+				ctx.fillStyle = paleta().resaltado;
 				ctx.beginPath();
 				ctx.arc(x, y, 40, 0, Math.PI * 2);
 				ctx.fill();

@@ -11,6 +11,8 @@ description: Juegos web de Gramonia instalables y sin internet: manifest.webmani
 - `sw.js` del juego (en su carpeta, para que el scope sea `/jugar/<slug>/`): define `VERSION` y `ARCHIVOS`, hace `importScripts('../comun/sw-base.js')` y `servirJuego({ prefijo: '<slug>-', version: VERSION, archivos: ARCHIVOS })`. Copiar el de Caperucita.
 - `comun/sin-conexion.js` recarga con una versión nueva solo si se ve `#p-inicio` o `#p-cargando`, nunca en medio de una partida.
 
+- Colores del manifest: el manifest no lee CSS, así que van en hex y tienen que coincidir con `comun/tokens.css`. Caperucita: `background_color` = `--fondo-juego` y `theme_color` = `--lila`. Keimy: `--crema` y `--arcoiris-celeste`.
+
 ## La versión la pone el build
 `scripts/pwa-juegos.mjs` (integración de Astro) completa `VERSION` y `ARCHIVOS` del `sw.js` de cada juego de su lista `JUEGOS` (`{ nombre, carpeta, deAfuera, recursos }`) con un hash del contenido. **No se toca a mano.** Un juego instalable nuevo se suma a esa lista. `deAfuera`: todo lo que usa fuera de su carpeta (`jugar/comun`, sprites de `public/img/…`, fuentes); si falta, ese archivo no anda sin conexión. `recursos`: carpetas opcionales de dibujos/sonidos; el build escribe `recursos.json` con los que existen (ver `keimy/recursos.js`). En `npm run dev`, `VERSION = 'dev'` y no se guarda nada.
 

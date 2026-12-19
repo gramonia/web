@@ -19,7 +19,7 @@ body {
 main { flex: 1; display: flex; flex-direction: column; }
 img { max-width: 100%; height: auto; display: block; }
 a { color: inherit; }
-a:focus-visible { outline: 3px solid var(--oro); outline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--foco); outline-offset: 3px; }
 h1, h2, h3, .marca, .titulo { font-family: var(--letra-titulo); font-weight: normal; letter-spacing: .5px; }
 p { margin: 8px 0; }
 
@@ -38,8 +38,8 @@ main p, main figcaption { text-align: justify; hyphens: auto; -webkit-hyphens: a
 	color: var(--contorno);
 	font-weight: 800;
 	text-decoration: none;
-	border: 3px solid var(--contorno);
-	box-shadow: 0 4px 0 var(--contorno);
+	border: 3px solid var(--borde);
+	box-shadow: 0 4px 0 var(--borde);
 }
 .boton { transition: transform .15s; }
 .boton:hover { transform: translateY(-2px) rotate(-1.5deg); }

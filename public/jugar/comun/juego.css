@@ -20,13 +20,14 @@ html, body {
 	-webkit-tap-highlight-color: transparent;
 }
 
-#juego { position: fixed; inset: 0; }
+/* Contenedor: los títulos se miden con su ancho (cqi), así un juego en columna angosta no los agranda */
+#juego { position: fixed; inset: 0; container-type: inline-size; }
 #lienzo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 /* .boton y otros usan display: sin esto, el atributo hidden perdería */
 [hidden] { display: none !important; }
 
-h1, h2 {
+h1, h2, .titulo-chico {
 	font-family: var(--letra-titulo);
 	font-weight: normal;
 	letter-spacing: .5px;
@@ -36,8 +37,8 @@ h1, h2 {
 	margin: 0;
 	line-height: 1.05;
 }
-h1 { font-size: clamp(28px, 6vw, 46px); }
-h2 { font-size: clamp(26px, 5vw, 40px); }
+h1 { font-size: clamp(28px, 6vw, 46px); font-size: clamp(28px, 6cqi, 46px); }
+h2 { font-size: clamp(26px, 5vw, 40px); font-size: clamp(26px, 5cqi, 40px); }
 
 /* HUD: arriba, sin tapar los toques salvo en sus botones */
 #hud {
@@ -85,7 +86,7 @@ h2 { font-size: clamp(26px, 5vw, 40px); }
 	cursor: pointer;
 }
 .redondo:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--contorno); }
-.redondo:focus-visible, .boton:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
 
 .pantalla {
 	position: absolute;
@@ -94,8 +95,9 @@ h2 { font-size: clamp(26px, 5vw, 40px); }
 	place-items: center;
 	padding: 16px;
 	background: rgba(59, 42, 20, .35);
+	background: color-mix(in srgb, var(--contorno) 35%, transparent);
 }
-#p-inicio { background: rgba(138, 92, 181, .25); }
+.pantalla:where(#p-inicio) { background: rgba(138, 92, 181, .25); background: color-mix(in srgb, var(--lila) 25%, transparent); }
 .cartel {
 	width: min(560px, 100%);
 	max-height: 100%;
@@ -177,7 +179,6 @@ h2 { font-size: clamp(26px, 5vw, 40px); }
 	font: 800 17px/1.1 var(--letra-texto);
 	cursor: pointer;
 }
-.apodo-campos input:focus-visible { outline: 3px solid var(--lila); outline-offset: 2px; }
 .apodo-campos { align-items: flex-end; }
 .apodo-texto { flex: 1 1 200px; max-width: 280px; }
 .apodo-texto input { width: 100%; cursor: text; -webkit-user-select: text; user-select: text; }
@@ -208,8 +209,8 @@ h2 { font-size: clamp(26px, 5vw, 40px); }
 .ranking-tabla td { padding: 4px 8px; border-top: 1.5px solid #eadff3; text-align: left; vertical-align: middle; }
 .ranking-tabla td:first-child, .ranking-tabla th:first-child { width: 2.5em; text-align: center; font-family: var(--letra-titulo); }
 .ranking-tabla td:last-child, .ranking-tabla th:last-child { text-align: right; font-family: var(--letra-titulo); font-size: 18px; }
-.ranking-tabla tr:nth-child(1) td:first-child { color: #c8960c; }
-.ranking-tabla tr.resaltada td { background: #fff3c4; }
+.ranking-tabla tr:nth-child(1) td:first-child { color: var(--oro-oscuro); }
+.ranking-tabla tr.resaltada td { background: var(--resaltado); }
 .caperuza-icono { display: inline-flex; vertical-align: middle; }
 .caperuza-icono svg { display: block; }
 .dia-ranking { margin-left: 6px; font-size: 13px; white-space: nowrap; }
@@ -228,7 +229,8 @@ h2 { font-size: clamp(26px, 5vw, 40px); }
 }
 
 @keyframes latido { 50% { transform: scale(1.08); } }
-@keyframes entra { from { transform: scale(.6); opacity: 0; } }
+/* --tx: los avisos centrados con translateX(-50%) entran desde su lugar */
+@keyframes entra { from { transform: translateX(var(--tx, 0)) scale(.6); opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
 	*, *::before, *::after { animation: none !important; }

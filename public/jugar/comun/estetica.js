@@ -2,7 +2,7 @@
 // Requiere que la hoja de estilos del juego (que importa tokens.css) ya esté cargada: los módulos corren después.
 
 export const COLORES = [
-	'contorno', 'fuego', 'oro', 'lila', 'fondo-juego', 'crema', 'error',
+	'contorno', 'fuego', 'oro', 'lila', 'fondo-juego', 'crema', 'resaltado', 'oro-oscuro', 'error',
 	'papel', 'pasto', 'tinta', 'suave', 'tarjeta', 'lila-oscuro',
 	'arcoiris-rojo', 'arcoiris-naranja', 'arcoiris-amarillo', 'arcoiris-verde',
 	'arcoiris-celeste', 'arcoiris-azul', 'arcoiris-violeta',
