@@ -4,7 +4,7 @@
 // La versión es un hash del contenido de esos archivos: si cambia cualquiera (js, css, imágenes, música),
 // cambia sw.js, el navegador lo nota en la próxima visita y baja la versión nueva. No hay que subirla a mano.
 import { createHash } from 'node:crypto';
-import { readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -46,7 +46,6 @@ async function escribirRecursos(dist, carpeta, recursos) {
 	const base = join(dist, carpeta);
 	const existentes = (await Promise.all(recursos.map((r) => archivos(base, r).catch(() => []))))
 		.flat()
-		.filter((r) => !r.endsWith('README.md'))
 		.sort();
 	await writeFile(join(base, 'recursos.json'), JSON.stringify(existentes));
 	return existentes.length;
@@ -54,8 +53,8 @@ async function escribirRecursos(dist, carpeta, recursos) {
 
 export async function completarServiceWorker(dist, { carpeta, deAfuera, recursos = [] }) {
 	if (recursos.length) await escribirRecursos(dist, carpeta, recursos);
-	// El propio sw.js no se guarda, los íconos solo los usa el sistema al instalar y los README son para quien dibuja
-	const fuera = (r) => r === `${carpeta}/sw.js` || r.startsWith(`${carpeta}/iconos/`) || r.endsWith('README.md');
+	// El propio sw.js no se guarda y los íconos solo los usa el sistema al instalar
+	const fuera = (r) => r === `${carpeta}/sw.js` || r.startsWith(`${carpeta}/iconos/`);
 	const lista = (await Promise.all([carpeta, ...deAfuera].map((r) => archivos(dist, r))))
 		.flat()
 		.filter((r) => !fuera(r))
@@ -76,11 +75,20 @@ export async function completarServiceWorker(dist, { carpeta, deAfuera, recursos
 	return { version, urls };
 }
 
+// Los .md de public/jugar/ (CLAUDE.md, README de dibujos y sonidos) son para quien trabaja en el repo: no se publican
+export async function sacarNotas(dist) {
+	const notas = (await archivos(dist, 'jugar')).filter((r) => r.endsWith('.md'));
+	await Promise.all(notas.map((r) => rm(join(dist, r))));
+	return notas.length;
+}
+
 export default function pwaJuegos() {
 	return {
 		name: 'pwa-juegos',
 		hooks: {
 			'astro:build:done': async ({ dir, logger }) => {
+				const notas = await sacarNotas(fileURLToPath(dir));
+				logger.info(`${notas} notas .md sacadas de jugar/`);
 				for (const juego of JUEGOS) {
 					const { version, urls } = await completarServiceWorker(fileURLToPath(dir), juego);
 					logger.info(`sw.js del juego ${juego.nombre}: versión ${version}, ${urls.length} archivos`);
