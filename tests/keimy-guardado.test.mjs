@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { migrar, deserializar, serializar } from '../public/jugar/keimy/guardado.js';
-import { nuevaPartida, nuevoEncargo, empezarLimpieza, VERSION } from '../public/jugar/keimy/partida.js';
+import { nuevaPartida, empezarLimpieza, VERSION } from '../public/jugar/keimy/partida.js';
 import { sacar } from '../public/jugar/keimy/piezas.js';
 import { objetoPorId } from '../public/jugar/keimy/catalogo.js';
 import { nuevaLimpieza } from '../public/jugar/keimy/limpieza.js';
@@ -110,9 +110,15 @@ test('arreglos guardados que no existen o con pasos de más se corrigen', () => 
 	assert.equal(p.pendientes.length, 3);
 });
 
+function encargoDelTeclado(p) {
+	const o = objetoPorId('teclado');
+	p.encargo = { objeto: o.id, cliente: o.cliente, fase: 'llega', perfume: false, limpieza: nuevaLimpieza(o) };
+	return p.encargo;
+}
+
 test('guardar y abrir da la misma partida, con el encargo a medio limpiar', () => {
 	const p = nuevaPartida(77);
-	const e = nuevoEncargo(p);
+	const e = encargoDelTeclado(p);
 	empezarLimpieza(p);
 	sacar(e.limpieza, objetoPorId(e.objeto), 'tecla1_1');
 	e.limpieza.piezas.carcasa.manchas.migas[0] = 1;
@@ -158,10 +164,22 @@ test('si la cuenta por color no coincide con el total, manda el total', () => {
 
 test('un encargo cuyo objeto cambió en el catálogo vuelve a empezar sucio', () => {
 	const p = nuevaPartida(1);
-	const e = nuevoEncargo(p);
+	const e = encargoDelTeclado(p);
 	empezarLimpieza(p);
 	e.limpieza.piezas.carcasa.manchas.migas = [0];
 	const abierta = deserializar(serializar(p));
 	assert.equal(abierta.encargo.fase, 'llega');
 	assert.ok(abierta.encargo.limpieza.piezas.carcasa.manchas.migas.length > 1);
+});
+
+test('el teléfono antiguo guardado a medio arreglar vuelve con sus pedazos puestos, sin repetidos ni inventados', () => {
+	const p = nuevaPartida(2);
+	const objeto = objetoPorId('telefonoAntiguo');
+	p.encargo = { objeto: objeto.id, cliente: objeto.cliente, fase: 'limpiando', perfume: false, limpieza: nuevaLimpieza(objeto) };
+	p.encargo.limpieza.piezas.carcasa.arreglos[0] = { id: 'carcasaRota', paso: 0, avance: 1, puestos: [1] };
+	p.encargo.limpieza.piezas.disco.arreglos[0] = { id: 'discoRota', paso: 0, avance: 9, puestos: [0, 0, 7, 'x'] };
+	const e = deserializar(serializar(p)).encargo.limpieza;
+	assert.deepEqual(e.piezas.carcasa.arreglos, [{ id: 'carcasaRota', paso: 0, avance: 1, puestos: [1] }]);
+	assert.deepEqual(e.piezas.disco.arreglos, [{ id: 'discoRota', paso: 0, avance: 1, puestos: [0] }]);
+	assert.deepEqual(e.piezas.cable.arreglos, [{ id: 'cableRota', paso: 0, avance: 0, puestos: [] }]);
 });

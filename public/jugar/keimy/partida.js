@@ -68,18 +68,15 @@ const elegir = (partida, lista) => lista[Math.floor(azar(partida) * lista.length
 
 const terminable = (partida, e) => sePuedeTerminar(partida, objetoPorId(e.objeto), e.limpieza);
 
-// Primero, algo nuevo que ya se puede terminar. Si no hay, y lo guardado se puede terminar, un objeto nuevo que pide
-// algo de la tienda (así se ve para qué sirve comprar). Si no, se repite alguno de los que se pueden terminar.
-// Con los lugares para guardar llenos no llega nada que no se pueda terminar: null.
-export function elegirObjeto(partida) {
+// El cliente llega al azar entre todo lo que se puede terminar con lo que hay o con algo que venden los enanitos.
+// `salvo`: a los que Keimy les acaba de pedir perdón, que no vuelven enseguida. Si ya no queda otro, llega algo que se
+// pueda terminar ahora (siempre hay: el teclado sale con las herramientas iniciales).
+export function elegirObjeto(partida, salvo = []) {
 	const esperando = new Set(partida.pendientes.map((e) => e.objeto));
 	const posibles = jugables(partida).filter((o) => !esperando.has(o.id) && alcanzable(partida, o));
+	const otros = posibles.filter((o) => !salvo.includes(o.id));
 	const terminables = posibles.filter((o) => sePuedeTerminar(partida, o));
-	const nuevos = (lista) => lista.filter((o) => !enEstanteria(partida, o.id));
-	const hayLugar = partida.pendientes.length < MAX_PENDIENTES;
-	const imposiblesEsperando = partida.pendientes.some((e) => !terminable(partida, e));
-	const listas = [nuevos(terminables), hayLugar && !imposiblesEsperando ? nuevos(posibles) : [], terminables, hayLugar ? posibles : []];
-	for (const lista of listas) if (lista.length) return elegir(partida, lista);
+	for (const lista of [otros, terminables]) if (lista.length) return elegir(partida, lista);
 	return null;
 }
 
@@ -120,18 +117,37 @@ function retomar(partida, i) {
 }
 
 // Un encargo guardado vuelve primero apenas se tiene lo que le faltaba (ya empezado: directo al taller), pero no
-// antes de atender a otro cliente: guardar para después no lo trae de vuelta enseguida. Si no llega nada que se
-// pueda terminar, vuelve igual: siempre hay algo para hacer.
-export function nuevoEncargo(partida) {
+// antes de atender a otro cliente: guardar para después no lo trae de vuelta enseguida. Si no, llega un cliente al azar
+// (ver elegirObjeto); si no queda ninguno, vuelve lo guardado igual: siempre hay algo para hacer.
+export function nuevoEncargo(partida, salvo = []) {
 	const listo = partida.pendientes.findIndex((e) => partida.atendidos > e.apartado && terminable(partida, e));
 	if (listo >= 0) return retomar(partida, listo);
-	const objeto = elegirObjeto(partida);
-	if (!objeto || (!sePuedeTerminar(partida, objeto) && partida.pendientes.length >= MAX_PENDIENTES)) {
+	const objeto = elegirObjeto(partida, salvo);
+	if (!objeto) {
+		if (!partida.pendientes.length) return null;
 		const cualquiera = partida.pendientes.findIndex((e) => terminable(partida, e));
-		if (cualquiera >= 0) return retomar(partida, cualquiera);
+		return retomar(partida, Math.max(0, cualquiera));
 	}
 	partida.encargo = { objeto: objeto.id, cliente: objeto.cliente, fase: 'llega', perfume: false, limpieza: nuevaLimpieza(objeto) };
 	return partida.encargo;
+}
+
+// Lo que le falta a Keimy para terminar el encargo que llega: por cada cosa, lo más barato de la tienda que sirve
+export function faltaParaEncargo(partida) {
+	const e = partida.encargo;
+	if (!e) return [];
+	return necesidades(partida, objetoPorId(e.objeto), e.limpieza).map((n) => {
+		const p = PRODUCTOS.filter((x) => n.opciones.includes(x.id) && aLaVenta(partida, x.id)).sort((a, b) => a.precio - b.precio)[0];
+		return { id: p.id, nombre: nombreDeProducto(p), precio: p.precio };
+	});
+}
+
+// Si a Keimy le falta algo, pide perdón y el cliente se va con su objeto (no queda guardado). Devuelve el objeto
+export function disculparse(partida) {
+	const e = partida.encargo;
+	if (e?.fase !== 'llega' || terminable(partida, e)) return null;
+	partida.encargo = null;
+	return e.objeto;
 }
 
 export const puedeApartar = (partida) => partida.encargo?.fase === 'limpiando' && partida.pendientes.length < MAX_PENDIENTES;

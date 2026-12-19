@@ -8,8 +8,9 @@ import { imagen } from './imagenes.js';
 import { trazarForma } from './dibujo.js';
 import { caja } from './formas.js';
 
-// Estas no usan el dibujo de mugre de la pieza: el desteñido es la tela lavada en gris y lo mojado, gotas
-const SIN_DIBUJO = ['destenido', 'mojado'];
+// Estas no usan el dibujo de mugre de la pieza: el desteñido es la tela lavada en gris; lo mojado, gotas, y lo opaco,
+// un velo
+const SIN_DIBUJO = ['destenido', 'mojado', 'opaco'];
 
 const RESOLUCION = 3;
 const capas = new Map(); // `${objeto}/${pieza}` → { lienzo, sucio }
@@ -48,6 +49,20 @@ function textura(mugre) {
 	c.strokeStyle = grano;
 	if (mugre === 'destenido') {
 		// Gris liso: tapa el color de la tela y donde se limpia vuelve el rojo
+	} else if (mugre === 'opaco') {
+		c.clearRect(0, 0, 96, 96);
+		c.fillStyle = base;
+		c.globalAlpha = 0.55;
+		c.fillRect(0, 0, 96, 96);
+		c.globalAlpha = 0.5;
+		c.lineWidth = 3;
+		for (let i = 0; i < 6; i++) {
+			const y = r() * 96;
+			c.beginPath();
+			c.moveTo(0, y);
+			c.lineTo(96, y + (r() - 0.5) * 30);
+			c.stroke();
+		}
 	} else if (mugre === 'mojado') {
 		c.fillStyle = 'rgba(255,255,255,0)';
 		c.clearRect(0, 0, 96, 96);

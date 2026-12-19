@@ -19,7 +19,13 @@ function arreglosValidos(pieza, guardados, version) {
 		.filter((a) => esObjeto(a) && pieza.arreglos?.some((d) => d.id === a.id))
 		.map((a) => {
 			const def = pieza.arreglos.find((d) => d.id === a.id);
-			return { id: a.id, paso: Math.min(natural(a.paso), PASOS[def.tipo].length - 1), avance: Number.isFinite(a.avance) && a.avance > 0 ? a.avance : 0 };
+			const valido = { id: a.id, paso: Math.min(natural(a.paso), PASOS[def.tipo].length - 1), avance: Number.isFinite(a.avance) && a.avance > 0 ? a.avance : 0 };
+			// Con la pinza, los pedazos ya puestos (sin repetir) y el avance que sale de ellos
+			if (def.pedazos) {
+				valido.puestos = Array.isArray(a.puestos) ? [...new Set(a.puestos.filter((n) => Number.isInteger(n) && n >= 0 && n < def.pedazos.length))] : [];
+				valido.avance = valido.puestos.length;
+			}
+			return valido;
 		});
 }
 

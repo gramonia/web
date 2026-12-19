@@ -44,9 +44,9 @@ test('lo de la etapa siguiente va con candado hasta comprar la ampliación', () 
 	assert.equal(vidriera(p).find((x) => x.id === 'manguera').estado, 'candado');
 });
 
-test('el destornillador y el pegamento se venden; la lija sigue oculta', () => {
+test('el destornillador, el pegamento y la pinza se venden; la lija sigue oculta', () => {
 	const p = conPiedras(100);
-	assert.deepEqual(vidriera(p).filter((x) => x.tipo === 'arreglo').map((x) => [x.id, x.precio]), [['destornillador', 20], ['pegamento', 15]]);
+	assert.deepEqual(vidriera(p).filter((x) => x.tipo === 'arreglo').map((x) => [x.id, x.precio]), [['destornillador', 20], ['pegamento', 15], ['pinza', 10]]);
 	assert.equal(comprar(p, 'lijaPinturas').ok, false);
 	assert.ok(comprar(p, 'destornillador').ok);
 	assert.ok(p.herramientas.includes('destornillador'));

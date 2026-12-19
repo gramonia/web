@@ -7,22 +7,29 @@
 // Pieza: `forma`, `color`, `estilo` (detalles del dibujo provisorio), `quitable`, `debajoDe` (otra pieza que la tapa:
 // no se ve ni se alcanza hasta sacar esa) y `manchas`. Otros nombres de dibujo: `imagen` y `imagenMugre` (del lienzo
 // entero) o `dibujo` (solo la pieza, estirada por el medio). Las piezas con el mismo `grupo` son intercambiables.
-// `sonido`: el que hace al encastrar y al apretarla con el dedo (si no, `clic` al encastrar). `empiezaSuelta`: arranca
+// `sonido`: el que hace al encastrar y al apretarla con el dedo (si no, `clic` al encastrar); `sonidoPoner`, si al
+// encastrar suena otro. Objeto: `sonidoSacar`, el de sacar una pieza (si no, `pop`). `empiezaSuelta`: arranca
 // en la bandeja (la pila de platos, la bailarina despegada). `tela`: el tipo de tela (ver TELAS en config.js).
 // `etiqueta`: el nombre que se escribe sobre la figura provisoria mientras no hay dibujo.
 // Pieza rota: `rota: true` y sus `arreglos` (ver arreglos.js): { id, tipo, herramienta, repuesto, vueltas, segundos,
 // largo, zona }. Su dibujo roto es `<dibujos>_<pieza>_rota.webp`.
 // Mancha: `mugre` (ver MUGRES en config.js), `forma` y, si hace falta, `capas`, `debajoDe`, `alFinal` (aparece cuando
-// el resto de la pieza está limpio: lo mojado) e `intensidad` (de 0 a 1: qué tan tapada se ve la pieza con la mugre entera).
+// el resto de la pieza está limpio: lo opaco de la vajilla) e `intensidad` (de 0 a 1: qué tan tapada se ve la pieza con la mugre entera).
 //
 // `dibujo` y `dibujoMugre` (solo la pieza, recortada) con `dibujoEntero` se dibujan enteros en la caja de la pieza.
+// `sobre`: la pieza va encima de otra (el disco sobre la carcasa): entra después y sale antes que esa.
+// `dibujoSuelta` y `cajaSuelta`: cómo se ve fuera del objeto (en la bandeja y de cerca), si no es igual que armada.
+// Objeto: `entero` (un dibujo del objeto armado, y `<entero>_rota`: se ve ese mientras están todas las piezas puestas),
+// `limpiarAntes` (se desarma recién limpio), `armarArreglado` (cada pieza vuelve a su lugar recién arreglada) y
+// `avisos` (los textos de la vajilla: ver platos).
 //
 // Formas: { tipo: 'rect', x, y, ancho, alto, radio }, { tipo: 'elipse', x, y, rx, ry } (x, y = centro),
 // { tipo: 'marco', x, y, ancho, alto, radio, borde } (un rectángulo con hueco) y { tipo: 'puntos', puntos: [[x, y, r]…] }.
 
 import { MIGAS_TECLADO } from './teclado-migas.js';
 import { VAJILLA } from './vajilla-manchas.js';
-import { caja } from './formas.js';
+import { TELEFONO_ANTIGUO } from './telefono-antiguo.js';
+import { caja, centro } from './formas.js';
 
 export const CLIENTES = {
 	kiribiki: { nombre: 'Kiribiki', imagen: '/img/personajes/kiribiki.webp', color: '#f6c90e' },
@@ -47,15 +54,18 @@ const puntos = (...lista) => ({ tipo: 'puntos', puntos: lista });
 // Teclas del teclado de Kiribiki, alineadas a mano con los huecos de img/objetos/teclado.webp. Por fila: la altura
 // del centro de los huecos, el tipo de cada casilla (una letra de TIPOS_DE_TECLA) y el centro x de cada una.
 // Las teclas del mismo tipo son intercambiables: cualquiera entra en cualquier hueco de su tipo.
+// `sonido`: el clic de cada tipo al apretarla con el dedo
 const TIPOS_DE_TECLA = {
-	b: { dibujo: 'tecla_chica_blanca', ancho: 16, color: '#f7ecd6' },
-	c: { dibujo: 'tecla_chica_color', ancho: 16, color: '#ec9f7e' },
-	m: { dibujo: 'tecla_chica_morada', ancho: 16, color: '#a9bfcf' },
-	a: { dibujo: 'tecla_chica_amarilla', ancho: 16, color: '#f3d27a' },
-	M: { dibujo: 'tecla_media', ancho: 32, color: '#f7ecd6' },
-	R: { dibujo: 'tecla_media_rosada', ancho: 32, color: '#eeaaa0' },
-	L: { dibujo: 'tecla_larga', ancho: 98, color: '#f7ecd6' },
+	b: { dibujo: 'tecla_chica_blanca', ancho: 16, color: '#f7ecd6', sonido: 'tecla_chica' },
+	c: { dibujo: 'tecla_chica_color', ancho: 16, color: '#ec9f7e', sonido: 'tecla_chica' },
+	m: { dibujo: 'tecla_chica_morada', ancho: 16, color: '#a9bfcf', sonido: 'tecla_chica' },
+	a: { dibujo: 'tecla_chica_amarilla', ancho: 16, color: '#f3d27a', sonido: 'tecla_chica' },
+	M: { dibujo: 'tecla_media', ancho: 32, color: '#f7ecd6', sonido: 'tecla_media_blanca' },
+	R: { dibujo: 'tecla_media_rosada', ancho: 32, color: '#eeaaa0', sonido: 'tecla_media_rosa' },
+	L: { dibujo: 'tecla_larga', ancho: 98, color: '#f7ecd6', sonido: 'tecla_grande' },
 };
+// La rosada larga de la cuarta fila es el Enter: su lugar suena distinto (aunque se le ponga la otra rosada)
+const ENTER = 'tecla4_13';
 const ALTO_TECLA = 16;
 // La tecla es un poco más grande que su hueco y su borde de abajo cae más abajo (se ve el costado)
 const CORRIMIENTO_TECLA = { x: 0, y: 0.6 };
@@ -83,7 +93,8 @@ const teclas = FILAS_DE_TECLAS.flatMap(([y, tipos, xs], fila) =>
 			estilo: 'tecla',
 			dibujo: `objetos/${tipo.dibujo}`,
 			grupo: tipo.dibujo,
-			sonido: 'tecla',
+			sonido: `tecla${fila + 1}_${i + 1}` === ENTER ? 'tecla_enter' : tipo.sonido,
+			sonidoPoner: 'poner_tecla',
 			quitable: true,
 			manchas: n % TIERRA_CADA === 3 ? [{ id: 'tierra', mugre: 'tierra', forma, intensidad: 0.45 }] : [],
 		};
@@ -93,6 +104,7 @@ const teclas = FILAS_DE_TECLAS.flatMap(([y, tipos, xs], fila) =>
 const teclado = {
 	id: 'teclado',
 	nombre: 'Teclado',
+	sonidoSacar: 'sacar_pieza',
 	cliente: 'kiribiki',
 	pedido: '¿Me limpiás el teclado? Se me cayó queso adentro…',
 	etapa: 1,
@@ -241,10 +253,12 @@ const cajita = {
 	],
 };
 
-// El set del Oso, la Jirafa y el Alce llega en una pila sucia (img/objetos/platos_pila_1…6, de completa a casi vacía) y se toma de a
-// una pieza, siempre la de arriba (`pila.orden`). Cada pieza se lava por separado, se seca con el repasador (lo mojado
-// aparece al terminar la mugre) y se pone en la pila limpia, en cualquier orden: el juego la arma (`apilado`).
-// Los dibujos y dónde está la mugre de cada pieza salen de los maestros con scripts/sprites-keimy.mjs.
+// La vajilla vieja del Oso, la Jirafa y el Alce: un plato gastado y cinco cubiertos oxidados. Llega en una pila (la
+// dibuja el juego con las piezas) y se toma de a una pieza, siempre la de arriba (`pila.orden`). El óxido sale solo
+// con el saca brillo; debajo queda opaco (aparece al terminar el óxido) y se lustra con el trapo. Cada pieza
+// reluciente va a la pila limpia, en cualquier orden: el juego la arma (`apilado`). Al final se la llevan en la
+// bandeja (`entero`, img/objetos/platos_bandeja).
+// Los dibujos y dónde está el óxido de cada pieza salen de los maestros con scripts/sprites-keimy.mjs.
 const CENTRO_LIMPIA = { x: 240, y: 118 };
 // Un punto de mugre de vajilla-manchas.js (en fracciones de la pieza) en unidades del objeto. El radio mínimo asegura
 // que caiga al menos una celda de la grilla (CELDA = 10)
@@ -252,51 +266,57 @@ const enCaja = (forma, [u, v, r]) => {
 	const c = caja(forma);
 	return [c.x + u * c.ancho, c.y + v * c.alto, Math.max(6, r * c.ancho)];
 };
-// `ancho` en unidades del objeto; el alto sale del dibujo. `mugre`: la de las manchas grandes; `migas`: si las
-// manchitas sueltas son migas (si no, van con las grandes).
-function vajilla(id, etiqueta, { ancho, forma: tipo, mugre, migas = false }) {
+// `ancho` en unidades del objeto; el alto sale del dibujo
+function vajilla(id, etiqueta, { ancho, forma: tipo }) {
 	const datos = VAJILLA[id];
 	const alto = ancho * datos.aspecto;
 	const forma = tipo === 'elipse' ? elipse(CENTRO_LIMPIA.x, CENTRO_LIMPIA.y, ancho / 2, alto / 2) : rect(CENTRO_LIMPIA.x - ancho / 2, CENTRO_LIMPIA.y - alto / 2, ancho, alto, Math.min(10, ancho / 3));
-	const puntosDe = (lista) => ({ tipo: 'puntos', puntos: lista.map((pt) => enCaja(forma, pt)) });
-	const grandes = migas ? datos.grandes : [...datos.grandes, ...datos.chicas];
-	const manchas = [{ id: mugre, mugre, forma: puntosDe(grandes) }];
-	if (migas && datos.chicas.length) manchas.push({ id: 'migas', mugre: 'migas', forma: puntosDe(datos.chicas) });
 	return {
 		id,
 		nombre: etiqueta,
 		etiqueta,
 		forma,
-		color: tipo === 'elipse' || id === 'taza' ? '#fbf3e4' : '#d9dbe0',
+		color: tipo === 'elipse' ? '#fbf3e4' : '#d9dbe0',
 		dibujo: `objetos/platos_${id}`,
 		dibujoMugre: `objetos/platos_${id}_mugre`,
 		dibujoEntero: true,
 		empiezaSuelta: true,
 		sonido: 'loza_clinc',
-		manchas: [...manchas, { id: 'mojado', mugre: 'mojado', alFinal: true, forma }],
+		manchas: [
+			{ id: 'oxido', mugre: 'oxido', forma: { tipo: 'puntos', puntos: [...datos.grandes, ...datos.chicas].map((pt) => enCaja(forma, pt)) } },
+			{ id: 'opaco', mugre: 'opaco', alFinal: true, forma },
+		],
 	};
 }
 
 const platos = {
 	id: 'platos',
-	nombre: 'Set de platos y cubiertos',
+	nombre: 'Vajilla vieja',
 	cliente: 'pasteleros',
-	pedido: '¡Hicimos una torta de crema y dulce de leche, y fideos con salsa! ¿Nos lavás todo? Quedó pegoteado y con migas.',
+	pedido: 'Encontramos la vajilla de la abuela Osa en el sótano: el plato está gastado y los cubiertos, todos oxidados. ¿Nos la dejás brillante?',
 	etapa: 1,
 	jugable: true,
 	ancho: 320,
 	alto: 200,
 	soloLimpias: true,
-	pila: { orden: ['cucharon', 'cuchillo', 'tenedor', 'cucharita', 'taza', 'platoHondo', 'platoPlayo'], dibujo: 'objetos/platos_pila', zona: rect(8, 40, 150, 150 * VAJILLA.pila.aspecto) },
+	entero: 'objetos/platos_bandeja',
+	// Lo que dice el juego en cada paso de una pieza: al tomarla, cuando aparece lo de `alFinal`, y si se la quiere
+	// poner en la pila limpia sin terminar
+	avisos: {
+		tomar: 'Frotá el óxido con el saca brillo, lustrala con el trapo y ponela en la pila limpia.',
+		alFinal: '¡Sin óxido! Ahora lustrala con el trapo.',
+		sucia: 'Primero sacale el óxido con el saca brillo y lustrala con el trapo.',
+		lista: '¡Reluciente! Volvé y ponela en la pila limpia.',
+	},
+	pila: { orden: ['cucharita', 'cucharon', 'cuchara', 'cuchillo', 'tenedor', 'plato'], zona: rect(8, 50, 150, 130) },
 	apilado: { x: CENTRO_LIMPIA.x, y: 150, ancho: 130 },
 	piezas: [
-		vajilla('platoPlayo', 'Plato playo', { ancho: 124, forma: 'elipse', mugre: 'pegajosa', migas: true }),
-		vajilla('platoHondo', 'Plato hondo', { ancho: 110, forma: 'elipse', mugre: 'grasa' }),
-		vajilla('taza', 'Taza', { ancho: 76, forma: 'rect', mugre: 'pegajosa' }),
-		vajilla('tenedor', 'Tenedor', { ancho: 22, forma: 'rect', mugre: 'grasa' }),
-		vajilla('cuchillo', 'Cuchillo', { ancho: 17, forma: 'rect', mugre: 'grasa' }),
-		vajilla('cucharon', 'Cucharón', { ancho: 44, forma: 'rect', mugre: 'grasa' }),
-		vajilla('cucharita', 'Cucharita', { ancho: 34, forma: 'rect', mugre: 'pegajosa' }),
+		vajilla('plato', 'Plato', { ancho: 124, forma: 'elipse' }),
+		vajilla('tenedor', 'Tenedor', { ancho: 22, forma: 'rect' }),
+		vajilla('cuchillo', 'Cuchillo', { ancho: 17, forma: 'rect' }),
+		vajilla('cuchara', 'Cuchara', { ancho: 28, forma: 'rect' }),
+		vajilla('cucharon', 'Cucharón', { ancho: 44, forma: 'rect' }),
+		vajilla('cucharita', 'Cucharita', { ancho: 34, forma: 'rect' }),
 	],
 };
 
@@ -329,6 +349,76 @@ const caperuza = {
 	],
 };
 
+// El teléfono antiguo de Papá: llega sucio y roto. Primero se limpia entero; después se desarma (el cable, el
+// auricular, el disco y al final la carcasa), cada pieza se arregla aparte con la pinza de depilar y se vuelve a armar.
+// Dónde va cada pieza, la mugre, los pedacitos y su hueco salen de los maestros (telefono-antiguo.js).
+const T = TELEFONO_ANTIGUO.piezas;
+// Ancho del dibujo suelto de cada pieza, en unidades del teléfono (el alto sale del dibujo)
+const ANCHO_SUELTA = { carcasa: 200, disco: 140, auricular: 170, cable: 150 };
+
+function cajaSuelta(id) {
+	const c = centro(T[id].forma);
+	const ancho = ANCHO_SUELTA[id], alto = ancho * T[id].aspecto;
+	return rect(c.x - ancho / 2, c.y - alto / 2, ancho, alto);
+}
+
+const enLaCaja = (c, [u, v]) => ({ x: c.x + u * c.ancho, y: c.y + v * c.alto });
+
+// Los pedacitos de la pieza rota van al hueco con la pinza; el cable se arregla juntando sus dos puntas
+function arregloConPinza(id, ayuda) {
+	const c = cajaSuelta(id);
+	const pedazos = T[id].puntas
+		? [{ desde: enLaCaja(c, T[id].puntas.desde), hasta: enLaCaja(c, T[id].puntas.hasta) }]
+		: T[id].pedazos.map(([u, v, ancho, alto], n) => ({
+				dibujo: `objetos/telefonoAntiguo_${id}_pedazo_${n + 1}`,
+				desde: enLaCaja(c, [u, v]),
+				hasta: enLaCaja(c, T[id].hueco),
+				ancho: ancho * c.ancho,
+				alto: alto * c.alto,
+			}));
+	return { id: `${id}Rota`, tipo: 'pinza', herramienta: 'pinza', pedazos, ayuda };
+}
+
+function piezaDelTelefono(id, nombre, color, { sobre, ayuda } = {}) {
+	return {
+		id,
+		nombre,
+		forma: T[id].forma,
+		color,
+		quitable: true,
+		...(sobre ? { sobre } : {}),
+		sonido: 'pieza_encastra',
+		dibujoSuelta: `objetos/telefonoAntiguo_${id}_suelta`,
+		cajaSuelta: cajaSuelta(id),
+		imagenMugre: 'objetos/telefonoAntiguo_mugre',
+		rota: true,
+		arreglos: [arregloConPinza(id, ayuda)],
+		manchas: Object.entries(T[id].manchas).map(([mugre, lista]) => ({ id: mugre, mugre, forma: { tipo: 'puntos', puntos: lista } })),
+	};
+}
+
+const telefonoAntiguo = {
+	id: 'telefonoAntiguo',
+	nombre: 'Teléfono antiguo',
+	cliente: 'papa',
+	pedido: 'Encontré el teléfono de la abuela en el altillo: lleno de polvo y telarañas, con el cable cortado y todo rajado. ¿Lo podés salvar?',
+	etapa: 1,
+	jugable: true,
+	ancho: TELEFONO_ANTIGUO.ancho,
+	alto: TELEFONO_ANTIGUO.alto,
+	entero: 'objetos/telefonoAntiguo',
+	sonidoSacar: 'sacar_pieza',
+	limpiarAntes: true,
+	armarArreglado: true,
+	final: { sonido: 'telefono_ring', efecto: 'ring' },
+	piezas: [
+		piezaDelTelefono('carcasa', 'Carcasa', '#c9b3dc', { ayuda: 'Con la pinza, llevá cada pedacito al agujero de la carcasa.' }),
+		piezaDelTelefono('disco', 'Disco', '#f4e6c4', { sobre: 'carcasa', ayuda: 'Con la pinza, llevá cada pedacito a la rajadura del disco.' }),
+		piezaDelTelefono('auricular', 'Auricular', '#c9b3dc', { sobre: 'carcasa', ayuda: 'Con la pinza, llevá el pedacito a la quebradura del auricular.' }),
+		piezaDelTelefono('cable', 'Cable', '#e9cfa8', { sobre: 'auricular', ayuda: 'Con la pinza, llevá una punta del cable hasta la otra.' }),
+	],
+};
+
 // Cargados como datos: todavía no se juegan
 const proximamente = (id, nombre, cliente, etapa, piezas) => ({ id, nombre, cliente, etapa, jugable: false, piezasPrevistas: piezas });
 
@@ -338,6 +428,7 @@ export const OBJETOS = [
 	cajita,
 	platos,
 	caperuza,
+	telefonoAntiguo,
 	proximamente('anteojos', 'Anteojos', 'lobo', 1, ['marco', 'lentes']),
 	proximamente('gema', 'Gema', 'dragones', 1, []),
 	proximamente('caracola', 'Caracola', 'sirenhadas', 1, []),

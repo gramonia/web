@@ -127,18 +127,18 @@ h2 { font-size: 28px; }
 .redondo:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--contorno); }
 .redondo:focus-visible, .boton:focus-visible, .herramienta:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 
-/* Herramientas: abajo, lejos del borde (el celu se guarda ese borde para sus gestos) */
+/* Herramientas: abajo, lejos del borde (el celu se guarda ese borde para sus gestos). Todas a la vista: si no entran
+   en una fila, van en dos */
 .barra {
 	position: absolute;
 	left: 0;
 	right: 0;
 	bottom: calc(env(safe-area-inset-bottom) + 14px);
 	display: flex;
-	gap: 8px;
-	padding: 4px 12px 6px;
-	overflow-x: auto;
-	touch-action: pan-x;
-	scrollbar-width: none;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 10px 6px;
+	padding: 4px 8px 6px;
 	z-index: 2;
 }
 .herramienta {
@@ -146,7 +146,7 @@ h2 { font-size: 28px; }
 	display: grid;
 	justify-items: center;
 	gap: 1px;
-	width: 64px;
+	width: 58px;
 	padding: 4px 2px 3px;
 	background: #fff;
 	border: 3px solid var(--contorno);
@@ -256,6 +256,7 @@ h2 { font-size: 28px; }
 }
 .quien { margin: 0; font-family: "Luckiest Guy", system-ui, sans-serif; font-size: 20px; color: var(--lila); }
 .bajada { margin: 8px 0 0; }
+.perdon { font-weight: 800; }
 .ayuda { margin: 6px 0 0; font-size: 14px; color: #6b5a44; }
 .ayuda:empty { display: none; }
 .acciones-pantalla { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 12px; }

@@ -1,6 +1,6 @@
 // Jugador simulado del Taller de Keimy: atiende encargos con las mismas funciones del modelo que usa el juego
-// (sacar, limpiar con la mejor herramienta que tiene, arreglar, encastrar) y compra lo que aconsejan los enanitos.
-import { nuevoEncargo, empezarLimpieza, revisar, entregar, apartar, sePuedeTerminar, productoQueFalta } from '../public/jugar/keimy/partida.js';
+// (limpiar, sacar, limpiar lo de abajo con la mejor herramienta que tiene, arreglar, encastrar) y compra lo que aconsejan los enanitos.
+import { nuevoEncargo, empezarLimpieza, revisar, entregar, disculparse, sePuedeTerminar, productoQueFalta } from '../public/jugar/keimy/partida.js';
 import { comprar } from '../public/jugar/keimy/tienda.js';
 import { objetoPorId } from '../public/jugar/keimy/catalogo.js';
 import { capasQueSaca, aLaVista } from '../public/jugar/keimy/limpieza.js';
@@ -37,6 +37,8 @@ export function terminarEncargo(partida) {
 	const estado = e.limpieza;
 	empezarLimpieza(partida);
 	while (tomarDeLaPila(estado, objeto));
+	// Algunos objetos (el teléfono antiguo) se desarman recién limpios: primero se limpia lo que está a la vista
+	limpiar(partida, estado, objeto);
 	for (let i = 0; i < objeto.piezas.length; i++) {
 		for (const p of [...objeto.piezas].reverse()) if (montada(estado, p.id) && puedeSacar(estado, objeto, p.id).ok) exigir(arreglos.sacar(partida, estado, objeto, p.id), `sacar ${p.id}`);
 	}
@@ -44,6 +46,7 @@ export function terminarEncargo(partida) {
 	for (const a of arreglos.pendientes(estado, objeto)) {
 		if (a.paso === 'poner' && a.def.tipo === 'dar_cuerda') exigir(arreglos.ponerRepuesto(partida, estado, objeto, a.pieza), `cuerda ${a.pieza}`);
 		if (a.paso === 'trazar') exigir(arreglos.trazar(partida, estado, objeto, a.pieza, a.def.largo), `pegamento ${a.pieza}`);
+		if (a.paso === 'pinzar') a.def.pedazos.forEach((_, n) => exigir(arreglos.pinzar(partida, estado, objeto, a.pieza, n), `pinza ${a.pieza}`));
 	}
 	for (const a of arreglos.pendientes(estado, objeto)) {
 		if (a.paso !== 'girar') continue;
@@ -60,18 +63,20 @@ export function terminarEncargo(partida) {
 	return entregar(partida, '2026-12-18');
 }
 
-// Juega desde una partida nueva: termina lo que puede, guarda para después lo que no y compra lo que aconsejan los enanitos.
-// Devuelve los objetos entregados en orden. Si queda trabado (un encargo imposible sin lugar para guardarlo), falla.
+// Juega desde una partida nueva: termina lo que puede, pide perdón a lo que no (y pasa otro) y compra lo que aconsejan
+// los enanitos. Devuelve los objetos entregados en orden.
 export function jugar(partida, { hasta, clientes = 400 }) {
 	const entregados = [];
+	const disculpas = [];
 	for (let n = 0; n < clientes && !hasta.every((id) => entregados.includes(id)); n++) {
-		const e = nuevoEncargo(partida);
+		const e = nuevoEncargo(partida, disculpas);
+		if (!e) throw new Error('no llegó nadie');
 		const objeto = objetoPorId(e.objeto);
 		if (!sePuedeTerminar(partida, objeto, e.limpieza)) {
-			empezarLimpieza(partida);
-			if (!apartar(partida)) throw new Error(`trabado con ${e.objeto} y ${partida.pendientes.length} guardados`);
+			disculpas.push(disculparse(partida));
 			continue;
 		}
+		disculpas.length = 0;
 		entregados.push(terminarEncargo(partida).objeto);
 		for (let consejo = productoQueFalta(partida); consejo && partida.piedras.total >= consejo.precio; consejo = productoQueFalta(partida)) comprar(partida, consejo.id);
 	}

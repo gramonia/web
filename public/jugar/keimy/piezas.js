@@ -33,9 +33,14 @@ export function piezaEn(estado, objeto, x, y) {
 	return arriba.find((p) => contiene(p.forma, x, y)) ?? null;
 }
 
+const sucio = (estado) => Object.values(estado.piezas).some((p) => Object.values(p.manchas).some((capas) => capas.some((n) => n > 0)));
+
 export function puedeSacar(estado, objeto, id) {
 	const p = pieza(objeto, id);
 	if (!p?.quitable) return { ok: false, motivo: 'fija' };
+	if (objeto.limpiarAntes && sucio(estado)) return { ok: false, motivo: 'sucio' };
+	const encima = objeto.piezas.find((x) => x.sobre === id && montada(estado, x.id));
+	if (encima) return { ok: false, motivo: 'encima', encima: encima.id };
 	if (!visible(estado, objeto, id)) return { ok: false, motivo: 'tapada' };
 	return { ok: true };
 }
@@ -49,10 +54,14 @@ export function sacar(estado, objeto, id) {
 export const piezaLimpia = (estado, id) => !Object.values(estado.piezas[id].manchas).some((capas) => capas.some((n) => n > 0));
 
 // Lo que va adentro se pone primero (y arreglado): la tapa no cierra si la bailarina está en la bandeja o sin pegar.
-// En un objeto `soloLimpias` (el escurridor), una pieza entra recién limpia y seca.
+// Lo que va `sobre` otra pieza, después de esa. En un objeto `soloLimpias` (el escurridor), una pieza entra recién
+// limpia y seca; en uno `armarArreglado` (el teléfono antiguo), recién arreglada.
 export function puedeEncastrar(estado, objeto, id) {
 	if (montada(estado, id)) return { ok: false, motivo: 'puesta' };
 	if (estado.piezas[id].enPila) return { ok: false, motivo: 'enPila' };
+	const base = pieza(objeto, id).sobre;
+	if (base && !montada(estado, base)) return { ok: false, motivo: 'antes', antes: base };
+	if (objeto.armarArreglado && estado.piezas[id].arreglos?.length) return { ok: false, motivo: 'rota' };
 	const falta = objeto.piezas.find((p) => p.debajoDe === id && (!montada(estado, p.id) || estado.piezas[p.id].arreglos?.length));
 	if (falta) return { ok: false, motivo: 'antes', antes: falta.id };
 	if (objeto.soloLimpias && !piezaLimpia(estado, id)) return { ok: false, motivo: 'sucia' };
@@ -79,6 +88,13 @@ export function lugarLibre(estado, objeto, id, x, y) {
 		}
 	}
 	return mejor;
+}
+
+// Sin posición (un toque con «Desarmar»): su propio lugar, o si está ocupado, el primero libre de su grupo
+export function lugarPropio(estado, objeto, id) {
+	if (!montada(estado, id)) return id;
+	const grupo = pieza(objeto, id)?.grupo;
+	return (grupo && objeto.piezas.find((p) => p.grupo === grupo && !montada(estado, p.id))?.id) || null;
 }
 
 export function encastrar(estado, objeto, id) {

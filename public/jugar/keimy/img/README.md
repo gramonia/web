@@ -7,7 +7,7 @@ archivos hay (`recursos.json`) y los suma a la caché sin conexión.
 Animaciones: un archivo por cuadro, numerados desde `01` (`trapo_usando_01.webp`, `trapo_usando_02.webp`…).
 Donde dice "o cuadros", vale un solo archivo quieto o la serie numerada. Van a 12 cuadros por segundo.
 
-Los dibujos del teclado, las migas, Keimy y las garras salen de los maestros de `temp/objetos/` (no se versionan)
+Los dibujos del teclado, las migas, Keimy y la garrita salen de los maestros de `temp/objetos/` (no se versionan)
 con `node scripts/sprites-keimy.mjs`: no se editan a mano. El script también escribe `../teclado-migas.js`.
 
 Los nombres usan los `id` de `catalogo.js` y `config.js` (por eso algunos van en camelCase: `aguaJabon`).
@@ -15,11 +15,9 @@ Los nombres usan los `id` de `catalogo.js` y `config.js` (por eso algunos van en
 ## personajes/
 
 - `keimy_quieto` y `keimy_saluda` (o cuadros), o un solo `keimy.webp`: Keimy entero, con los pies abajo de todo.
-- `garras_01.webp`…: las dos garras en primera persona, abajo de la pantalla (lienzo apaisado, se dibuja a lo ancho).
-  Salen de `temp/garritas.gif` con `node scripts/sprites-keimy.mjs garras` (un webp por cuadro).
-  Se animan mientras se frota (10 cuadros por segundo, `GARRAS` en `config.js`) y quedan en el primer cuadro si no.
-  Con ellas, la herramienta va sola, sin la patita provisoria.
-- `garra_izquierda.webp`: si no están las garras, la garra que sostiene el objeto.
+- `garrita.webp`: la garrita de Keimy, que hace de cursor (sigue al dedo o al mouse) y sostiene la herramienta
+  elegida o la pieza que se arrastra. Sale de la capa de `temp/garrita.psd` con
+  `node scripts/sprites-keimy.mjs garrita`. Medidas y dónde está la punta de la uña: `GARRITA` en `config.js`.
 - `enanitos.webp` (de `temp/enanos_violetas.jpeg`): los enanitos violetas, parados en su tienda. Su cara, recortada,
   va en `interfaz/boton_tienda.webp` (el botón redondo de arriba).
 - `pasteleros.webp` (de `temp/animales.jpeg`): el Oso, la Jirafa y el Alce, que traen el set de platos. Los dos salen
@@ -58,25 +56,34 @@ Prototipo:
 - Cajita de música (260 × 220): `cajita_mecanismo` (con la llave en `LLAVE` de `catalogo.js`), `cajita_bailarina`,
   `cajita_tapa`. Al quedar reluciente la tapa se abre y la bailarina gira.
 - Caperuza de Gobi (240 × 260): `caperuza_tela`. El desteñido es un gris que pone el juego encima.
-- Set de platos (320 × 200): salen de los maestros de `temp/objetos/` con `node scripts/sprites-keimy.mjs vajilla`
-  (pares limpio/sucio alineados; la mugre es la diferencia entre los dos). Cada pieza recortada y sin fondo:
-  `platos_<pieza>.webp` y `platos_<pieza>_mugre.webp` (`platoPlayo`, `platoHondo`, `taza`, `tenedor`, `cuchillo`,
-  `cucharon`, `cucharita`). La pila sucia, de completa a casi vacía: `platos_pila_1` … `platos_pila_6` (todas con el
-  mismo recorte). Los clientes la traen en las manos (`platos_pila_1`) y se llevan la pila limpia, que arma el juego
-  con las piezas. El script también escribe `../vajilla-manchas.js`, con dónde está la mugre de cada pieza.
+- Vajilla vieja (320 × 200): salen de los maestros de `temp/objetos/cubiertos/` con
+  `node scripts/sprites-keimy.mjs vajilla` (pares limpio/gastado u oxidado alineados; el óxido es la diferencia entre
+  los dos). Cada pieza recortada y sin fondo: `platos_<pieza>.webp` y `platos_<pieza>_mugre.webp` (`plato`, `tenedor`,
+  `cuchillo`, `cuchara`, `cucharon`, `cucharita`). La pila oxidada que traen los clientes y la pila limpia las arma el
+  juego con las piezas. `platos_bandeja` (de `bandeja_vajilla.jpeg`): el juego terminado, con el que se van y el que
+  queda en la estantería. Lo opaco que aparece al sacar el óxido es un velo que pone el juego. El script también
+  escribe `../vajilla-manchas.js`, con dónde está el óxido de cada pieza.
+- Teléfono antiguo de Papá (300 × 248): salen de los maestros de `temp/objetos/telefono/` con
+  `node scripts/sprites-keimy.mjs telefonoAntiguo`. Armado: `telefonoAntiguo` (sano), `telefonoAntiguo_rota` y
+  `telefonoAntiguo_mugre` (la diferencia entre el sucio y el roto). Cada pieza armada, en el lienzo entero:
+  `telefonoAntiguo_<pieza>` y `_rota` (`carcasa`, `disco`, `auricular`, `cable`); suelta, recortada:
+  `telefonoAntiguo_<pieza>_suelta` y `_suelta_rota`, más los pedacitos que se ponen con la pinza:
+  `telefonoAntiguo_<pieza>_pedazo_<n>`. El cable no tiene dibujo sano (`cable.jpeg`, si aparece, se usa): mientras
+  tanto el juego le dibuja el empalme. El script también escribe `../telefono-antiguo.js` (dónde va cada pieza, la
+  mugre, los pedacitos y su hueco).
 
 ## herramientas/
 
 Salen de los maestros de `temp/objetos/` con `node scripts/sprites-keimy.mjs herramientas`: `cepillo` (cepillo.png),
-`aguaJabon` (fuenton.jpeg), `jabonPetalos` (jabon.jpeg), `repasador` (trapo_limpio.jpeg) y `detergente`
-(desengrasante.jpeg). Si una
+`aguaJabon` (fuenton.jpeg), `jabonPetalos` (jabon.jpeg), `repasador` (trapo_limpio.jpeg), `detergente` (el saca
+brillo, por ahora desengrasante.jpeg) y `pinza` (telefono/pinza_depilar.jpeg). Si una
 herramienta tiene dibujo y no tiene `interfaz/herramienta_<id>`, su botón y la tienda usan ese mismo dibujo.
 
 `<herramienta>.webp` (quieta, en la garra derecha) y `<herramienta>_usando` (o cuadros) mientras frota. La punta
 que limpia va en el centro de la imagen (64 × 64 del juego).
 
 `dedo`, `trapo`, `repasador`, `cepillo`, `plumero`, `aguaJabon`, `detergente`, `quitamanchas`, `jabonPetalos`,
-`aguaPozo`, `destornillador`, `pegamento`, `aspiradora`, `cepilloAlfombras`, `pincel`, `gamuza`, `manguera`,
+`aguaPozo`, `destornillador`, `pegamento`, `pinza`, `aspiradora`, `cepilloAlfombras`, `pincel`, `gamuza`, `manguera`,
 `canonEspuma`, `secadorGoma`, `ceraLustradora`, `mano`
 
 Repuestos (en la bandeja y en la tienda): `pantallaRepuesto`, `cuerdaRepuesto`.

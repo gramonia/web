@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nuevaLimpieza } from '../public/jugar/keimy/limpieza.js';
-import { sacar, encastrar, puedeSacar, armado, sueltas, piezaEn, cercaDeSuLugar, visible, lugarLibre } from '../public/jugar/keimy/piezas.js';
+import { sacar, encastrar, puedeSacar, armado, sueltas, piezaEn, cercaDeSuLugar, visible, lugarLibre, lugarPropio } from '../public/jugar/keimy/piezas.js';
 import { objetoPorId } from '../public/jugar/keimy/catalogo.js';
 import { centro, caja } from '../public/jugar/keimy/formas.js';
 import { IMAN } from '../public/jugar/keimy/config.js';
@@ -78,6 +78,22 @@ test('una tecla entra en el hueco libre de su tipo más cercano, y en ninguno de
 	encastrar(e, teclado, b.id);
 	const ca = centro(a.forma);
 	assert.equal(lugarLibre(e, teclado, a.id, cb.x, cb.y), Math.hypot(ca.x - cb.x, ca.y - cb.y) <= IMAN ? a.id : null);
+});
+
+test('un toque con «Desarmar» devuelve la pieza a su lugar, o al primero libre de su grupo', () => {
+	const e = nuevaLimpieza(teclado);
+	const [a, b] = teclado.piezas.filter((p) => p.grupo);
+	const sola = telefono.piezas.find((p) => p.id === 'funda');
+	sacar(e, teclado, a.id);
+	sacar(e, teclado, b.id);
+	assert.equal(lugarPropio(e, teclado, a.id), a.id);
+	encastrar(e, teclado, a.id);
+	assert.equal(lugarPropio(e, teclado, a.id), b.id);
+	encastrar(e, teclado, b.id);
+	assert.equal(lugarPropio(e, teclado, a.id), null);
+	const t = nuevaLimpieza(telefono);
+	sacar(t, telefono, sola.id);
+	assert.equal(lugarPropio(t, telefono, sola.id), sola.id);
 });
 
 test('las teclas caen dentro de la carcasa y no se pisan entre sí', () => {

@@ -1,9 +1,10 @@
 import { nuevoGiro, girar, nuevoApretar, apretar, nuevaLinea, trazar } from './gestos.js';
 
-// Un solo dedo a la vez sobre el lienzo (dedo o mouse). Entrega posiciones en unidades del lienzo y la velocidad.
+// Un solo dedo a la vez sobre el lienzo (dedo o mouse). Entrega posiciones en unidades del lienzo y la velocidad;
+// `alPasar`, dónde está el mouse cuando no aprieta (null si sale del lienzo).
 // Mientras el dedo está apretado puede seguir un gesto de arreglo (girar, mantener, trazar una línea): `convertir`
 // pasa del lienzo al objeto y la cuenta la hace gestos.js. El gesto termina al soltar.
-export function crearEntrada(lienzo, aMundo, { alApoyar, alMover, alSoltar }) {
+export function crearEntrada(lienzo, aMundo, { alApoyar, alMover, alSoltar, alPasar = () => {} }) {
 	let activo = null; // { id, x, y, t, vel }
 	let gesto = null; // { estado, avanzar(p), quieto }
 
@@ -18,6 +19,7 @@ export function crearEntrada(lienzo, aMundo, { alApoyar, alMover, alSoltar }) {
 		alApoyar(p);
 	});
 	lienzo.addEventListener('pointermove', (e) => {
+		if (!activo && e.pointerType === 'mouse') return alPasar(punto(e));
 		if (!activo || e.pointerId !== activo.id) return;
 		const p = punto(e);
 		const dt = Math.max(1, p.t - activo.t) / 1000;
@@ -32,9 +34,13 @@ export function crearEntrada(lienzo, aMundo, { alApoyar, alMover, alSoltar }) {
 		activo = null;
 		gesto = null;
 		alSoltar(punto(e));
+		if (e.pointerType === 'mouse') alPasar(punto(e));
 	};
 	lienzo.addEventListener('pointerup', soltar);
 	lienzo.addEventListener('pointercancel', soltar);
+	lienzo.addEventListener('pointerleave', (e) => {
+		if (e.pointerType === 'mouse') alPasar(null);
+	});
 	lienzo.addEventListener('contextmenu', (e) => e.preventDefault());
 
 	return {

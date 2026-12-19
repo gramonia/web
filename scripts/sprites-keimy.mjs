@@ -6,14 +6,16 @@
 // desarrollo) para leer los .psd. Hace:
 //  - la carcasa del teclado y su mugre (las migas de teclado_sucio.png, separadas por color), en el mismo encuadre;
 //  - teclado-migas.js: dónde están las migas, en unidades del objeto, para las manchas del catálogo;
-//  - los siete tipos de tecla, las migas sueltas para las partículas, Keimy y los cuadros de las garras sin fondo;
+//  - los siete tipos de tecla, las migas sueltas para las partículas, Keimy y la garrita sin fondo;
 //  - los enanitos de la tienda y los animales del set de platos, sin fondo;
 //  - los fondos: el frente del taller, el taller por dentro (con Keimy en el mostrador), el banco, la estantería y la
 //    tienda de los enanitos;
-//  - las herramientas dibujadas (por ahora, el cepillo chico).
+//  - la vajilla vieja (plato y cubiertos, con su óxido) y vajilla-manchas.js;
+//  - el teléfono antiguo (entero, cada pieza armada y suelta, sus pedacitos) y telefono-antiguo.js;
+//  - las herramientas dibujadas.
 //
 // Salida: public/jugar/keimy/img/{objetos,efectos,personajes,herramientas,fondos}/ (webp),
-// public/jugar/keimy/teclado-migas.js y public/jugar/keimy/vajilla-manchas.js.
+// public/jugar/keimy/teclado-migas.js, public/jugar/keimy/vajilla-manchas.js y public/jugar/keimy/telefono-antiguo.js.
 
 import sharp from 'sharp';
 import agPsd from 'ag-psd';
@@ -49,7 +51,7 @@ const CUERPO = { x: 101, y: 637, ancho: 1846, alto: 794 };
 // teclado_base.png (461 px) está dibujado con el mismo encuadre, a otra escala: así coincide con los de 2048
 const BASE = { x: 22, y: 90, escalaX: 1846 / 417, escalaY: 1032 / 232, destinoX: 101, destinoY: 399 };
 
-const MAXIMO = { teclado: 1024, personaje: 768, tecla: 128, miga: 64, fondo: 1200, frente: 1512, mueble: 900, herramienta: 256, vajilla: 512, pila: 600 };
+const MAXIMO = { teclado: 1024, personaje: 768, tecla: 128, miga: 64, fondo: 1200, frente: 1512, mueble: 900, herramienta: 256, garrita: 320, vajilla: 512, pila: 600 };
 // Herramientas con dibujo: temp/objetos/<nombre> → img/herramientas/<id>.webp (en la garra, en su botón y en la tienda).
 // Los .jpeg vienen con fondo blanco y se les saca.
 const HERRAMIENTAS_DIBUJADAS = {
@@ -58,18 +60,14 @@ const HERRAMIENTAS_DIBUJADAS = {
 	jabonPetalos: 'jabon.jpeg',
 	repasador: 'trapo_limpio.jpeg',
 	detergente: 'desengrasante.jpeg',
+	pinza: 'telefono/pinza_depilar.jpeg',
 };
-// La vajilla: cada pieza tiene un maestro limpio y uno sucio dibujados en el mismo lugar del lienzo (la diferencia es
-// la mugre). Los cubiertos están juntos, de izquierda a derecha, en CUBIERTOS. La cuchara grande no está en las pilas
-// sucias y no va en el set.
-const VAJILLA = [
-	{ id: 'platoPlayo', limpio: 'plato_limpio.jpeg', sucio: 'plato_sucio.jpeg' },
-	{ id: 'platoHondo', limpio: 'plato_hondo_limpio.jpeg', sucio: 'plato_hondo_sucio.jpeg' },
-	{ id: 'taza', limpio: 'taza.jpeg', sucio: 'taza_sucia.jpeg' },
-];
-const CUBIERTOS = { limpio: 'cubiertos_limpios.jpeg', sucio: 'cubiertos_sucios.jpeg', orden: ['tenedor', 'cuchillo', null, 'cucharon', 'cucharita'] };
-// vajilla_sucia_1 … _6: la pila que traen los clientes, de completa a casi vacía (se va sacando de arriba)
-const PILAS_SUCIAS = 6;
+// La vajilla (temp/objetos/cubiertos/): cada pieza tiene un maestro limpio y uno gastado u oxidado dibujados en el mismo
+// lugar del lienzo (la diferencia es el óxido). Los cubiertos están juntos, de izquierda a derecha, en CUBIERTOS.
+// La bandeja es el juego terminado, como se lo llevan los clientes.
+const VAJILLA = [{ id: 'plato', limpio: 'cubiertos/plato_limpio.jpeg', sucio: 'cubiertos/plato-gastado.jpeg' }];
+const CUBIERTOS = { limpio: 'cubiertos/cubiertos_limpios.jpeg', sucio: 'cubiertos/cubiertos_oxidados.jpeg', orden: ['tenedor', 'cuchillo', 'cuchara', 'cucharon', 'cucharita'] };
+const BANDEJA_VAJILLA = 'cubiertos/bandeja_vajilla.jpeg';
 // Diferencia (0-255, en el canal que más cambia) desde la que un píxel del maestro sucio es mugre, y en cuánto más
 // queda opaca del todo
 const MUGRE_DESDE = 30, MUGRE_RAMPA = 40;
@@ -100,10 +98,11 @@ async function leerRgba(archivo, opciones = {}) {
 	return { px: data, ancho: info.width, alto: info.height };
 }
 
-function leerPsd(archivo, { capa = false } = {}) {
+// `capa`: la primera capa con dibujo (o la que empieza con `nombre`) en vez de la imagen entera
+function leerPsd(archivo, { capa = false, nombre = '' } = {}) {
 	return readFile(archivo).then((buf) => {
 		const psd = readPsd(buf, { useImageData: true, skipThumbnail: true });
-		const img = capa ? psd.children[0].imageData : psd.imageData;
+		const img = capa ? (psd.children.find((c) => c.imageData && c.name?.startsWith(nombre)) ?? psd.children[0]).imageData : psd.imageData;
 		return { px: Buffer.from(img.data.buffer), ancho: img.width, alto: img.height };
 	});
 }
@@ -321,24 +320,14 @@ async function keimy() {
 	await guardar(sharp(recorte).resize(MAXIMO.personaje, MAXIMO.personaje, { fit: 'inside' }), 'personajes/keimy.webp');
 }
 
-async function garras() {
-	const gif = sharp(path.join(maestrosFondos, 'garritas.gif'), { animated: true });
-	const { pages, pageHeight } = await gif.metadata();
-	const { data, info } = await gif.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-	const tam = info.width * pageHeight * 4;
-	// Si el GIF nuevo tiene menos cuadros, no tienen que quedar los viejos
+// La garrita de Keimy que sigue al dedo (o al mouse) y sostiene la herramienta: la capa de temp/garrita.psd, ya sin
+// fondo, recortada. Se borran los cuadros de las dos garras de antes.
+async function garrita() {
 	const dir = path.join(dirImg, 'personajes');
 	for (const f of await readdir(dir).catch(() => [])) if (/^garras_\d+\.webp$/.test(f)) await rm(path.join(dir, f));
-	for (let p = 0; p < pages; p++) {
-		const cuadro = { px: Buffer.from(data.subarray(p * tam, (p + 1) * tam)), ancho: info.width, alto: pageHeight };
-		// El fondo es crema (251, 252, 247) y el pelo del brazo, más cálido (azul hasta ~231): 244 los separa
-		sacarFondo(cuadro, 244);
-		// El tramado del GIF deja puntitos sueltos en el fondo: quedan solo las islas grandes (las dos garras)
-		const { etiqueta, islas } = etiquetar(cuadro, 1);
-		for (let k = 0; k < etiqueta.length; k++) if (etiqueta[k] >= 0 && islas[etiqueta[k]].area < 2000) cuadro.px[k * 4 + 3] = 0;
-		const nombre = `personajes/garras_${String(p + 1).padStart(2, '0')}.webp`;
-		await guardar(crudo(cuadro.px, cuadro.ancho, cuadro.alto).resize(MAXIMO.personaje, MAXIMO.personaje, { fit: 'inside', withoutEnlargement: true }), nombre);
-	}
+	const img = await leerPsd(path.join(maestrosFondos, 'garrita.psd'), { capa: true, nombre: 'Gemini' });
+	const recorte = await crudo(img.px, img.ancho, img.alto).trim({ threshold: 1 }).png().toBuffer();
+	await guardar(sharp(recorte).resize(MAXIMO.garrita, MAXIMO.garrita, { fit: 'inside' }), 'personajes/garrita.webp');
 }
 
 // Personajes nuevos de temp/: los enanitos de la tienda (y su cara para el botón de arriba) y los animales del set de
@@ -554,31 +543,221 @@ async function vajilla() {
 		const x = Math.max(0, c.x0), y = Math.max(0, c.y0);
 		await piezaDeVajilla(id, a, b, { x, y, ancho: Math.min(a.ancho, c.x1 + 1) - x, alto: Math.min(a.alto, c.y1 + 1) - y }, datos, propio);
 	}
-	// Las pilas sucias, todas con el mismo recorte para que no salten al ir sacando piezas
-	const pilas = [];
-	for (let n = 1; n <= PILAS_SUCIAS; n++) pilas.push(await sinFondo(path.join(maestros, `vajilla_sucia_${n}.jpeg`)));
-	const cajas = pilas.map((p) => cajaVisible(p));
-	const x = Math.min(...cajas.map((c) => c.x)), y = Math.min(...cajas.map((c) => c.y));
-	const caja = { x, y, ancho: Math.max(...cajas.map((c) => c.x + c.ancho)) - x, alto: Math.max(...cajas.map((c) => c.y + c.alto)) - y };
-	for (const [n, p] of pilas.entries()) {
-		const r = recortar(p, caja);
-		await guardar(crudo(r.px, r.ancho, r.alto).resize({ width: MAXIMO.pila, withoutEnlargement: true }), `objetos/platos_pila_${n + 1}.webp`);
-	}
-	datos.pila = { aspecto: Math.round((caja.alto / caja.ancho) * 1000) / 1000 };
+	const bandeja = await sinFondo(path.join(maestros, BANDEJA_VAJILLA));
+	const cb = cajaVisible(bandeja, 40);
+	const rb = recortar(bandeja, cb);
+	await guardar(crudo(rb.px, rb.ancho, rb.alto).resize({ width: MAXIMO.pila, withoutEnlargement: true }), 'objetos/platos_bandeja.webp');
+	datos.bandeja = { aspecto: Math.round((cb.alto / cb.ancho) * 1000) / 1000 };
 	await writeFile(
 		path.join(raiz, 'public/jugar/keimy/vajilla-manchas.js'),
 		`// Generado por scripts/sprites-keimy.mjs a partir de los maestros de la vajilla: no editar a mano.\n` +
 			`// Por pieza: \`aspecto\` (alto / ancho del dibujo) y dónde está la mugre, [u, v, r] en fracciones del ancho y el alto\n` +
-			`// (r, del ancho): \`grandes\` (manchas) y \`chicas\` (manchitas sueltas, como migas).\n` +
+			`// (r, del ancho): \`grandes\` (manchas) y \`chicas\` (manchitas sueltas). \`bandeja\`: el aspecto del juego terminado.\n` +
 			`export const VAJILLA = ${JSON.stringify(datos)};\n`,
 	);
 	console.log(`  vajilla-manchas.js: ${Object.keys(datos).length - 1} piezas`);
 }
 
+// El teléfono antiguo de Papá (temp/objetos/telefono/). El entero sano, roto y sucio están dibujados en el mismo lugar:
+// armado se ve el entero (la mugre es la diferencia entre el sucio y el roto) y cada pieza armada es un recorte de ese
+// dibujo, salvo la carcasa, que sale de su propio maestro (viene en el mismo lugar) para que se vea entera al sacarle
+// el disco o el auricular. Suelta, cada pieza usa su maestro sano y roto (alineados): los pedacitos que quedaron al
+// costado del roto se recortan aparte, para llevarlos con la pinza al hueco más grande (donde más cambia del sano al
+// roto). El cable no tiene maestro sano: el juego le dibuja el empalme.
+const TELEFONO = {
+	carpeta: 'telefono',
+	encuadre: { x: 130, y: 400, ancho: 1620 },
+	unidades: { ancho: 300, alto: 248 },
+	salida: 900,
+	// Dónde está cada pieza en el entero, en píxeles de los maestros de 2048: el disco es una elipse; el auricular, un
+	// polígono; el cable, rectángulos [x0, y0, x1, y1]
+	disco: { x: 1064, y: 1113, rx: 382, ry: 334 },
+	auricular: [[430, 540], [560, 500], [760, 455], [1024, 425], [1290, 440], [1500, 490], [1650, 555], [1715, 640], [1735, 780], [1720, 880], [1640, 915], [1450, 912], [1365, 880], [1350, 760], [1330, 700], [1300, 640], [790, 640], [775, 700], [770, 880], [700, 912], [430, 912], [400, 860], [392, 700], [410, 600]],
+	cable: [[140, 640, 395, 1565], [395, 1150, 585, 1565]],
+	// La telaraña (entre las horquillas) y la mancha que chorrea (abajo a la derecha); el resto de la mugre es tierra
+	telarana: [880, 585, 1075, 725],
+	pegajosa: [1285, 1385, 1465, 1625],
+	sueltas: {
+		carcasa: ['carcaza.jpeg', 'carcaza_rota.jpeg'],
+		disco: ['numeros.jpeg', 'numeros_rotos.jpeg'],
+		auricular: ['auricular_listo.jpeg', 'auricular_roto.jpeg'],
+		cable: ['cable.jpeg', 'cable_roto.jpeg'],
+	},
+	// Las dos puntas cortadas en cable_roto.jpeg: la que se lleva con la pinza y la que la espera
+	puntasCable: { desde: [1092, 1052], hasta: [1002, 1012] },
+	// Islas del roto, separadas de la pieza, de al menos estos píxeles: pedacitos (las más chicas son ruido o astillas)
+	pedazoMinimo: 600,
+};
+
+const enPoligono = (lista, x, y) => {
+	let dentro = false;
+	for (let i = 0, j = lista.length - 1; i < lista.length; j = i++) {
+		const [xi, yi] = lista[i], [xj, yj] = lista[j];
+		if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) dentro = !dentro;
+	}
+	return dentro;
+};
+const ZONAS_TELEFONO = {
+	disco: (x, y) => ((x - TELEFONO.disco.x) / TELEFONO.disco.rx) ** 2 + ((y - TELEFONO.disco.y) / TELEFONO.disco.ry) ** 2 <= 1,
+	auricular: (x, y) => enPoligono(TELEFONO.auricular, x, y),
+	cable: (x, y) => TELEFONO.cable.some(([x0, y0, x1, y1]) => x >= x0 && x < x1 && y >= y0 && y < y1),
+};
+
+function soloZona(img, zona) {
+	const px = Buffer.from(img.px);
+	for (let k = 0; k < img.ancho * img.alto; k++) if (!zona(k % img.ancho, (k / img.ancho) | 0)) px[k * 4 + 3] = 0;
+	return { ...img, px };
+}
+
+// Las islas sueltas del roto que son pedacitos: ni la pieza (la más grande) ni ruido
+function pedacitos(img) {
+	const { etiqueta, islas } = etiquetar(img);
+	const pieza = islas.reduce((a, b) => (b.area > a.area ? b : a));
+	const lista = islas.filter((m) => m !== pieza && m.area >= TELEFONO.pedazoMinimo && m.area < pieza.area * 0.2);
+	return { etiqueta, lista };
+}
+
+const redondo = (n, d = 3) => Math.round(n * 10 ** d) / 10 ** d;
+
+async function telefonoAntiguo() {
+	const dir = path.join(maestros, TELEFONO.carpeta);
+	const leer = (archivo) => sinFondo(path.join(dir, archivo));
+	const { unidades, encuadre: e, salida } = TELEFONO;
+	const escala = e.ancho / unidades.ancho;
+	const encuadre = { x: e.x, y: e.y, ancho: e.ancho, alto: Math.round(unidades.alto * escala) };
+	const aUnidades = (x, y) => [redondo((x - encuadre.x) / escala, 1), redondo((y - encuadre.y) / escala, 1)];
+	const enLienzo = async (img, nombre, blur = 0) => {
+		const r = recortar(img, encuadre);
+		let s = crudo(r.px, r.ancho, r.alto).resize({ width: salida });
+		if (blur) s = s.blur(blur);
+		await guardar(s, `objetos/telefonoAntiguo${nombre}.webp`);
+	};
+
+	const sano = await leer('telefono_listo.jpeg');
+	const roto = await leer('telefono_roto.jpeg');
+	const sucio = await leer('telefono_roto_sucio.jpeg');
+	await enLienzo(sano, '');
+	await enLienzo(roto, '_rota');
+	const mugre = mugreEntre(roto, sucio);
+	await enLienzo(mugre, '_mugre', 0.6);
+
+	// Armadas: recortes del entero; la carcasa, de su maestro sin los pedacitos del costado
+	for (const [id, zona] of Object.entries(ZONAS_TELEFONO)) {
+		await enLienzo(soloZona(sano, zona), `_${id}`);
+		await enLienzo(soloZona(roto, zona), `_${id}_rota`);
+	}
+	const carcasa = await leer(TELEFONO.sueltas.carcasa[0]);
+	const carcasaRota = await leer(TELEFONO.sueltas.carcasa[1]);
+	const sinPedacitos = (img) => {
+		const { etiqueta, lista } = pedacitos(img);
+		const px = Buffer.from(img.px);
+		for (let k = 0; k < img.ancho * img.alto; k++) if (lista.some((m) => m.n === etiqueta[k])) px[k * 4 + 3] = 0;
+		return { ...img, px };
+	};
+	await enLienzo(carcasa, '_carcasa');
+	await enLienzo(sinPedacitos(carcasaRota), '_carcasa_rota');
+
+	// Dónde está cada pieza armada, en unidades: la elipse del disco y la caja de lo visible del resto
+	const cajaEn = (img, zona) => cajaVisible(zona ? soloZona(img, zona) : img, 40);
+	const rect = (c) => {
+		const [x, y] = aUnidades(c.x, c.y);
+		return { tipo: 'rect', x, y, ancho: redondo(c.ancho / escala, 1), alto: redondo(c.alto / escala, 1), radio: 0 };
+	};
+	const [dx, dy] = aUnidades(TELEFONO.disco.x, TELEFONO.disco.y);
+	const formas = {
+		carcasa: rect(cajaVisible(carcasa, 40)),
+		disco: { tipo: 'elipse', x: dx, y: dy, rx: redondo(TELEFONO.disco.rx / escala, 1), ry: redondo(TELEFONO.disco.ry / escala, 1) },
+		auricular: rect(cajaEn(sano, ZONAS_TELEFONO.auricular)),
+		cable: rect(cajaEn(sano, ZONAS_TELEFONO.cable)),
+	};
+
+	// La mugre, en la grilla de celdas del juego (CELDA = 10 unidades): cada celda con mugre es de la pieza de más
+	// arriba que la tapa (la misma que la limpia en el juego)
+	const CELDA = 10;
+	const contiene = (f, x, y) =>
+		f.tipo === 'elipse' ? ((x - f.x) / f.rx) ** 2 + ((y - f.y) / f.ry) ** 2 <= 1 : x >= f.x && x <= f.x + f.ancho && y >= f.y && y <= f.y + f.alto;
+	const deArribaAbajo = ['cable', 'auricular', 'disco', 'carcasa'];
+	const enCaja = ([x0, y0, x1, y1], x, y) => x >= x0 && x < x1 && y >= y0 && y < y1;
+	const sucias = Object.fromEntries(deArribaAbajo.map((id) => [id, {}]));
+	for (let uy = 0; uy < unidades.alto; uy += CELDA) {
+		for (let ux = 0; ux < unidades.ancho; ux += CELDA) {
+			const x0 = Math.round(encuadre.x + ux * escala), y0 = Math.round(encuadre.y + uy * escala);
+			const x1 = Math.round(encuadre.x + (ux + CELDA) * escala), y1 = Math.round(encuadre.y + (uy + CELDA) * escala);
+			let total = 0, conMugre = 0;
+			const cuenta = {};
+			for (let y = y0; y < y1; y++) {
+				for (let x = x0; x < x1; x++) {
+					total++;
+					if (mugre.px[(y * mugre.ancho + x) * 4 + 3] < 60) continue;
+					conMugre++;
+					const tipo = enCaja(TELEFONO.telarana, x, y) ? 'telarana' : enCaja(TELEFONO.pegajosa, x, y) ? 'pegajosa' : 'tierra';
+					cuenta[tipo] = (cuenta[tipo] ?? 0) + 1;
+				}
+			}
+			if (conMugre / total < 0.08) continue;
+			const cx = ux + CELDA / 2, cy = uy + CELDA / 2;
+			const pieza = deArribaAbajo.find((id) => contiene(formas[id], cx, cy));
+			if (!pieza) continue;
+			const tipo = Object.entries(cuenta).sort((a, b) => b[1] - a[1])[0][0];
+			(sucias[pieza][tipo] ??= []).push([cx, cy, CELDA / 2]);
+		}
+	}
+
+	// Sueltas: el maestro sano y el roto recortados a la caja de los dos (con los pedacitos)
+	const sueltas = {};
+	for (const [id, [archivoSano, archivoRoto]] of Object.entries(TELEFONO.sueltas)) {
+		const b = await leer(archivoRoto);
+		const a = existsSync(path.join(dir, archivoSano)) ? await leer(archivoSano) : null;
+		const { etiqueta, lista } = id === 'cable' ? { etiqueta: null, lista: [] } : pedacitos(b);
+		const deUnPedazo = (k) => lista.findIndex((m) => m.n === etiqueta[k]);
+		const rotaSola = { ...b, px: Buffer.from(b.px) };
+		for (let k = 0; k < b.ancho * b.alto; k++) if (lista.length && deUnPedazo(k) >= 0) rotaSola.px[k * 4 + 3] = 0;
+		const cajas = [cajaVisible(b, 40), ...(a ? [cajaVisible(a, 40)] : [])];
+		const x = Math.min(...cajas.map((c) => c.x)), y = Math.min(...cajas.map((c) => c.y));
+		const caja = { x, y, ancho: Math.max(...cajas.map((c) => c.x + c.ancho)) - x, alto: Math.max(...cajas.map((c) => c.y + c.alto)) - y };
+		const fraccion = (px, py) => [redondo((px - caja.x) / caja.ancho), redondo((py - caja.y) / caja.alto)];
+		const tam = (s) => s.resize(MAXIMO.vajilla, MAXIMO.vajilla, { fit: 'inside', withoutEnlargement: true });
+		const guardarRecorte = async (img, c, nombre) => {
+			const r = recortar(img, c);
+			await guardar(tam(crudo(r.px, r.ancho, r.alto)), `objetos/telefonoAntiguo_${id}_${nombre}.webp`);
+		};
+		if (a) await guardarRecorte(a, caja, 'suelta');
+		await guardarRecorte(rotaSola, caja, 'suelta_rota');
+		const datos = { aspecto: redondo(caja.alto / caja.ancho) };
+		if (id === 'cable') {
+			datos.puntas = { desde: fraccion(...TELEFONO.puntasCable.desde), hasta: fraccion(...TELEFONO.puntasCable.hasta) };
+		} else {
+			// El hueco: la isla más grande de lo que cambia del sano al roto, sin contar los pedacitos
+			const islas = manchas(mugreEntre(a, rotaSola), 1).sort((m, n) => n.area - m.area);
+			datos.hueco = fraccion(islas[0].cx, islas[0].cy);
+			datos.pedazos = [];
+			for (const [n, m] of lista.entries()) {
+				const solo = { ...b, px: Buffer.from(b.px) };
+				for (let k = 0; k < b.ancho * b.alto; k++) if (etiqueta[k] !== m.n) solo.px[k * 4 + 3] = 0;
+				const c = { x: m.x0 - 2, y: m.y0 - 2, ancho: m.x1 - m.x0 + 5, alto: m.y1 - m.y0 + 5 };
+				await guardarRecorte(solo, c, `pedazo_${n + 1}`);
+				datos.pedazos.push([...fraccion(c.x + c.ancho / 2, c.y + c.alto / 2), redondo(c.ancho / caja.ancho), redondo(c.alto / caja.alto)]);
+			}
+		}
+		sueltas[id] = datos;
+	}
+
+	const piezas = Object.fromEntries(deArribaAbajo.reverse().map((id) => [id, { forma: formas[id], manchas: sucias[id], ...sueltas[id] }]));
+	await writeFile(
+		path.join(raiz, 'public/jugar/keimy/telefono-antiguo.js'),
+		`// Generado por scripts/sprites-keimy.mjs a partir de los maestros de temp/objetos/telefono/: no editar a mano.\n` +
+			`// El lienzo del teléfono (\`ancho\` × \`alto\`) y, por pieza: \`forma\` (dónde va armada), \`manchas\` (por mugre, puntos\n` +
+			`// [x, y, r] en unidades del lienzo), \`aspecto\` (alto / ancho del dibujo suelto) y, en fracciones del dibujo suelto,\n` +
+			`// los \`pedazos\` ([u, v, ancho, alto], del centro) y el \`hueco\` donde van, o las \`puntas\` del cable cortado.\n` +
+			`export const TELEFONO_ANTIGUO = ${JSON.stringify({ ...unidades, piezas })};\n`,
+	);
+	console.log(`  telefono-antiguo.js: ${Object.entries(piezas).map(([id, p]) => `${id} ${p.pedazos?.length ?? 0} pedazos`).join(', ')}`);
+}
+
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
 
 const PASOS = [
-	[garras, ['../garritas.gif']],
+	[garrita, ['../garrita.psd']],
 	[keimy, ['keimy.jpeg']],
 	[personajes, ['../enanos_violetas.jpeg', '../animales.jpeg']],
 	[teclado, ['teclado_base.png', 'teclado_sucio.png']],
@@ -588,7 +767,8 @@ const PASOS = [
 	[muebles, ['../estanteria.png', 'banco_trabajo.png']],
 	[tienda, ['../tienda.jpeg']],
 	[herramientas, ['cepillo.png']],
-	[vajilla, [...VAJILLA.flatMap((v) => [v.limpio, v.sucio]), CUBIERTOS.limpio, CUBIERTOS.sucio, ...Array.from({ length: PILAS_SUCIAS }, (_, i) => `vajilla_sucia_${i + 1}.jpeg`)]],
+	[telefonoAntiguo, ['telefono_listo.jpeg', 'telefono_roto.jpeg', 'telefono_roto_sucio.jpeg', ...Object.values(TELEFONO.sueltas).map(([, roto]) => roto)].map((f) => `${TELEFONO.carpeta}/${f}`)],
+	[vajilla, [...VAJILLA.flatMap((v) => [v.limpio, v.sucio]), CUBIERTOS.limpio, CUBIERTOS.sucio, BANDEJA_VAJILLA]],
 ];
 
 console.log('Maestros:', maestros);

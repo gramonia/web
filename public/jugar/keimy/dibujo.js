@@ -1,7 +1,7 @@
 // Figuras provisorias dibujadas por código. Cada una usa su archivo de img/ si existe (ver img/README.md).
 import { imagen, cuadroDe, cuadros } from './imagenes.js';
 import { caja } from './formas.js';
-import { GARRAS, FRENTE, ADENTRO } from './config.js';
+import { GARRITA, FRENTE, ADENTRO, HERRAMIENTAS } from './config.js';
 import { CLIENTES } from './catalogo.js';
 
 export const CONTORNO = '#3b2a14';
@@ -186,6 +186,7 @@ function estirarPorElMedio(ctx, img, x, y, ancho, alto) {
 // (img/objetos/<objeto>_<pieza>.webp por defecto, del lienzo del objeto entero).
 // `estado`: el de la pieza en la limpieza (para dibujarla rota: <dibujos>_<pieza>_rota.webp o una rajadura).
 export function dibujarPieza(ctx, objeto, pieza, estado = null) {
+	if (pieza.dibujoSuelta && estado && !estado.montada && piezaSuelta(ctx, pieza, estado)) return;
 	const rota = estado?.rota && !estado.guardada ? imagen(`objetos/${objeto.dibujos ?? objeto.id}_${pieza.id}_rota`) : null;
 	if (rota) {
 		ctx.drawImage(rota, 0, 0, objeto.ancho, objeto.alto);
@@ -217,6 +218,47 @@ export function dibujarPieza(ctx, objeto, pieza, estado = null) {
 	ctx.stroke();
 	if (seVeRota(pieza, estado)) rajadura(ctx, pieza);
 	if (pieza.etiqueta) etiqueta(ctx, pieza);
+}
+
+// Fuera del objeto, con su propio dibujo (`dibujoSuelta`, y `_rota` mientras le falte arreglo) en su `cajaSuelta`.
+// Si no hay dibujo sano (el cable del teléfono antiguo), se ve el roto con el empalme encima.
+function piezaSuelta(ctx, pieza, estado) {
+	const c = pieza.cajaSuelta;
+	const rota = imagen(`${pieza.dibujoSuelta}_rota`);
+	const sana = estado.rota ? null : imagen(pieza.dibujoSuelta);
+	const img = sana ?? rota;
+	if (!img) return false;
+	ctx.drawImage(img, c.x, c.y, c.ancho, c.alto);
+	const empalme = !sana && !estado.rota && pieza.arreglos?.[0]?.pedazos?.find((p) => !p.dibujo);
+	if (empalme) {
+		const { desde: a, hasta: b } = empalme;
+		ctx.save();
+		ctx.lineCap = 'round';
+		ctx.strokeStyle = '#8a6a45';
+		ctx.lineWidth = 7;
+		ctx.beginPath();
+		ctx.moveTo(a.x, a.y);
+		ctx.lineTo(b.x, b.y);
+		ctx.stroke();
+		ctx.strokeStyle = '#f3e2b8';
+		ctx.lineWidth = 5;
+		ctx.stroke();
+		ctx.restore();
+	}
+	return true;
+}
+
+// Un objeto con dibujo `entero` (el teléfono antiguo) armado: sano o, si algo sigue roto, el roto. Sin el dibujo,
+// devuelve false y se dibuja pieza por pieza.
+export function dibujarEntero(ctx, objeto, roto = false) {
+	if (!objeto.entero) return false;
+	const img = roto ? imagen(`${objeto.entero}_rota`) : imagen(objeto.entero);
+	if (!img) return false;
+	// Entero dentro del lienzo del objeto, sin deformarse (la bandeja de la vajilla es más alta que su lienzo)
+	const s = Math.min(objeto.ancho / img.width, objeto.alto / img.height);
+	const ancho = img.width * s, alto = img.height * s;
+	ctx.drawImage(img, (objeto.ancho - ancho) / 2, objeto.alto - alto, ancho, alto);
+	return true;
 }
 
 // Lo que se ve roto: lo que hay que reemplazar (rajado) y los tornillos flojos. Una cuerda cortada o algo despegado
@@ -270,12 +312,12 @@ function etiqueta(ctx, pieza) {
 	ctx.restore();
 }
 
-// La pila de vajilla armada con las piezas que haya, en cualquier orden y cantidad: el plato playo abajo, el hondo
-// encima, la taza y los cubiertos arriba de todo. Los platos se ven en perspectiva (aplastados). En coordenadas del
-// objeto: (x, y) es el centro de la base y `ancho`, el del plato playo. `sucia`: con su mugre encima.
-const ORDEN_PILA = ['platoPlayo', 'platoHondo', 'taza', 'cucharon', 'tenedor', 'cuchillo', 'cucharita'];
-// Cubiertos acostados sobre el lado izquierdo del plato: [corrimiento, largo] en anchos del plato playo
-const CUBIERTOS_PILA = { cucharon: [-0.2, 0.62], tenedor: [-0.12, 0.6], cuchillo: [-0.04, 0.64], cucharita: [0.04, 0.44] };
+// La pila de vajilla armada con las piezas que haya, en cualquier orden y cantidad: el plato abajo y los cubiertos
+// encima. El plato se ve en perspectiva (aplastado). En coordenadas del objeto: (x, y) es el centro de la base y
+// `ancho`, el del plato. `sucia`: con su mugre encima.
+const ORDEN_PILA = ['plato', 'cucharon', 'tenedor', 'cuchillo', 'cuchara', 'cucharita'];
+// Cubiertos acostados sobre el plato: [corrimiento, largo] en anchos del plato
+const CUBIERTOS_PILA = { cucharon: [-0.22, 0.62], tenedor: [-0.13, 0.6], cuchillo: [-0.04, 0.62], cuchara: [0.05, 0.58], cucharita: [0.14, 0.44] };
 export function pilaDeVajilla(ctx, objeto, ids, x, y, ancho, { sucia = false } = {}) {
 	const pieza = (id) => objeto.piezas.find((p) => p.id === id);
 	let arriba = y;
@@ -304,15 +346,10 @@ export function pilaDeVajilla(ctx, objeto, ids, x, y, ancho, { sucia = false } =
 		const p = pieza(id);
 		const c = caja(p.forma);
 		const aspecto = c.alto / c.ancho;
-		if (id === 'platoPlayo' || id === 'platoHondo') {
-			const w = ancho * (id === 'platoHondo' ? 0.84 : 1);
-			const h = w * aspecto * 0.42;
-			dibujar(p, x, arriba - h / 2, w, h);
-			arriba -= h * (id === 'platoHondo' ? 0.42 : 0.32);
-		} else if (id === 'taza') {
-			const w = ancho * 0.42;
-			const h = w * aspecto;
-			dibujar(p, x + ancho * 0.2, arriba - h * 0.38, w, h);
+		if (id === 'plato') {
+			const h = ancho * aspecto * 0.42;
+			dibujar(p, x, arriba - h / 2, ancho, h);
+			arriba -= h * 0.32;
 		} else {
 			const [dx, largo] = CUBIERTOS_PILA[id];
 			const h = ancho * largo;
@@ -740,33 +777,6 @@ export function frasco(ctx, x, y, ancho, alto, progreso, t, burbujas) {
 	ctx.restore();
 }
 
-export function garraIzquierda(ctx, x, y, s) {
-	const img = imagen('personajes/garra_izquierda');
-	if (img) {
-		ctx.drawImage(img, x - 90 * s, y - 40 * s, 140 * s, (140 * s * img.height) / img.width);
-		return;
-	}
-	ctx.save();
-	ctx.translate(x, y);
-	ctx.scale(s, s);
-	ctx.fillStyle = NEGRO;
-	ctx.strokeStyle = CONTORNO;
-	ctx.lineWidth = 3;
-	ctx.beginPath();
-	ctx.moveTo(-120, 120);
-	ctx.quadraticCurveTo(-60, 30, -6, 4);
-	ctx.lineTo(28, 26);
-	ctx.quadraticCurveTo(-20, 80, -40, 140);
-	ctx.closePath();
-	ctx.fill();
-	for (const [dx, dy] of [[-4, -4], [12, 4], [24, 16]]) {
-		ctx.beginPath();
-		ctx.arc(dx, dy, 9, 0, Math.PI * 2);
-		ctx.fill();
-	}
-	ctx.restore();
-}
-
 const DIBUJO_HERRAMIENTA = {
 	dedo(ctx) {},
 	trapo(ctx, t, frota) {
@@ -1015,34 +1025,24 @@ function patita(ctx, dedo) {
 	}
 }
 
-// Las dos garras de Keimy en primera persona: el punto entre las dos (GARRAS.ancla) va en (x, y). Se mueven mientras
-// frota y quedan en el primer cuadro si no. Si suben, el tramo de abajo de los brazos (desde GARRAS.brazo) se estira
-// hasta `piso`, que queda detrás de la bandeja: así no se ve dónde termina el dibujo.
-// Devuelve false si no están los dibujos (queda la garra izquierda provisoria).
-export function garras(ctx, ancho, x, y, piso, t, frota) {
-	const lista = cuadros('personajes/garras');
-	if (!lista.length) return false;
-	const img = frota ? lista[Math.floor(t * GARRAS.porSegundo) % lista.length] : lista[0];
+// La garrita de Keimy con la punta de la uña (o, si sostiene una herramienta, la punta de la herramienta) en (x, y).
+// Mientras frota se mueve un poco. Devuelve false si no está el dibujo.
+export function garrita(ctx, x, y, t, { frota = false, sosteniendo = false } = {}) {
+	const img = imagen('personajes/garrita');
+	if (!img) return false;
+	const ancho = GARRITA.ancho;
 	const alto = (ancho * img.height) / img.width;
-	const x0 = x - ancho * GARRAS.ancla.x;
-	const y0 = y - alto * GARRAS.ancla.y;
-	const corte = GARRAS.brazo;
-	ctx.drawImage(img, 0, 0, img.width, img.height * corte, x0, y0, ancho, alto * corte);
-	const desde = y0 + alto * corte;
-	const hasta = Math.max(y0 + alto, piso);
-	ctx.drawImage(img, 0, img.height * corte, img.width, img.height * (1 - corte), x0, desde - 0.5, ancho, hasta - desde + 0.5);
+	const corrida = sosteniendo ? GARRITA.sosteniendo : { x: 0, y: 0 };
+	ctx.save();
+	ctx.translate(x + corrida.x, y + corrida.y);
+	if (frota) ctx.rotate(Math.sin(t * 22) * 0.08);
+	ctx.drawImage(img, -ancho * GARRITA.punta.x, -alto * GARRITA.punta.y, ancho, alto);
+	ctx.restore();
 	return true;
 }
 
-// Dónde quedan las garras quietas: abajo, con el borde del dibujo en `abajo`
-export function garrasEnReposo(ancho, abajo) {
-	const img = cuadros('personajes/garras')[0];
-	const alto = img ? (ancho * img.height) / img.width : ancho * 0.5625;
-	return { x: ancho * GARRAS.ancla.x, y: abajo - alto * (1 - GARRAS.ancla.y) };
-}
-
-// La herramienta en la garra derecha, con la punta en (x, y): se mueve al usarla y tiembla si no sirve.
-// `sinPatita`: con las garras dibujadas, la herramienta va sola (y el dedo no se dibuja: es la garra).
+// La herramienta con la punta en (x, y): se mueve al usarla y tiembla si no sirve.
+// `sinPatita`: con la garrita dibujada, la herramienta va sola (y el dedo no se dibuja: es la garrita).
 export function herramienta(ctx, id, x, y, s, t, { frota = false, temblor = 0, sinPatita = false } = {}) {
 	if (sinPatita && id === 'dedo') return;
 	const img = cuadroDe(`herramientas/${id}${frota ? '_usando' : ''}`, t) ?? imagen(`herramientas/${id}`);
@@ -1051,7 +1051,10 @@ export function herramienta(ctx, id, x, y, s, t, { frota = false, temblor = 0, s
 	ctx.rotate(frota ? Math.sin(t * 22) * 0.12 : 0);
 	ctx.scale(s, s);
 	if (img) {
-		ctx.drawImage(img, -32, -32, 64, (64 * img.height) / img.width);
+		const alto = (64 * img.height) / img.width;
+		const punta = HERRAMIENTAS[id]?.punta;
+		if (punta) ctx.drawImage(img, -64 * punta.x, -alto * punta.y, 64, alto);
+		else ctx.drawImage(img, -32, -32, 64, alto);
 	} else {
 		ctx.lineWidth = 2.5;
 		ctx.strokeStyle = CONTORNO;

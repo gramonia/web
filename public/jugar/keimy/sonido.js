@@ -15,7 +15,13 @@ const SINTETICOS = {
 	pop: ['sine', 520, 980, 0.09, 0.22],
 	burbuja: ['sine', 480, 1150, 0.07, 0.12],
 	clic: ['square', 1300, 900, 0.035, 0.08],
-	tecla: ['square', 1600, 1100, 0.03, 0.07],
+	tecla_chica: ['square', 1600, 1100, 0.03, 0.07],
+	tecla_media_blanca: ['square', 1300, 900, 0.035, 0.07],
+	tecla_media_rosa: ['square', 1200, 850, 0.035, 0.07],
+	tecla_grande: ['square', 800, 560, 0.05, 0.07],
+	tecla_enter: ['square', 950, 620, 0.06, 0.08],
+	poner_tecla: ['triangle', 1400, 900, 0.05, 0.12],
+	sacar_pieza: ['sine', 520, 980, 0.09, 0.22],
 	pieza: ['triangle', 380, 300, 0.08, 0.18],
 	pista: ['triangle', 240, 200, 0.14, 0.12],
 	destello: ['sine', 1500, 2300, 0.25, 0.12],
@@ -30,6 +36,7 @@ const SINTETICOS = {
 	pieza_encastra: ['triangle', 760, 520, 0.09, 0.18],
 	pantalla_pling: ['sine', 1760, 1770, 0.5, 0.12],
 	brillo_color: ['sine', 1900, 2800, 0.22, 0.07],
+	telefono_ring: ['square', 1180, 1240, 0.9, 0.05],
 };
 const RELUCIENTE = [523, 659, 784, 1047];
 // Cajita de música sin archivo: campanitas de una escala pentatónica, una melodía corta que sube y vuelve

@@ -1,7 +1,8 @@
 // Arreglos de las piezas rotas. En el catálogo, una pieza rota trae `rota: true` y su lista de `arreglos`:
-// { id, tipo, herramienta, repuesto, vueltas, segundos, largo, zona }. Las piezas con el mismo `id` de arreglo son
-// un solo arreglo para el pago (los 4 tornillos flojos del celular).
-// En la limpieza, cada pieza guarda los que le faltan: { id, paso, avance }. Al terminar uno, sale de la lista.
+// { id, tipo, herramienta, repuesto, vueltas, segundos, largo, zona, pedazos }. Las piezas con el mismo `id` de arreglo
+// son un solo arreglo para el pago (los 4 tornillos flojos del celular).
+// En la limpieza, cada pieza guarda los que le faltan: { id, paso, avance } (con la pinza, también `puestos`: qué
+// pedazos ya están en su lugar). Al terminar uno, sale de la lista.
 import { PIEDRAS_POR_ARREGLO } from './config.js';
 import { sacar as sacarPieza, encastrar as encastrarPieza, montada } from './piezas.js';
 import { progreso } from './limpieza.js';
@@ -12,6 +13,7 @@ export const PASOS = {
 	atornillar: ['girar'],
 	pegar: ['trazar', 'poner', 'apretar'],
 	dar_cuerda: ['poner', 'girar'],
+	pinza: ['pinzar'],
 };
 
 const pieza = (objeto, id) => objeto.piezas.find((p) => p.id === id);
@@ -150,10 +152,25 @@ export function apretar(estado, objeto, id, segundos) {
 	return { ok: true, ...terminar(estado, id) };
 }
 
+// Con la pinza, un pedazo (`n`, de `pedazos`) en su lugar. Se arregla aparte: la pieza tiene que estar afuera.
+export function pinzar(partida, estado, objeto, id, n) {
+	const a = actual(estado, objeto, id);
+	if (a?.paso !== 'pinzar') return { ok: false, motivo: 'no-va' };
+	if (montada(estado, id)) return { ok: false, motivo: 'montada' };
+	const f = falta(partida, a);
+	if (f) return candado(f, a);
+	const puestos = (a.estado.puestos ??= []);
+	if (!a.def.pedazos[n] || puestos.includes(n)) return { ok: false, motivo: 'no-va' };
+	puestos.push(n);
+	a.estado.avance = puestos.length;
+	if (puestos.length >= a.def.pedazos.length) return { ok: true, ...terminar(estado, id) };
+	return { ok: true, listo: false, avance: puestos.length };
+}
+
 function avanceDe(def, e) {
 	const pasos = PASOS[def.tipo];
 	const paso = pasos[e.paso];
-	const parcial = paso === 'girar' ? e.avance / def.vueltas : paso === 'trazar' ? e.avance / def.largo : 0;
+	const parcial = paso === 'girar' ? e.avance / def.vueltas : paso === 'trazar' ? e.avance / def.largo : paso === 'pinzar' ? e.avance / def.pedazos.length : 0;
 	return (e.paso + Math.min(1, parcial)) / pasos.length;
 }
 

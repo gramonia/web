@@ -38,7 +38,8 @@ cuentos/                   # Copia en Markdown de cada cuento de Substack (front
 scripts/
   descargar-juegos.mjs     # Prebuild: baja y descomprime los builds web de los Releases
   sprites-caperucita.mjs   # Genera los sprites del juego Caperucita a partir del arte original
-  sprites-keimy.mjs        # Genera los dibujos de Keimy (teclado, teclas, migas, Keimy, garras, fondos) desde temp/ (a mano)
+  sprites-keimy.mjs        # Genera los dibujos de Keimy (teclado, teclas, vajilla, teléfono antiguo, Keimy, garrita, fondos) desde temp/ (a mano)
+  sonidos-keimy.mjs        # Recorta y pasa a mp3 los sonidos grabados de temp/sonidos/ (a mano; necesita ffmpeg)
   imagenes-og.mjs          # Genera las imágenes de public/img/og/ y los íconos de los juegos instalables (a mano; se pueden nombrar tareas: `node scripts/imagenes-og.mjs keimy`)
   pwa-juegos.mjs           # Integración de Astro: completa versión y archivos del sw.js de cada juego instalable (y el recursos.json de Keimy) en el build
   ranking.mjs              # Moderación del ranking: listar y borrar entradas (wrangler d1 execute)
@@ -105,7 +106,7 @@ Array de juegos. Cada juego lleva solo las plataformas que tiene:
 ## Taller de limpieza de Keimy
 - Juego web en `public/jugar/keimy/`, en desarrollo, sin ranking ni servidor: todo el progreso en `localStorage` (`gramonia_keimy`, con `version`). Al cambiar el formato, subir `VERSION` en `partida.js` y leer las versiones viejas en `migrar()` con `>=`; la partida v1 de `tests/keimy-guardado.test.mjs` se tiene que seguir abriendo igual.
 - Tabla de mugres y herramientas, precios, pagos, `CELDA` y `REINGRESO_MS` en `config.js`; objetos y clientes en `catalogo.js`. No cambiar las piezas o manchas de un objeto sin pensar en los encargos guardados (si no coinciden, el encargo vuelve a empezar sucio).
-- Dibujos y sonidos: los nombres que busca el juego están en `img/README.md` y `sonidos/README.md` (webp). Los maestros van en `temp/` (ignorado por git: no se sube nada de ahí) y se pasan con `scripts/sprites-keimy.mjs` (se pueden nombrar pasos: `node scripts/sprites-keimy.mjs vajilla`); `teclado-migas.js` y `vajilla-manchas.js` los escribe ese script.
+- Dibujos y sonidos: los nombres que busca el juego están en `img/README.md` y `sonidos/README.md` (webp). Los maestros van en `temp/` (ignorado por git: no se sube nada de ahí) y se pasan con `scripts/sprites-keimy.mjs` (se pueden nombrar pasos: `node scripts/sprites-keimy.mjs vajilla`); `teclado-migas.js`, `vajilla-manchas.js` y `telefono-antiguo.js` los escribe ese script. Los sonidos grabados (`temp/sonidos/*.m4a`) se pasan con `scripts/sonidos-keimy.mjs`.
 
 ## Privacidad del ranking (juegos web)
 - Lo usan chicos: sin login ni datos personales.

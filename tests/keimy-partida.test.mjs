@@ -1,16 +1,31 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nuevaPartida, nuevoEncargo, empezarLimpieza, revisar, entregar, perfumar, sePuedeTerminar, productoQueFalta, elegirObjeto, apartar, puedeApartar, alcanzable } from '../public/jugar/keimy/partida.js';
+import { nuevaPartida, nuevoEncargo, empezarLimpieza, revisar, entregar, perfumar, sePuedeTerminar, productoQueFalta, elegirObjeto, apartar, puedeApartar, alcanzable, disculparse, faltaParaEncargo, jugables } from '../public/jugar/keimy/partida.js';
 import { OBJETOS } from '../public/jugar/keimy/catalogo.js';
 import { MAX_PENDIENTES, HERRAMIENTAS_INICIALES } from '../public/jugar/keimy/config.js';
-import { limpiarTodo } from '../public/jugar/keimy/limpieza.js';
+import { limpiarTodo, nuevaLimpieza } from '../public/jugar/keimy/limpieza.js';
 import { sacar } from '../public/jugar/keimy/piezas.js';
 import { comprar, sumarPiedras } from '../public/jugar/keimy/tienda.js';
 import { objetoPorId } from '../public/jugar/keimy/catalogo.js';
 
-// Atiende el próximo encargo y lo deja terminado de un saque: limpio, armado y arreglado
-function atender(partida) {
-	const e = nuevoEncargo(partida);
+// Llega un cliente con este objeto
+function encargar(partida, id) {
+	const o = objetoPorId(id);
+	partida.encargo = { objeto: o.id, cliente: o.cliente, fase: 'llega', perfume: false, limpieza: nuevaLimpieza(o) };
+	return partida.encargo;
+}
+
+// Pasan clientes al azar (Keimy pide perdón a los que no puede atender) hasta uno que se puede terminar
+function llegaUnoPosible(partida) {
+	const disculpas = [];
+	for (let e = nuevoEncargo(partida, disculpas); ; e = nuevoEncargo(partida, disculpas)) {
+		if (sePuedeTerminar(partida, objetoPorId(e.objeto), e.limpieza)) return e;
+		disculpas.push(disculparse(partida));
+	}
+}
+
+// Atiende el próximo encargo que se pueda y lo deja terminado de un saque: limpio, armado y arreglado
+function atender(partida, e = llegaUnoPosible(partida)) {
 	empezarLimpieza(partida);
 	limpiarTodo(e.limpieza);
 	for (const p of Object.values(e.limpieza.piezas)) Object.assign(p, { montada: true, arreglos: [], rota: false });
@@ -18,13 +33,41 @@ function atender(partida) {
 	return entregar(partida, '2026-12-17');
 }
 
-test('al principio llega el teclado: es lo único nuevo que se termina con dedo, trapo y repasador', () => {
+test('el cliente llega al azar: no siempre el mismo, aunque al principio solo se pueda terminar el teclado', () => {
 	const p = nuevaPartida(5);
 	assert.equal(sePuedeTerminar(p, objetoPorId('teclado')), true);
 	assert.equal(sePuedeTerminar(p, objetoPorId('telefono')), false);
 	assert.equal(sePuedeTerminar(p, objetoPorId('cajita')), false);
-	for (let i = 0; i < 5; i++) assert.equal(elegirObjeto(p).id, 'teclado');
-	assert.deepEqual(productoQueFalta(p), { id: 'aguaJabon', nombre: 'Agua y jabón', precio: 8 });
+	const primeros = new Set();
+	for (let semilla = 1; semilla <= 40; semilla++) primeros.add(elegirObjeto(nuevaPartida(semilla)).id);
+	assert.ok(primeros.size >= 4, [...primeros].join(', '));
+	assert.ok(primeros.has('teclado'));
+	// Lo más barato para terminar algo nuevo: el saca brillo, que alcanza para la vajilla oxidada
+	assert.deepEqual(productoQueFalta(p), { id: 'detergente', nombre: 'Saca brillo', precio: 15 });
+});
+
+test('si le falta algo, Keimy pide perdón, dice qué le falta y llega otro al azar sin repetir, hasta uno que se puede', () => {
+	for (let semilla = 1; semilla <= 20; semilla++) {
+		const p = nuevaPartida(semilla);
+		const disculpas = [];
+		let e = nuevoEncargo(p, disculpas);
+		while (!sePuedeTerminar(p, objetoPorId(e.objeto), e.limpieza)) {
+			const falta = faltaParaEncargo(p);
+			assert.ok(falta.length > 0 && falta.every((x) => x.nombre && x.precio > 0));
+			const objeto = disculparse(p);
+			assert.equal(objeto, e.objeto);
+			assert.equal(p.encargo, null);
+			assert.ok(!disculpas.includes(objeto));
+			disculpas.push(objeto);
+			assert.ok(disculpas.length < jugables(p).length);
+			e = nuevoEncargo(p, disculpas);
+		}
+		assert.equal(disculparse(p), null);
+		assert.equal(p.encargo, e);
+	}
+	const p = nuevaPartida(1);
+	encargar(p, 'telefonoAntiguo');
+	assert.deepEqual(faltaParaEncargo(p).map((x) => x.id).sort(), ['aguaJabon', 'pinza']);
 });
 
 test('siempre hay al menos un objeto que se termina con las herramientas iniciales', () => {
@@ -38,32 +81,17 @@ test('todo lo que llega se puede terminar con lo que hay o con algo que venden l
 	for (const o of OBJETOS.filter((x) => x.jugable && x.etapa === 1)) assert.equal(alcanzable(p, o), true, o.id);
 });
 
-test('con el teclado ya en la estantería llega un objeto nuevo que pide algo de la tienda, y se guarda para después', () => {
-	const p = nuevaPartida(5);
-	atender(p);
-	const e = nuevoEncargo(p);
-	assert.notEqual(e.objeto, 'teclado');
-	assert.equal(sePuedeTerminar(p, objetoPorId(e.objeto)), false);
-	assert.equal(puedeApartar(p), false);
-	empezarLimpieza(p);
-	assert.ok(apartar(p));
-	assert.equal(p.encargo, null);
-	assert.deepEqual(p.pendientes.map((x) => x.objeto), [e.objeto]);
-	// Con algo esperando, no llega otro objeto imposible: vuelve el teclado
-	for (let i = 0; i < 4; i++) assert.equal(atender(p).objeto, 'teclado');
-});
-
 test('un encargo guardado vuelve primero apenas se tiene lo que le faltaba, ya empezado', () => {
 	const p = nuevaPartida(5);
-	atender(p);
-	const e = nuevoEncargo(p);
+	atender(p, encargar(p, 'teclado'));
+	const e = encargar(p, 'telefono');
 	empezarLimpieza(p);
 	const pieza = Object.keys(e.limpieza.piezas)[0];
 	const mancha = Object.keys(e.limpieza.piezas[pieza].manchas)[0];
 	if (mancha) e.limpieza.piezas[pieza].manchas[mancha][0] = 0;
 	apartar(p);
-	assert.equal(atender(p).objeto, 'teclado');
-	p.herramientas.push('aguaJabon', 'detergente', 'quitamanchas', 'destornillador', 'pegamento', 'jabonPetalos', 'aguaPozo');
+	assert.notEqual(atender(p).objeto, 'telefono');
+	p.herramientas.push('aguaJabon', 'detergente', 'quitamanchas', 'destornillador', 'pegamento', 'pinza', 'jabonPetalos', 'aguaPozo');
 	p.repuestos.pantallaRepuesto = 1;
 	p.repuestos.cuerdaRepuesto = 1;
 	const vuelve = nuevoEncargo(p);
@@ -75,7 +103,7 @@ test('un encargo guardado vuelve primero apenas se tiene lo que le faltaba, ya e
 
 test('guardar para después no lo trae de vuelta enseguida: vuelve después de atender a otro', () => {
 	const p = nuevaPartida(5);
-	assert.equal(nuevoEncargo(p).objeto, 'teclado');
+	encargar(p, 'teclado');
 	empezarLimpieza(p);
 	apartar(p);
 	const otro = nuevoEncargo(p);
@@ -87,24 +115,24 @@ test('guardar para después no lo trae de vuelta enseguida: vuelve después de a
 	assert.equal(nuevoEncargo(p).objeto, 'teclado');
 });
 
-test(`se guardan hasta ${MAX_PENDIENTES} encargos, y con los lugares llenos no llega nada imposible`, () => {
+test(`se guardan hasta ${MAX_PENDIENTES} encargos`, () => {
 	const p = nuevaPartida(5);
-	for (let i = 0; i < MAX_PENDIENTES; i++) {
-		nuevoEncargo(p);
+	for (const id of ['teclado', 'telefono', 'cajita']) {
+		encargar(p, id);
 		empezarLimpieza(p);
 		assert.ok(apartar(p));
 	}
 	assert.equal(p.pendientes.length, MAX_PENDIENTES);
-	const e = nuevoEncargo(p);
-	assert.equal(sePuedeTerminar(p, objetoPorId(e.objeto), e.limpieza), true);
-	p.pendientes.push({ ...e, apartado: 0 });
+	encargar(p, 'platos');
+	empezarLimpieza(p);
 	assert.equal(puedeApartar(p), false);
 	assert.equal(apartar(p), false);
+	assert.equal(p.pendientes.length, MAX_PENDIENTES);
 });
 
 test('limpio pero desarmado todavía no está reluciente', () => {
 	const p = nuevaPartida(1);
-	const e = nuevoEncargo(p);
+	const e = encargar(p, 'teclado');
 	empezarLimpieza(p);
 	sacar(e.limpieza, objetoPorId(e.objeto), 'tecla2_1');
 	limpiarTodo(e.limpieza);
@@ -115,13 +143,13 @@ test('limpio pero desarmado todavía no está reluciente', () => {
 
 test('el ciclo completo: limpiar, cobrar, guardar en la estantería y comprar', () => {
 	const p = nuevaPartida(9);
-	const r = atender(p);
+	const r = atender(p, encargar(p, 'teclado'));
 	assert.ok(r.piedras.length >= 3 && r.piedras.length <= 6);
 	assert.equal(p.piedras.total, r.piedras.length);
 	assert.equal(p.encargo, null);
 	assert.deepEqual(p.estanteria.map((e) => [e.objeto, e.cliente, e.veces]), [['teclado', 'kiribiki', 1]]);
 	p.herramientas.push('aguaJabon');
-	atender(p);
+	atender(p, encargar(p, 'telefono'));
 	assert.equal(p.atendidos, 2);
 	assert.equal(p.estanteria.length, 2);
 	sumarPiedras(p, Array(10).fill('verde'));
@@ -130,7 +158,7 @@ test('el ciclo completo: limpiar, cobrar, guardar en la estantería y comprar', 
 
 test('el perfume solo se pone si se compró, una vez, y suma una piedra', () => {
 	const p = nuevaPartida(2);
-	const e = nuevoEncargo(p);
+	const e = encargar(p, 'teclado');
 	empezarLimpieza(p);
 	limpiarTodo(e.limpieza);
 	revisar(p);
