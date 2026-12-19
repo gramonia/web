@@ -1,0 +1,56 @@
+---
+import Base from '../../layouts/Base.astro';
+import Encabezado from '../../components/Encabezado.astro';
+import GrillaJuegos from '../../components/GrillaJuegos.astro';
+import { categoriasConJuegos, juegosDeCategoria, cantidadDeJuegos, type Etiqueta } from '../../lib/catalogo';
+
+// Solo las categorías con juegos: una página vacía no le sirve a nadie
+export function getStaticPaths() {
+	return categoriasConJuegos.map((categoria) => ({ params: { categoria: categoria.slug }, props: { categoria } }));
+}
+
+const { categoria } = Astro.props as { categoria: Etiqueta };
+const lista = juegosDeCategoria(categoria.slug);
+const otras = categoriasConJuegos.filter((c) => c.slug !== categoria.slug);
+---
+
+<Base
+	titulo={`Juegos: ${categoria.nombre}`}
+	descripcion={`Juegos gratis de Gramonia de la categoría ${categoria.nombre}: ${lista.map((j) => j.nombre).join(', ')}.`}
+	imagen={{ ruta: '/img/og/juegos.jpg', alt: 'Las portadas de los juegos de Gramonia' }}
+>
+	<section class="banda">
+		<div class="contenido">
+			<Encabezado titulo={categoria.nombre} personaje="gobi" alt="Gobi, el más chiquito de los Lobos guardianes, con su lupa" ancho={320} alto={557}>
+				<p class="intro">{cantidadDeJuegos(lista.length)} de esta categoría. <a href="/juegos/">Ver todos los juegos</a>.</p>
+			</Encabezado>
+			<GrillaJuegos juegos={lista} />
+			{
+				otras.length > 0 && (
+					<nav class="otras" aria-label="Otras categorías">
+						<h2>Otras categorías</h2>
+						<p class="acciones">
+							{otras.map((c) => (
+								<a class="boton claro" href={`/categorias/${c.slug}/`}>
+									{c.nombre}
+								</a>
+							))}
+						</p>
+					</nav>
+				)
+			}
+		</div>
+	</section>
+</Base>
+
+<style>
+	.otras {
+		margin-top: 48px;
+	}
+
+	.otras h2 {
+		margin: 0;
+		font-size: 28px;
+		color: var(--lila);
+	}
+</style>

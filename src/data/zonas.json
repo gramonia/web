@@ -1,0 +1,44 @@
+[
+  {
+    "slug": "arbol-magico",
+    "nombre": "Árbol Mágico",
+    "descripcion": "El centro de la isla. Más allá de su copa vive el Rocanón, y de noche sus plumas brillan como estrellas.",
+    "idMapa": "zona-arbol-magico"
+  },
+  {
+    "slug": "gramonia-total",
+    "nombre": "Toda Gramonia",
+    "descripcion": "Juegos que recorren la isla entera, de punta a punta.",
+    "idMapa": "zona-gramonia-total"
+  },
+  {
+    "slug": "bosque-de-las-hormigas",
+    "nombre": "Bosque de las Hormigas",
+    "descripcion": "Un bosque donde cada sendero se parece a otro. Lo cuidan su Lobo Guardián y, sobre todo, las Hormiguitas.",
+    "idMapa": "zona-bosque-de-las-hormigas"
+  },
+  {
+    "slug": "mares-de-las-islas-arcoiris",
+    "nombre": "Mares de las Islas Arcoíris",
+    "descripcion": "Las aguas que rodean Gramonia, donde navegan las Caperucitas piratas.",
+    "idMapa": "zona-mares-de-las-islas-arcoiris"
+  },
+  {
+    "slug": "reino-animal",
+    "nombre": "Reino Animal",
+    "descripcion": "Donde viven y trabajan los animales de Gramonia, con su río y sus talleres.",
+    "idMapa": "zona-reino-animal"
+  },
+  {
+    "slug": "prado-de-las-hadas",
+    "nombre": "Prado de las Hadas",
+    "descripcion": "El prado lleno de flores donde las Hadas despiertan en sus capullos.",
+    "idMapa": "zona-prado-de-las-hadas"
+  },
+  {
+    "slug": "isla-negra",
+    "nombre": "Isla Negra",
+    "descripcion": "Una isla lejana y misteriosa, al otro lado del mar.",
+    "idMapa": "zona-isla-negra"
+  }
+]

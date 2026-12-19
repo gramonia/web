@@ -1,137 +1,47 @@
 # Gramonia — sitio web (gramonia/web)
 
-Sitio oficial de Gramonia: cuentos, juegos (web y Android), galería y quiénes somos.
-Estático, publicado como Cloudflare Worker con assets (plan gratis): `wrangler.jsonc` sirve `./dist`, solo en `gramonia.com.ar` (la dirección `workers.dev` está desactivada: ahí Turnstile no funciona). Un Worker chico (`src/worker.ts`) atiende solo `/api/*` (ranking de los juegos).
-Dominio: `gramonia.com.ar` (registrado en NIC Argentina; NIC solo permite delegar DNS, así que los DNS están delegados a Cloudflare).
+Sitio de Gramonia: cuentos (desde Substack), juegos (web y Android), mapa, galería y quiénes somos. Para chicos.
+Astro estático en un Cloudflare Worker con assets (`wrangler.jsonc` sirve `./dist`), solo en `gramonia.com.ar` (sin `workers.dev`: ahí Turnstile no anda). `src/worker.ts` atiende solo `/api/*` (ranking). Única base: D1 `gramonia-ranking`; único secreto: `TURNSTILE_SECRET` (en Cloudflare; `.dev.vars` en local). Dominio en NIC Argentina con los DNS delegados a Cloudflare.
 
-## Stack
-- Astro (template minimal), sin framework de UI salvo que haga falta.
-- `npm run build` corre primero el prebuild (descarga de juegos web) y después Astro → salida en `dist/`.
-- `npm run dev` usa `astro dev --host` (se trabaja dentro de un devcontainer).
-- `npm test` corre los tests del modelo de los juegos (`tests/`, con `node:test`, sin dependencias): reglas, verificación de partidas, generador del mundo, tope de puntaje y apodos. No testean el dibujo ni las imágenes. Corren en cada PR (`.github/workflows/tests.yml`) junto con el build.
-- Sin servidor propio ni secretos en el código. La única base es D1 `gramonia-ranking` (ranking); el único secreto, `TURNSTILE_SECRET`, vive en Cloudflare (`.dev.vars` en local, no se versiona).
+## Comandos
+- `npm run dev` (astro dev --host, en devcontainer) · `npm run build` (valida el catálogo y arma `dist/`) · `npm test` (`tests/*.test.mjs`, node:test).
+- `node scripts/nuevo-juego.mjs <slug> "<Nombre>" <categoria> [zona]` · `node scripts/validar-catalogo.mjs` · `node scripts/ranking.mjs listar|borrar <id> [--remote]`.
+- `node scripts/imagenes-og.mjs [tarea]` (imágenes para compartir e íconos) · `scripts/sprites-*.mjs`, `scripts/sonidos-keimy.mjs` (a mano, desde `temp/`).
+- CI (cada PR): `npm test`, `npm run build` y el bundle del Worker (`wrangler deploy --dry-run`). Rebuild semanal por Deploy Hook.
 
-## Estructura
+## Carpetas
 ```
-src/
-  pages/
-    index.astro            # Inicio
-    cuentos.astro          # Lista de cuentos (desde el RSS de Substack)
-    juegos.astro           # Catálogo de juegos (generado desde juegos.json)
-    galeria.astro          # Galería de imágenes principales
-    quienes-somos.astro
-    privacidad/            # Políticas de privacidad de las apps (ES y /en)
-  data/
-    juegos.json            # Catálogo de juegos (fuente única de verdad)
-  layouts/
-  components/
-  worker.ts                # Worker: /api/* (ranking) y el resto a los assets (binding ASSETS)
-public/
-  img/                     # Imágenes del sitio y portadas
-  img/og/                  # Imágenes para compartir (1200×630, JPG). Las genera scripts/imagenes-og.mjs
-  robots.txt               # Todo permitido menos /api/; apunta al sitemap
-  juegos/<slug>/           # Builds web descargados en el prebuild. NO se versionan (.gitignore)
-  jugar/<slug>/            # Juegos web hechos acá (HTML + JS, sin build). Sí se versionan. Ver README.md
-tests/                     # Tests del modelo de los juegos (npm test). jugadores.mjs simula partidas y vuelos
-migrations/                # Esquema de la D1 gramonia-ranking (wrangler d1 migrations): puntajes y partidas
-cuentos/                   # Copia en Markdown de cada cuento de Substack (frontmatter: titulo, subtitulo, resumen, fecha, slug, url, autores, portada)
-scripts/
-  descargar-juegos.mjs     # Prebuild: baja y descomprime los builds web de los Releases
-  sprites-caperucita.mjs   # Genera los sprites del juego Caperucita a partir del arte original
-  sprites-keimy.mjs        # Genera los dibujos de Keimy (teclado, teclas, vajilla, teléfono antiguo, Keimy, garrita, fondos) desde temp/ (a mano)
-  sonidos-keimy.mjs        # Recorta y pasa a mp3 los sonidos grabados de temp/sonidos/ (a mano; necesita ffmpeg)
-  imagenes-og.mjs          # Genera las imágenes de public/img/og/ y los íconos de los juegos instalables (a mano; se pueden nombrar tareas: `node scripts/imagenes-og.mjs keimy`)
-  pwa-juegos.mjs           # Integración de Astro: completa versión y archivos del sw.js de cada juego instalable (y el recursos.json de Keimy) en el build
-  ranking.mjs              # Moderación del ranking: listar y borrar entradas (wrangler d1 execute)
-.github/workflows/
-  rebuild-semanal.yml      # Llama al Deploy Hook de Cloudflare (secreto CF_DEPLOY_HOOK)
+src/pages/           inicio, cuentos, juegos (buscador), mapa, categorias/[categoria], zonas/[zona], galeria, quienes-somos, estetica (muestrario, noindex)
+src/data/            juegos.json (catálogo), categorias.json, tags.json, zonas.json, sinonimos.json
+src/lib/             catalogo.ts (datos para las páginas), mapa.mjs (zonas del SVG → links)
+src/mapa/mapa.svg    dibujo del mapa (provisorio; ver docs/mapa.md)
+src/components/      Encabezado, TarjetaJuego, GrillaJuegos, Mapa · src/layouts/Base.astro (meta, OG, noindex)
+src/worker.ts        API del ranking
+public/jugar/<slug>/ juegos web hechos acá (HTML + módulos ES + canvas, sin build); cada uno con su CLAUDE.md
+public/jugar/comun/  base común de los juegos (ver su README.md) y tokens.css, la paleta del sitio y los juegos
+public/juegos/<slug>/ builds web descargados (prebuild PENDIENTE, no se versiona)
+plantillas/juego/    plantilla de juego nuevo · tests/ · migrations/ (D1) · cuentos/ (copia en Markdown) · docs/
+temp/                maestros de dibujos y sonidos: ignorado por git, nunca se sube nada
 ```
 
-## Formato de src/data/juegos.json
-Array de juegos. Cada juego lleva solo las plataformas que tiene:
-```json
-{
-  "nombre": "Gramonia a Color",
-  "slug": "color",
-  "descripcion": "Texto corto para la tarjeta.",
-  "portada": "/img/juegos/color.webp",
-  "plataformas": {
-    "web": "https://github.com/gramonia/color/releases/latest/download/web.zip",
-    "playStore": "https://play.google.com/store/apps/details?id=...",
-    "apk": [
-      { "etiqueta": "Descargar APK", "url": "https://github.com/gramonia/color/releases/latest/download/gramonia-color.apk" }
-    ]
-  }
-}
-```
-- `slug`: minúsculas, sin espacios. Define la ruta del juego web: `/juegos/<slug>/`.
-- `tipo` (opcional, string): qué clase de juego es, en pocas palabras ("Pintar por números"). Va arriba del nombre en la tarjeta.
-- `requisitos` (opcional, string): requisitos para jugar ("Android 7 o más"). Va al pie de la tarjeta.
-- `estado` (opcional, string): aviso destacado al lado del tipo ("En desarrollo").
-- `plataformas.web` (opcional, string): URL de un zip con el build web. Un solo build por juego.
-- `plataformas.local` (opcional, string): ruta de un juego web que vive en este repo (`public/jugar/<slug>/`), por ejemplo `/jugar/caperucita/`. Muestra el botón "Jugar" sin pasar por el prebuild.
-- `plataformas.pwa` (opcional, string): ruta del `manifest.webmanifest` de un juego web instalable (va junto con `local`). En el celular muestra el botón "Descargar", que instala el juego; si el navegador no lo permite (iPhone, Firefox), explica cómo agregarlo a inicio. Solo se enlaza el manifest del primero que lo tenga.
-- `plataformas.playStore` (opcional, string): link a la ficha de Google Play.
-- `plataformas.apk` (opcional, lista): uno o más APK descargables, cada uno con `etiqueta` (texto del botón) y `url`. Sirve para variantes (versiones, arquitecturas, demo/completo).
-- Dos juegos que salen del mismo Release son dos entradas distintas, cada una apuntando a su archivo.
-- Preferir links `releases/latest/download/<archivo>` con nombre de archivo fijo: así no hay que tocar el JSON en cada versión. Requiere repos públicos.
-- La página de juegos muestra un botón por plataforma presente: "Jugar" (web o local), "Descargar" (pwa, solo en celular), "Google Play", y uno por cada APK.
-- No inventar campos sin actualizar este archivo.
+## Reglas que no se rompen
+- **URLs publicadas**: no mover ni borrar. `/jugar/caperucita/` y `/jugar/keimy/` son el scope de PWAs instaladas; los juegos van en `public/jugar/<slug>/`, sin subcarpetas: la categoría vive en el catálogo, no en la ruta. Ídem URLs de privacidad ([docs/privacidad-apps.md](docs/privacidad-apps.md)).
+- **Modelo de Caperucita**: reglas, mundo, física, azar y verificación no cambian de comportamiento; el Worker repite las partidas del ranking. Skill `ranking`.
+- **Guardado de Keimy** (`gramonia_keimy`): formato con `VERSION` y `migrar()`; la partida v1 del test se sigue abriendo. Ver `public/jugar/keimy/CLAUDE.md`.
+- **Privacidad del ranking**: chicos, sin login ni datos personales; solo juego, apodo, puntaje, nivel y fecha; sin IP; Turnstile recién al tocar "Enviar". Skill `ranking`.
+- **Catálogo**: cada campo de `juegos.json` documentado y validado (`scripts/validar-catalogo.mjs` rechaza lo desconocido). Skill `catalogo-y-mapa`.
+- **Juegos nuevos**: siempre con `nuevo-juego.mjs`, nunca boilerplate a mano. Lo compartido va en `comun/`, no se copia. Skill `nuevo-juego`.
+- **Diseño**: mobile first (base 360 px, después `min-width`), sin scroll horizontal, el pie siempre al fondo y sin tapar nada; probar celu parado, acostado, tablet y compu. Skill `estetica`.
+- **En los juegos**: en el menú un toque no arranca la partida (solo "Jugar" o Espacio); el modelo no usa `Math.random` ni DOM. Skill `trabajar-en-juego`.
+- `npm test` y `npm run build` pasan antes de dar algo por terminado.
+- Textos en español rioplatense. Imágenes webp (OG en JPG) y con `alt`. Commits chicos en español. Sin dependencias pesadas sin consultar. Comentarios solo para decisiones.
 
-## Juegos web: cómo llegan al sitio
-1. En el repo del juego se compila con:
-   ```
-   flutter build web --release --no-web-resources-cdn --base-href /juegos/<slug>/
-   ```
-   El `<slug>` tiene que coincidir con el de `juegos.json`, con barra al principio y al final. Sin esto el juego carga en blanco.
-2. Se comprime el contenido de `build/web/` (los archivos en la raíz del zip, sin carpeta contenedora) como `web.zip` y se sube al Release del juego.
-3. En el build del sitio, `scripts/descargar-juegos.mjs`:
-   - lee `juegos.json`, baja cada `plataformas.web` y lo descomprime en `public/juegos/<slug>/`;
-   - si una descarga falla, avisa por consola y sigue (no rompe el build); ese juego se muestra sin el botón "Jugar";
-   - borra `public/juegos/` antes de empezar para no dejar builds viejos.
-4. Para publicar una versión nueva de un juego: nuevo Release en su repo + redeploy del sitio (Deploy Hook o a mano).
-
-## Cuentos (Substack)
-- Substack es la plataforma principal; el sitio solo lista y enlaza.
-- La página Cuentos lee `https://<substack>.substack.com/feed` en build con `rss-parser`.
-- Hasta la Fase 2, la página Cuentos arma las tarjetas desde `cuentos/*.md` (miniatura de la portada, título, `resumen`, link al post). Un cuento nuevo en Substack no aparece hasta regenerar esa carpeta.
-- Si el feed falla (red, timeout, XML roto), el build NO debe romperse: se muestra un mensaje y un link a Substack.
-- El refresco es por Deploy Hook (GitHub Action semanal o a mano).
-
-## Privacidad de apps
-- La política de gramonia-color vive hoy en `ivanknop.github.io/gramonia-color/privacidad/` (y `/en`) y está cargada en Play Console.
-- Debe publicarse aquí con el mismo contenido antes de cambiar el link en Play Console y mudar el repo.
-- No borrar ni mover URLs de privacidad ya publicadas sin avisar.
-
-## Taller de limpieza de Keimy
-- Juego web en `public/jugar/keimy/`, en desarrollo, sin ranking ni servidor: todo el progreso en `localStorage` (`gramonia_keimy`, con `version`). Al cambiar el formato, subir `VERSION` en `partida.js` y leer las versiones viejas en `migrar()` con `>=`; la partida v1 de `tests/keimy-guardado.test.mjs` se tiene que seguir abriendo igual.
-- Tabla de mugres y herramientas, precios, pagos, `CELDA` y `REINGRESO_MS` en `config.js`; objetos y clientes en `catalogo.js`. No cambiar las piezas o manchas de un objeto sin pensar en los encargos guardados (si no coinciden, el encargo vuelve a empezar sucio).
-- Dibujos y sonidos: los nombres que busca el juego están en `img/README.md` y `sonidos/README.md` (webp). Los maestros van en `temp/` (ignorado por git: no se sube nada de ahí) y se pasan con `scripts/sprites-keimy.mjs` (se pueden nombrar pasos: `node scripts/sprites-keimy.mjs vajilla`); `teclado-migas.js`, `vajilla-manchas.js` y `telefono-antiguo.js` los escribe ese script. Los sonidos grabados (`temp/sonidos/*.m4a`) se pasan con `scripts/sonidos-keimy.mjs`.
-
-## Privacidad del ranking (juegos web)
-- Lo usan chicos: sin login ni datos personales.
-- Se guarda solo: juego, apodo, puntaje, nivel y fecha (tabla `puntajes`). Ni IP, ni navegador, ni identificadores.
-- Apodo libre con reglas (`public/jugar/caperucita/apodos.js` → `validarApodo`): 3 a 20 caracteres, solo letras latinas y espacios, sin números (así no se confunde con el puntaje ni entran teléfonos o años), y filtro de palabras feas y de redes/contacto (`palabras-prohibidas.js`). El juego avisa mientras se escribe; el Worker decide. El formulario pide no poner el nombre real. Si se escapa una palabra, agregarla a las listas y borrar la entrada.
-- Partidas (tabla `partidas`): id al azar, semilla, hora de inicio y si se usó. Nada de quien juega. Se borran al día siguiente.
-- El puntaje no lo manda el juego: el Worker repite la partida con la semilla y los eventos anotados (`verificar-partida.js`) y guarda el que calcula él.
-- El límite de envíos usa un hash de la IP con la fecha del día, solo en memoria del rate limiter de Cloudflare.
-- Turnstile se carga recién cuando alguien aprieta "Enviar", no antes.
-- Para borrar una entrada: `node scripts/ranking.mjs listar --remote` y `node scripts/ranking.mjs borrar <id> --remote`.
-
-## Diseño
-- Mobile first: los estilos base son los del celular (desde 360 px de ancho) y las pantallas más grandes se agregan con `@media (min-width: …)`. No escribir estilos de escritorio para después corregirlos con `max-width`.
-- Probar cada cambio visual en celular parado (360–412 px), celular acostado, tablet y escritorio.
-- El pie de página va siempre al fondo: en las páginas cortas queda pegado abajo de la pantalla (body en columna con `min-height: 100dvh` y `main` que crece), y en las largas, después de todo el contenido.
-- El pie nunca tapa ni recorta nada del contenido: nada de `position: fixed`/`absolute` sobre el contenido ni imágenes cortadas por el pie. Entre el último elemento y el pie queda aire.
-- Sin scroll horizontal: lo decorativo que sobresale (personajes que asoman) se recorta con `overflow-x: clip` en su contenedor.
-
-## Vista previa, buscadores y juego instalable
-- `site` está en `astro.config.mjs`; `Base.astro` arma canonical, Open Graph y Twitter con URLs absolutas.
-- Cada página pasa su imagen con la prop `imagen` (`{ ruta, alt }`) de `Base.astro`: JPG o PNG de 1200×630 en `public/img/og/` (no webp: WhatsApp no siempre lo muestra).
-- Los juegos Caperucita y Keimy son PWA (`manifest.webmanifest`, `sw.js`, `sin-conexion.js`). Caperucita se instala con "Descargar" en /juegos/; Keimy todavía no tiene ese botón (sin `plataformas.pwa`, porque /juegos/ enlaza un solo manifest) y se instala desde el navegador. En el menú de cada juego un toque no arranca la partida: solo el botón "Jugar" (o Espacio). El service worker nunca guarda `/api/` ni Turnstile. La versión de la caché la pone el build: no se toca a mano. Ver README.
-
-## Convenciones
-- Textos del sitio en español rioplatense.
-- Imágenes optimizadas (webp cuando se pueda) y con `alt`.
-- Commits chicos y descriptivos, en español.
-- No agregar dependencias pesadas sin consultar.
+## Para X, usá la skill Y
+- Crear un juego web nuevo → `nuevo-juego`.
+- Cambiar o iterar un juego existente (mecánica, controles, dibujo, sonido, tests) → `trabajar-en-juego`.
+- Campos de `juegos.json`, zonas, sinónimos del buscador, arte del mapa → `catalogo-y-mapa`.
+- Colores, tipografías, bordes, botones, HUD, carteles, cualquier tarea visual → `estetica`.
+- Instalable y sin internet (manifest, service worker, caché) → `pwa`.
+- Ranking: partidas con semilla, verificación en el Worker, apodos, moderación → `ranking`.
+- Juegos Flutter que llegan por Releases (`plataformas.web`) → `juegos-flutter-web`.
+- Cuentos de Substack → [docs/cuentos.md](docs/cuentos.md). Vista previa al compartir y buscadores → [docs/vista-previa.md](docs/vista-previa.md).

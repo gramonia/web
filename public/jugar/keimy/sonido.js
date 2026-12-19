@@ -1,14 +1,11 @@
-// Sonido con Web Audio. Cada sonido busca sus archivos en sonidos/ (ver sonidos/README.md); si no están, suena
+// Sonido de Keimy. Cada sonido busca sus archivos en sonidos/ (ver sonidos/README.md); si no están, suena
 // una versión sintética muy suave, así el juego nunca queda mudo ni se rompe.
+// El motor (AudioContext, preferencias, archivos con variantes, música) es el común: ../comun/sonido.js.
 import { MUSICA, HERRAMIENTAS } from './config.js';
 import { existe } from './recursos.js';
+import * as comun from '../comun/sonido.js';
 
-let ctx = null;
-let efectos = null;
-const prefs = { efectos: true, musica: true };
-const buffers = new Map(); // nombre → AudioBuffer[] (vacío = falta, se sintetiza)
-let musica = null;
-let sinMusica = false;
+export { vibrar } from '../comun/sonido.js';
 
 // Tono de cada sonido sintético: [forma, frecuencia inicial, final, duración, volumen]
 const SINTETICOS = {
@@ -51,71 +48,27 @@ const RUIDO = {
 };
 const VARIANTES = 4;
 
+const cargar = (nombre) => comun.cargarSonido(nombre, { carpeta: 'sonidos/', existe });
+
 export function configurar(nuevas) {
-	Object.assign(prefs, nuevas);
-	if (efectos) efectos.gain.setTargetAtTime(prefs.efectos ? 1 : 0, ctx.currentTime, 0.03);
-	if (musica) musica.muted = !prefs.musica;
+	comun.cambiarPreferencias(nuevas);
+	const prefs = comun.preferencias();
 	if (!prefs.efectos) pararFrotar();
 	if (prefs.musica) tocarMusica();
-	else musica?.pause();
+	else comun.pausarMusica();
 }
 
 export function activar() {
-	if (!ctx) {
-		const AC = window.AudioContext || window.webkitAudioContext;
-		if (!AC) return;
-		ctx = new AC();
-		efectos = ctx.createGain();
-		efectos.gain.value = prefs.efectos ? 1 : 0;
-		efectos.connect(ctx.destination);
-		for (const nombre of [...Object.keys(SINTETICOS), 'reluciente', 'cajita_melodia']) cargar(nombre);
-	}
-	if (ctx.state === 'suspended') ctx.resume();
-	if (prefs.musica) tocarMusica();
-}
-
-async function bajar(url) {
-	if (!existe(url)) throw new Error(url);
-	const r = await fetch(url);
-	if (!r.ok) throw new Error(url);
-	return ctx.decodeAudioData(await r.arrayBuffer());
-}
-
-// Varias versiones por sonido (pop_1.mp3, pop_2.mp3…); también vale un solo pop.mp3
-async function cargar(nombre) {
-	if (buffers.has(nombre)) return;
-	const lista = [];
-	buffers.set(nombre, lista);
-	for (let i = 1; i <= VARIANTES; i++) {
-		try {
-			lista.push(await bajar(`sonidos/${nombre}_${i}.mp3`));
-		} catch {
-			break;
-		}
-	}
-	if (!lista.length) {
-		try {
-			lista.push(await bajar(`sonidos/${nombre}.mp3`));
-		} catch {
-			/* falta: se sintetiza */
-		}
-	}
+	const recien = !comun.contexto();
+	if (!comun.activarAudio()) return;
+	if (recien) for (const nombre of [...Object.keys(SINTETICOS), 'reluciente', 'cajita_melodia']) cargar(nombre);
+	if (comun.preferencias().musica) tocarMusica();
 }
 
 export function tocar(nombre, { volumen = 1, variacion = 0.08 } = {}) {
-	if (!ctx || !prefs.efectos) return;
+	if (!comun.efectosPrendidos()) return;
 	const tono = 1 + (Math.random() * 2 - 1) * variacion;
-	const lista = buffers.get(nombre);
-	if (lista?.length) {
-		const fuente = ctx.createBufferSource();
-		fuente.buffer = lista[Math.floor(Math.random() * lista.length)];
-		fuente.playbackRate.value = tono;
-		const g = ctx.createGain();
-		g.gain.value = volumen;
-		fuente.connect(g).connect(efectos);
-		fuente.start();
-		return;
-	}
+	if (comun.tocarArchivo(nombre, { volumen, tono })) return;
 	if (nombre === 'reluciente') {
 		RELUCIENTE.forEach((f, i) => sintetizar(['sine', f, f, 0.32, 0.14], tono, volumen, i * 0.11));
 		return;
@@ -131,23 +84,13 @@ export function tocar(nombre, { volumen = 1, variacion = 0.08 } = {}) {
 }
 
 function sintetizar([forma, f0, f1, dur, vol], tono, volumen, demora = 0) {
-	const t = ctx.currentTime + demora;
-	const osc = ctx.createOscillator();
-	osc.type = forma;
-	osc.frequency.setValueAtTime(f0 * tono, t);
-	osc.frequency.exponentialRampToValueAtTime(f1 * tono, t + dur);
-	const g = ctx.createGain();
-	g.gain.setValueAtTime(0.0001, t);
-	g.gain.exponentialRampToValueAtTime(vol * volumen, t + Math.min(0.015, dur / 3));
-	g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-	osc.connect(g).connect(efectos);
-	osc.start(t);
-	osc.stop(t + dur + 0.02);
+	comun.tono(f0 * tono, f1 * tono, dur, forma, vol * volumen, demora, { ataque: Math.min(0.015, dur / 3) });
 }
 
 let ruido = null;
 function bufferDeRuido() {
 	if (ruido) return ruido;
+	const ctx = comun.contexto();
 	ruido = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
 	const datos = ruido.getChannelData(0);
 	let marron = 0;
@@ -163,10 +106,12 @@ let frote = null;
 
 // `nombre`: otro loop que no es el de frotar con la herramienta (la llave de la cajita: cuerda_llave_loop)
 export function empezarFrotar(herramienta, nombre = HERRAMIENTAS[herramienta]?.loop ?? `frotar_${herramienta}`) {
-	if (!ctx || !prefs.efectos) return;
+	if (!comun.efectosPrendidos()) return;
+	const ctx = comun.contexto();
+	const efectos = comun.salidaEfectos();
 	pararFrotar();
 	cargar(nombre);
-	const archivo = buffers.get(nombre)?.[0];
+	const archivo = comun.archivosDe(nombre)[0];
 	const fuente = ctx.createBufferSource();
 	fuente.buffer = archivo ?? bufferDeRuido();
 	fuente.loop = true;
@@ -197,6 +142,7 @@ export function empezarFrotar(herramienta, nombre = HERRAMIENTAS[herramienta]?.l
 
 export function velocidadFrotar(v) {
 	if (!frote) return;
+	const ctx = comun.contexto();
 	const intensidad = Math.min(1, v / 900);
 	const t = ctx.currentTime;
 	frote.g.gain.setTargetAtTime((frote.archivo ? 0.7 : 0.16) * (0.15 + 0.85 * intensidad), t, 0.06);
@@ -207,6 +153,7 @@ export function velocidadFrotar(v) {
 
 export function pararFrotar() {
 	if (!frote) return;
+	const ctx = comun.contexto();
 	const { fuente, g, corte } = frote;
 	frote = null;
 	g.gain.setTargetAtTime(0, ctx.currentTime, 0.07);
@@ -214,33 +161,18 @@ export function pararFrotar() {
 	corte?.stop(ctx.currentTime + 0.4);
 }
 
-let ultimaVibracion = 0;
-export function vibrar(ms = 6) {
-	if (!prefs.efectos || !navigator.vibrate) return;
-	const ahora = performance.now();
-	if (ahora - ultimaVibracion < 110) return;
-	ultimaVibracion = ahora;
-	navigator.vibrate(ms);
-}
-
 function tocarMusica() {
-	if (!ctx || sinMusica || !existe(MUSICA)) return;
-	if (!musica) {
-		musica = new Audio(MUSICA);
-		musica.loop = true;
-		musica.volume = 0.35;
-		musica.addEventListener('error', () => (sinMusica = true), { once: true });
-	}
-	musica.muted = !prefs.musica;
-	musica.play().catch(() => {});
+	if (!comun.contexto() || !existe(MUSICA)) return;
+	comun.tocarMusica(MUSICA, 0.35);
 }
 
 export function pausarTodo() {
 	pararFrotar();
-	musica?.pause();
+	comun.pausarMusica();
 }
 
 export function seguirTodo() {
+	const ctx = comun.contexto();
 	if (ctx?.state === 'suspended') ctx.resume();
-	if (prefs.musica) tocarMusica();
+	if (comun.preferencias().musica) tocarMusica();
 }

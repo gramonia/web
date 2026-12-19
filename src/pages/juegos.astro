@@ -1,34 +1,11 @@
 ---
 import Base from '../layouts/Base.astro';
 import Encabezado from '../components/Encabezado.astro';
-import juegosData from '../data/juegos.json';
-
-interface Apk {
-	etiqueta: string;
-	url: string;
-}
-
-interface Juego {
-	nombre: string;
-	slug: string;
-	descripcion: string;
-	portada: string;
-	tipo?: string;
-	requisitos?: string;
-	estado?: string;
-	plataformas: {
-		web?: string;
-		local?: string;
-		pwa?: string;
-		playStore?: string;
-		apk?: Apk[];
-	};
-}
-
-const juegos: Juego[] = juegosData;
+import GrillaJuegos from '../components/GrillaJuegos.astro';
+import { juegos, esWeb, categoriasConJuegos, tagsConJuegos, normalizar, type Juego } from '../lib/catalogo';
+import sinonimosData from '../data/sinonimos.json';
 
 // Dos secciones: los que se juegan en el navegador (build web o juego de este repo) y el resto, que son de Android
-const esWeb = (j: Juego) => Boolean(j.plataformas.web || j.plataformas.local);
 const secciones = [
 	{ titulo: 'Juegos Web', juegos: juegos.filter(esWeb) },
 	{ titulo: 'Juegos Android', juegos: juegos.filter((j) => !esWeb(j)) },
@@ -38,6 +15,12 @@ const nombres = (lista: Juego[]) => new Intl.ListFormat('es', { type: 'conjuncti
 // Un solo manifest por página: el del primer juego instalable (hoy, Caperucita)
 const manifest = juegos.find((j) => j.plataformas.pwa)?.plataformas.pwa;
 const descripcion = `Juegos gratis de Gramonia para chicas y chicos: ${nombres(juegos.filter(esWeb))} en el navegador, y ${nombres(juegos.filter((j) => !esWeb(j)))} para Android.`;
+
+// El diccionario se normaliza acá para que el script del navegador solo compare
+const sinonimos = {
+	sinonimos: Object.fromEntries(Object.entries(sinonimosData.sinonimos).map(([k, v]) => [normalizar(k), v.map(normalizar)])),
+	ignorar: sinonimosData.ignorar.map(normalizar),
+};
 ---
 
 <Base
@@ -49,201 +32,283 @@ const descripcion = `Juegos gratis de Gramonia para chicas y chicos: ${nombres(j
 	<section class="banda">
 		<div class="contenido">
 			<Encabezado titulo="Juegos" personaje="gobi" alt="Gobi, el más chiquito de los Lobos guardianes, con su lupa" ancho={320} alto={557}>
+				<p class="intro a-la-izquierda">También podés buscarlos recorriendo el <a href="/mapa/">mapa de Gramonia</a>.</p>
 			</Encabezado>
+
+			{/* Sin JS no hay buscador: quedan los links a cada categoría y el catálogo completo */}
+			<nav class="categorias" aria-label="Categorías" data-sin-js>
+				{categoriasConJuegos.map((c) => <a class="chip" href={`/categorias/${c.slug}/`}>{c.nombre}</a>)}
+			</nav>
+
+			<search class="buscador" data-buscador hidden>
+				<label class="pregunta" for="buscar">¿A qué querés jugar?</label>
+				<input id="buscar" type="search" placeholder="Saltar, piratas, Regina…" autocomplete="off" enterkeyhint="search" />
+				<div class="chips" role="group" aria-label="Categorías">
+					{categoriasConJuegos.map((c) => <button type="button" class="chip" data-categoria={c.slug} aria-pressed="false">{c.nombre}</button>)}
+				</div>
+				<details class="mas" data-mas>
+					<summary>Cómo se juega</summary>
+					<div class="chips" role="group" aria-label="Cómo se juega">
+						{tagsConJuegos.map((t) => <button type="button" class="chip tag" data-tag={t.slug} aria-pressed="false">{t.nombre}</button>)}
+					</div>
+				</details>
+				<p class="resultado" role="status" aria-live="polite">
+					<span data-resultado></span>
+					<button type="button" class="limpiar" data-limpiar hidden>Ver todos</button>
+				</p>
+			</search>
 
 			{
 				secciones.map((seccion) => (
-			<h2 class="seccion">{seccion.titulo}</h2>
-			<div class="grilla">
-				{
-					seccion.juegos.map((juego) => {
-						const { web, local, pwa, playStore, apk = [] } = juego.plataformas;
-						// El primer botón va naranja; los demás, claros.
-						const botones = [
-							...(web ? [{ texto: 'Jugar', href: `/juegos/${juego.slug}/`, externo: false }] : []),
-							...(local ? [{ texto: 'Jugar', href: local, externo: false }] : []),
-							...(playStore ? [{ texto: 'Google Play', href: playStore, externo: true }] : []),
-							...apk.map((a) => ({ texto: a.etiqueta, href: a.url, externo: true })),
-						];
-						return (
-							<article class="juego figurita">
-								<div class="cabecera">
-									<img src={juego.portada} alt="" width="96" height="96" loading="lazy" />
-									<div>
-										{(juego.tipo || juego.estado) && (
-											<p class="tipo">
-												{juego.tipo}
-												{juego.tipo && juego.estado && ' · '}
-												{juego.estado && <b>{juego.estado}</b>}
-											</p>
-										)}
-										<h3>{juego.nombre}</h3>
-									</div>
-								</div>
-								<p class="descripcion">{juego.descripcion}</p>
-								{/* Botones y requisitos se muestran siempre (aunque estén vacíos) para que las filas de todas las tarjetas coincidan */}
-								<p class="acciones">
-									{botones.map((b, i) => (
-										<a class:list={['boton', { claro: i > 0 }]} href={b.href} rel={b.externo ? 'noopener' : undefined}>
-											{b.texto}
-										</a>
-									))}
-									{pwa && local && (
-										<>
-											<button type="button" class="boton claro" data-instalar={local} hidden>
-												Descargar
-											</button>
-											<span class="ayuda-instalar" role="status" hidden></span>
-										</>
-									)}
-								</p>
-								<p class="req">
-									{juego.requisitos && `${juego.requisitos}.`}
-									{apk.length > 0 && ' Se instala desde el archivo .apk.'}
-								</p>
-							</article>
-						);
-					})
-				}
-			</div>
+					<section class="seccion-juegos" data-seccion>
+						<h2 class="seccion">{seccion.titulo}</h2>
+						<GrillaJuegos juegos={seccion.juegos} />
+					</section>
 				))
 			}
 		</div>
 	</section>
+	<script type="application/json" id="sinonimos" set:html={JSON.stringify(sinonimos)} />
 </Base>
 
 <script>
-	// "Descargar" instala el juego web (PWA) en el celu. Solo se muestra en pantallas táctiles.
-	type PedidoInstalar = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> };
-	const botones = document.querySelectorAll<HTMLButtonElement>('[data-instalar]');
-	const esIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-	let pedido: PedidoInstalar | null = null;
-
-	addEventListener('beforeinstallprompt', (evento) => {
-		evento.preventDefault();
-		pedido = evento as PedidoInstalar;
-	});
-	addEventListener('appinstalled', () => {
-		pedido = null;
-		botones.forEach((b) => (b.hidden = true));
-	});
-
-	if (matchMedia('(pointer: coarse)').matches) botones.forEach((b) => (b.hidden = false));
-
-	for (const boton of botones) {
-		const ayuda = boton.nextElementSibling as HTMLElement;
-		const juego = boton.dataset.instalar!;
-		boton.addEventListener('click', async () => {
-			// Baja ya los archivos del juego, así anda sin internet desde la primera vez que se abre
-			navigator.serviceWorker?.register(`${juego}sw.js`, { scope: juego, updateViaCache: 'none' }).catch(() => {});
-			if (pedido) {
-				const actual = pedido;
-				pedido = null;
-				await actual.prompt();
-				if ((await actual.userChoice).outcome === 'accepted') boton.hidden = true;
-				return;
-			}
-			// El navegador no ofrece instalar desde acá (iPhone, Firefox…): se explica cómo hacerlo a mano
-			ayuda.textContent = esIos
-				? 'Tocá «Jugar». En el juego, tocá Compartir (□↑) y después «Agregar a inicio».'
-				: 'Tocá «Jugar». En el juego, abrí el menú del navegador (⋮) y elegí «Instalar app» o «Agregar a pantalla principal».';
-			ayuda.hidden = false;
-		});
+	interface Sinonimos {
+		sinonimos: Record<string, string[]>;
+		ignorar: string[];
 	}
+
+	const buscador = document.querySelector<HTMLElement>('[data-buscador]')!;
+	const entrada = buscador.querySelector<HTMLInputElement>('#buscar')!;
+	const resultado = buscador.querySelector<HTMLElement>('[data-resultado]')!;
+	const limpiar = buscador.querySelector<HTMLButtonElement>('[data-limpiar]')!;
+	const chipsCategoria = [...buscador.querySelectorAll<HTMLButtonElement>('[data-categoria]')];
+	const chipsTag = [...buscador.querySelectorAll<HTMLButtonElement>('[data-tag]')];
+	const tarjetas = [...document.querySelectorAll<HTMLElement>('article[data-buscar]')];
+	const secciones = [...document.querySelectorAll<HTMLElement>('[data-seccion]')];
+	const { sinonimos, ignorar }: Sinonimos = JSON.parse(document.getElementById('sinonimos')!.textContent!);
+
+	const normalizar = (texto: string) => texto.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
+	// "piratas" → "pirata", "flores" → "flor": así el diccionario no necesita los plurales
+	const singular = (p: string) => (p.endsWith('es') && p.length > 4 ? p.slice(0, -2) : p.endsWith('s') ? p.slice(0, -1) : p);
+	const terminos = (palabra: string) => [palabra, ...(sinonimos[palabra] ?? sinonimos[singular(palabra)] ?? [])];
+
+	const marcado = (chip: HTMLButtonElement) => chip.getAttribute('aria-pressed') === 'true';
+	const marcar = (chip: HTMLButtonElement, si: boolean) => chip.setAttribute('aria-pressed', String(si));
+
+	function filtrar() {
+		const palabras = normalizar(entrada.value)
+			.split(/[^\p{L}\p{N}-]+/u)
+			.filter((p) => p && !ignorar.includes(p));
+		const categoria = chipsCategoria.find(marcado)?.dataset.categoria;
+		const tags = chipsTag.filter(marcado).map((c) => c.dataset.tag!);
+
+		let visibles = 0;
+		for (const tarjeta of tarjetas) {
+			const texto = tarjeta.dataset.buscar!;
+			const suyos = tarjeta.dataset.tags!.split(' ');
+			const ve =
+				(!categoria || tarjeta.dataset.categoria === categoria) &&
+				tags.every((t) => suyos.includes(t)) &&
+				palabras.every((p) => terminos(p).some((t) => texto.includes(t)));
+			tarjeta.hidden = !ve;
+			if (ve) visibles++;
+		}
+		for (const seccion of secciones) seccion.hidden = !seccion.querySelector('article:not([hidden])');
+
+		const hayFiltro = palabras.length > 0 || Boolean(categoria) || tags.length > 0;
+		limpiar.hidden = !hayFiltro;
+		resultado.textContent = !hayFiltro
+			? ''
+			: visibles === 0
+				? 'No encontramos juegos así. Probá con otra palabra.'
+				: visibles === 1
+					? 'Encontramos 1 juego.'
+					: `Encontramos ${visibles} juegos.`;
+		guardarEnDireccion(categoria, tags);
+	}
+
+	// La búsqueda queda en la dirección: se puede compartir o volver atrás sin perderla
+	function guardarEnDireccion(categoria: string | undefined, tags: string[]) {
+		const params = new URLSearchParams();
+		if (entrada.value.trim()) params.set('q', entrada.value.trim());
+		if (categoria) params.set('categoria', categoria);
+		if (tags.length) params.set('tags', tags.join(','));
+		const query = params.toString();
+		history.replaceState(null, '', query ? `?${query}` : location.pathname);
+	}
+
+	function leerDireccion() {
+		const params = new URLSearchParams(location.search);
+		entrada.value = params.get('q') ?? '';
+		const categoria = params.get('categoria');
+		const tags = (params.get('tags') ?? '').split(',');
+		chipsCategoria.forEach((c) => marcar(c, c.dataset.categoria === categoria));
+		chipsTag.forEach((c) => marcar(c, tags.includes(c.dataset.tag!)));
+		// Con tags elegidos desde la dirección, los filtros arrancan abiertos para que se vea qué está filtrando
+		if (chipsTag.some(marcado)) buscador.querySelector<HTMLDetailsElement>('[data-mas]')!.open = true;
+	}
+
+	entrada.addEventListener('input', filtrar);
+	for (const chip of chipsCategoria)
+		chip.addEventListener('click', () => {
+			const ahora = !marcado(chip);
+			chipsCategoria.forEach((c) => marcar(c, false));
+			marcar(chip, ahora);
+			filtrar();
+		});
+	for (const chip of chipsTag)
+		chip.addEventListener('click', () => {
+			marcar(chip, !marcado(chip));
+			filtrar();
+		});
+	limpiar.addEventListener('click', () => {
+		entrada.value = '';
+		[...chipsCategoria, ...chipsTag].forEach((c) => marcar(c, false));
+		filtrar();
+		entrada.focus();
+	});
+
+	document.querySelector<HTMLElement>('[data-sin-js]')!.hidden = true;
+	buscador.hidden = false;
+	leerDireccion();
+	filtrar();
 </script>
 
 <style>
-	/* Cada tarjeta ocupa 4 filas de la grilla (cabecera, descripción, botones, requisitos) y usa subgrid:
-	   así, en una misma fila de tarjetas, las descripciones arrancan a la misma altura
-	   y los botones quedan todos abajo y alineados. */
-	.grilla {
-		display: grid;
-		/* auto-fill: si una sección tiene una sola tarjeta, ocupa una columna (no se estira a todo el ancho) */
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-		gap: 24px 20px;
-	}
-
-	.juego {
-		display: grid;
-		grid-row: span 4;
-		grid-template-rows: subgrid;
-		row-gap: 12px;
-		padding: 20px;
-		border: 3px solid var(--contorno);
-		border-radius: var(--borde-dibujo);
-		background: var(--tarjeta);
-		box-shadow: 0 6px 0 var(--contorno);
-	}
-
-	.cabecera {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-	}
-
-	.cabecera img {
-		flex: none;
-		width: 72px;
-		border-radius: 20px 12px 22px 10px / 12px 20px 10px 22px;
-		border: 3px solid var(--contorno);
-	}
-
 	.seccion {
 		margin: 36px 0 16px;
 		font-size: 32px;
 		color: var(--lila);
 	}
 
-	.seccion:first-of-type {
-		margin-top: 8px;
-	}
-
-	.juego h3 {
-		margin: 0;
-		font-size: 24px;
-		line-height: 1.1;
-	}
-
-	.tipo {
-		margin: 0 0 2px;
-		font-weight: 800;
-		color: var(--lila);
-		font-size: 15px;
-		text-align: left;
-	}
-
-	.tipo b {
-		color: var(--fuego);
-	}
-
-	.descripcion {
-		margin: 0;
-	}
-
-	/* Botones al pie de la tarjeta: la fila de la descripción absorbe el espacio sobrante */
-	.juego .acciones {
-		margin: 0;
-		align-self: end;
-	}
-
-	.ayuda-instalar {
-		display: block;
-		margin-top: 10px;
-		font-size: 15px;
-		color: var(--suave);
-		text-align: left;
-	}
-
-	/* .boton es inline-flex y le ganaría al atributo hidden */
-	[data-instalar][hidden],
-	.ayuda-instalar[hidden] {
+	.seccion-juegos[hidden] {
 		display: none;
 	}
 
-	.req {
-		margin: 0;
-		font-size: 14px;
+	.buscador {
+		display: block;
+		margin: 16px 0 8px;
+		padding: 16px;
+		border: 3px solid var(--borde);
+		border-radius: var(--borde-dibujo);
+		background: var(--tarjeta);
+		box-shadow: 0 4px 0 var(--borde);
+	}
+
+	.buscador[hidden],
+	.categorias[hidden] {
+		display: none;
+	}
+
+	.pregunta {
+		display: block;
+		margin-bottom: 8px;
+		font-family: 'Luckiest Guy', system-ui, sans-serif;
+		font-size: 24px;
+		letter-spacing: 0.5px;
+		color: var(--fuego);
+	}
+
+	#buscar {
+		width: 100%;
+		min-height: 48px;
+		padding: 8px 16px;
+		border: 3px solid var(--borde);
+		border-radius: var(--borde-boton);
+		background: var(--papel);
+		color: var(--tinta);
+		font: inherit;
+		font-weight: 700;
+	}
+
+	.chips,
+	.categorias {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-top: 12px;
+	}
+
+	.chip {
+		display: inline-flex;
+		align-items: center;
+		min-height: 40px;
+		padding: 4px 14px;
+		border: 2px solid var(--borde);
+		border-radius: var(--borde-boton);
+		background: var(--tarjeta);
+		color: var(--tinta);
+		font: inherit;
+		font-size: 15px;
+		font-weight: 800;
+		text-decoration: none;
+		cursor: pointer;
+	}
+
+	.chip.tag {
+		font-weight: 700;
+		border-style: dashed;
+	}
+
+	.chip[aria-pressed='true'] {
+		background: var(--oro);
+		color: var(--contorno);
+		border-style: solid;
+	}
+
+	.a-la-izquierda {
+		text-align: left;
+	}
+
+	.mas {
+		margin-top: 12px;
+	}
+
+	.mas summary {
+		width: fit-content;
+		min-height: 40px;
+		padding: 8px 4px;
+		font-weight: 800;
+		color: var(--lila);
+		cursor: pointer;
+	}
+
+	.mas .chips {
+		margin-top: 4px;
+	}
+
+	.resultado:has(span:empty):has(.limpiar[hidden]) {
+		display: none;
+	}
+
+	.resultado {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 12px;
+		margin: 12px 0 0;
+		font-weight: 800;
 		color: var(--suave);
 		text-align: left;
+	}
+
+	.limpiar {
+		padding: 4px 8px;
+		border: 0;
+		background: none;
+		color: var(--fuego);
+		font: inherit;
+		text-decoration: underline;
+		cursor: pointer;
+	}
+
+	.limpiar[hidden] {
+		display: none;
+	}
+
+	@media (min-width: 760px) {
+		.buscador {
+			padding: 20px 24px;
+		}
 	}
 </style>

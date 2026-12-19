@@ -1,58 +1,30 @@
+import { crearArrastre } from '../comun/entrada.js';
 import { nuevoGiro, girar, nuevoApretar, apretar, nuevaLinea, trazar } from './gestos.js';
 
-// Un solo dedo a la vez sobre el lienzo (dedo o mouse). Entrega posiciones en unidades del lienzo y la velocidad;
-// `alPasar`, dónde está el mouse cuando no aprieta (null si sale del lienzo).
-// Mientras el dedo está apretado puede seguir un gesto de arreglo (girar, mantener, trazar una línea): `convertir`
-// pasa del lienzo al objeto y la cuenta la hace gestos.js. El gesto termina al soltar.
+// Un solo dedo a la vez sobre el lienzo (el arrastre común, ../comun/entrada.js), más los gestos de arreglo:
+// mientras el dedo está apretado puede seguir un gesto (girar, mantener, trazar una línea). `convertir` pasa del
+// lienzo al objeto y la cuenta la hace gestos.js. El gesto termina al soltar.
 export function crearEntrada(lienzo, aMundo, { alApoyar, alMover, alSoltar, alPasar = () => {} }) {
-	let activo = null; // { id, x, y, t, vel }
 	let gesto = null; // { estado, avanzar(p), quieto }
 
-	const punto = (e) => ({ ...aMundo(e.clientX, e.clientY), t: performance.now() });
-
-	lienzo.addEventListener('pointerdown', (e) => {
-		if (activo || (e.pointerType === 'mouse' && e.button !== 0)) return;
-		e.preventDefault();
-		lienzo.setPointerCapture?.(e.pointerId);
-		const p = punto(e);
-		activo = { id: e.pointerId, ...p, vel: 0 };
-		alApoyar(p);
+	const base = crearArrastre(lienzo, aMundo, {
+		alApoyar,
+		alPasar,
+		alMover(p, vel) {
+			gesto?.avanzar(p);
+			alMover(p, vel);
+		},
+		alSoltar(p) {
+			gesto = null;
+			alSoltar(p);
+		},
 	});
-	lienzo.addEventListener('pointermove', (e) => {
-		if (!activo && e.pointerType === 'mouse') return alPasar(punto(e));
-		if (!activo || e.pointerId !== activo.id) return;
-		const p = punto(e);
-		const dt = Math.max(1, p.t - activo.t) / 1000;
-		const vel = Math.hypot(p.x - activo.x, p.y - activo.y) / dt;
-		activo.vel = activo.vel * 0.6 + vel * 0.4;
-		Object.assign(activo, p);
-		gesto?.avanzar(p);
-		alMover(p, activo.vel);
-	});
-	const soltar = (e) => {
-		if (!activo || e.pointerId !== activo.id) return;
-		activo = null;
-		gesto = null;
-		alSoltar(punto(e));
-		if (e.pointerType === 'mouse') alPasar(punto(e));
-	};
-	lienzo.addEventListener('pointerup', soltar);
-	lienzo.addEventListener('pointercancel', soltar);
-	lienzo.addEventListener('pointerleave', (e) => {
-		if (e.pointerType === 'mouse') alPasar(null);
-	});
-	lienzo.addEventListener('contextmenu', (e) => e.preventDefault());
 
 	return {
-		apretado: () => activo !== null,
-		// Quieto, la velocidad se va apagando (no llegan eventos si el dedo no se mueve)
-		velocidad(dt) {
-			if (!activo) return 0;
-			activo.vel *= Math.max(0, 1 - dt * 6);
-			return activo.vel;
-		},
+		apretado: base.apretado,
+		velocidad: base.velocidad,
 		cancelar() {
-			activo = null;
+			base.cancelar();
 			gesto = null;
 		},
 		// Giro alrededor de `centro`: llama a alVuelta() por cada vuelta completa
@@ -65,7 +37,8 @@ export function crearEntrada(lienzo, aMundo, { alApoyar, alMover, alSoltar, alPa
 					for (let n = girar(g, q.x, q.y); n > 0; n--) alVuelta();
 				},
 			};
-			if (activo) gesto.avanzar(activo);
+			const p = base.posicion();
+			if (p) gesto.avanzar(p);
 			return g;
 		},
 		// Mantener apretado dentro de `forma`: alAvanzar(segundos) en cada cuadro, aunque el dedo no se mueva
@@ -92,12 +65,14 @@ export function crearEntrada(lienzo, aMundo, { alApoyar, alMover, alSoltar, alPa
 					if (d > 0) alAvanzar(d);
 				},
 			};
-			if (activo) gesto.avanzar(activo);
+			const p = base.posicion();
+			if (p) gesto.avanzar(p);
 			return l;
 		},
 		// Se llama en cada cuadro: los gestos quietos (mantener) avanzan con el tiempo
 		seguir() {
-			if (activo && gesto?.quieto) gesto.avanzar({ x: activo.x, y: activo.y, t: performance.now() });
+			const p = base.posicion();
+			if (p && gesto?.quieto) gesto.avanzar({ x: p.x, y: p.y, t: performance.now() });
 		},
 		dejarGesto() {
 			gesto = null;

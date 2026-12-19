@@ -14,7 +14,7 @@
 // la semilla, la hora en que empezó y si ya se usó (nada de quien juega), y se borra al día siguiente.
 // La IP no se guarda: para los límites de envíos se usa un hash de la IP que cambia cada día, y solo vive en
 // el contador del rate limiter.
-import { validarApodo } from '../public/jugar/caperucita/apodos.js';
+import { validarApodo } from '../public/jugar/comun/apodos.js';
 import { puntajeMaximo, NIVEL_INICIAL_MAX } from '../public/jugar/caperucita/puntaje-maximo.js';
 import { verificarPartida, EVENTOS_MAX } from '../public/jugar/caperucita/verificar-partida.js';
 

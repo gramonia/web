@@ -6,6 +6,20 @@
     "portada": "/img/juegos/caperucita.webp",
     "tipo": "Correr y saltar",
     "requisitos": "Se juega en el navegador, en compu o celular",
+    "categoria": "correr",
+    "tags": [
+      "saltar",
+      "esquivar",
+      "niveles",
+      "vidas",
+      "ranking",
+      "un-dedo"
+    ],
+    "zona": "prado-de-las-hadas",
+    "personajes": [
+      "Regina",
+      "Rocanón"
+    ],
     "plataformas": {
       "local": "/jugar/caperucita/",
       "pwa": "/jugar/caperucita/manifest.webmanifest"
@@ -19,6 +33,30 @@
     "tipo": "Limpiar (ASMR)",
     "requisitos": "Se juega en el navegador, mejor en el celular",
     "estado": "En desarrollo",
+    "categoria": "limpiar",
+    "tags": [
+      "relajado",
+      "asmr"
+    ],
+    "zona": "reino-animal",
+    "personajes": [
+      "Keimy",
+      "Kiribiki",
+      "Papá",
+      "Anita",
+      "Lobo",
+      "Dragones",
+      "SirenHadas",
+      "Hadas",
+      "Cleo",
+      "León",
+      "Hada Madrina",
+      "Gobi",
+      "Enanitos",
+      "Oso",
+      "Jirafa",
+      "Alce"
+    ],
     "plataformas": {
       "local": "/jugar/keimy/"
     }
@@ -30,9 +68,24 @@
     "portada": "/img/juegos/colores.webp",
     "tipo": "Pintar por números",
     "requisitos": "Android 7 o más",
+    "categoria": "pintar",
+    "tags": [
+      "relajado",
+      "niveles",
+      "android"
+    ],
+    "zona": "gramonia-total",
+    "personajes": [
+      "Gobi",
+      "Mututu",
+      "Lobos guardianes"
+    ],
     "plataformas": {
       "apk": [
-        { "etiqueta": "Bajar para Android", "url": "https://github.com/Ivanknop/gramonia-color/releases/latest" }
+        {
+          "etiqueta": "Bajar para Android",
+          "url": "https://github.com/Ivanknop/gramonia-color/releases/latest"
+        }
       ]
     }
   },
@@ -43,9 +96,20 @@
     "portada": "/img/juegos/caminando.webp",
     "tipo": "Caminar de verdad",
     "requisitos": "Android 8 o más, con sensor de pasos",
+    "categoria": "caminar",
+    "tags": [],
+    "zona": "gramonia-total",
+    "personajes": [
+      "Sofía",
+      "Mututu",
+      "Rocanón"
+    ],
     "plataformas": {
       "apk": [
-        { "etiqueta": "Bajar para Android", "url": "https://github.com/Ivanknop/gramonia-steps/releases" }
+        {
+          "etiqueta": "Bajar para Android",
+          "url": "https://github.com/Ivanknop/gramonia-steps/releases"
+        }
       ]
     }
   },
@@ -57,10 +121,109 @@
     "tipo": "Concentración",
     "requisitos": "Android 7 o más",
     "estado": "En desarrollo",
+    "categoria": "concentracion",
+    "tags": [],
+    "zona": "arbol-magico",
+    "personajes": [
+      "Magalí",
+      "Rocanón"
+    ],
     "plataformas": {
       "apk": [
-        { "etiqueta": "Bajar para Android", "url": "https://github.com/Ivanknop/gramonia-focus/releases" }
+        {
+          "etiqueta": "Bajar para Android",
+          "url": "https://github.com/Ivanknop/gramonia-focus/releases"
+        }
       ]
+    }
+  },
+  {
+    "nombre": "Subir al Árbol",
+    "slug": "subir-al-arbol",
+    "descripcion": "Trepá el Árbol Mágico rebotando de rama en rama: de la mañana a la noche, después las nubes y al final el espacio. Las ramas se van afinando, las hojas se caen y por ahí vuelan pájaros, dragones y el Rocanón.",
+    "portada": "/img/juegos/proximamente.webp",
+    "tipo": "Escalada",
+    "estado": "Próximamente",
+    "categoria": "escalada",
+    "tags": [
+      "infinito",
+      "vidas",
+      "esquivar",
+      "un-dedo"
+    ],
+    "zona": "arbol-magico",
+    "personajes": [
+      "Rocanón",
+      "Dragones"
+    ],
+    "plataformas": {
+      "local": "/jugar/subir-al-arbol/"
+    }
+  },
+  {
+    "nombre": "Los quesos de Kiribiki",
+    "slug": "quesos-de-kiribiki",
+    "descripcion": "Kiribiki quiere juntar todos los quesos que caen del cielo. Atrapalos con la canasta, pero ojo con el barro y las hojas podridas: si agarrás mugre, el queso se ensucia y perdés una vida.",
+    "portada": "/img/juegos/proximamente.webp",
+    "tipo": "Atrapar",
+    "estado": "Próximamente",
+    "categoria": "atrapar",
+    "tags": [
+      "infinito",
+      "vidas",
+      "esquivar",
+      "un-dedo"
+    ],
+    "zona": "reino-animal",
+    "personajes": [
+      "Kiribiki"
+    ],
+    "plataformas": {
+      "local": "/jugar/quesos-de-kiribiki/"
+    }
+  },
+  {
+    "nombre": "El laberinto de las hormigas",
+    "slug": "laberinto-de-hormigas",
+    "descripcion": "Llevá a la hormiguita hasta la miga de pan por los túneles del Bosque de las Hormigas. Cada laberinto es más grande, y las Hormigas guardianas patrullan los pasillos.",
+    "portada": "/img/juegos/proximamente.webp",
+    "tipo": "Laberintos",
+    "estado": "Próximamente",
+    "categoria": "laberinto",
+    "tags": [
+      "pensar",
+      "niveles",
+      "vidas",
+      "esquivar"
+    ],
+    "zona": "bosque-de-las-hormigas",
+    "personajes": [
+      "Hormigas"
+    ],
+    "plataformas": {
+      "local": "/jugar/laberinto-de-hormigas/"
+    }
+  },
+  {
+    "nombre": "Batalla de Caperucitas",
+    "slug": "batalla-de-caperucitas",
+    "descripcion": "Una batalla naval en la que nadie se hunde: las Caperucitas-Piratas se tiran globos de agua de barco a barco. La que queda empapada se va a secarse.",
+    "portada": "/img/juegos/proximamente.webp",
+    "tipo": "Batallas",
+    "estado": "Próximamente",
+    "categoria": "batalla",
+    "tags": [
+      "punteria",
+      "esquivar",
+      "niveles",
+      "un-dedo"
+    ],
+    "zona": "mares-de-las-islas-arcoiris",
+    "personajes": [
+      "Caperucitas-Piratas"
+    ],
+    "plataformas": {
+      "local": "/jugar/batalla-de-caperucitas/"
     }
   }
 ]

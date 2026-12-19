@@ -1,0 +1,187 @@
+---
+import { esProximamente, textoParaBuscar, type Juego } from '../lib/catalogo';
+
+interface Props {
+	juego: Juego;
+}
+
+const { juego } = Astro.props;
+const { web, local, pwa, playStore, apk = [] } = juego.plataformas;
+const proximamente = esProximamente(juego);
+// El primer botón va naranja; los demás, claros.
+const botones = proximamente
+	? []
+	: [
+			...(web ? [{ texto: 'Jugar', href: `/juegos/${juego.slug}/`, externo: false }] : []),
+			...(local ? [{ texto: 'Jugar', href: local, externo: false }] : []),
+			...(playStore ? [{ texto: 'Google Play', href: playStore, externo: true }] : []),
+			...apk.map((a) => ({ texto: a.etiqueta, href: a.url, externo: true })),
+		];
+---
+
+<article class="juego figurita" data-buscar={textoParaBuscar(juego)} data-categoria={juego.categoria} data-tags={juego.tags.join(' ')}>
+	<div class="cabecera">
+		<img src={juego.portada} alt="" width="96" height="96" loading="lazy" />
+		<div>
+			{
+				(juego.tipo || juego.estado) && (
+					<p class="tipo">
+						{juego.tipo}
+						{juego.tipo && juego.estado && ' · '}
+						{juego.estado && <b>{juego.estado}</b>}
+					</p>
+				)
+			}
+			<h3>{juego.nombre}</h3>
+		</div>
+	</div>
+	<p class="descripcion">{juego.descripcion}</p>
+	{/* Botones y requisitos se muestran siempre (aunque estén vacíos) para que las filas de todas las tarjetas coincidan */}
+	<p class="acciones">
+		{
+			botones.map((b, i) => (
+				<a class:list={['boton', { claro: i > 0 }]} href={b.href} rel={b.externo ? 'noopener' : undefined}>
+					{b.texto}
+				</a>
+			))
+		}
+		{
+			pwa && local && !proximamente && (
+				<>
+					<button type="button" class="boton claro" data-instalar={local} hidden>
+						Descargar
+					</button>
+					<span class="ayuda-instalar" role="status" hidden />
+				</>
+			)
+		}
+	</p>
+	<p class="req">
+		{juego.requisitos && `${juego.requisitos}.`}
+		{apk.length > 0 && !proximamente && ' Se instala desde el archivo .apk.'}
+	</p>
+</article>
+
+<script>
+	// "Descargar" instala el juego web (PWA) en el celu. Solo se muestra en pantallas táctiles.
+	type PedidoInstalar = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> };
+	const botones = document.querySelectorAll<HTMLButtonElement>('[data-instalar]');
+	const esIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+	let pedido: PedidoInstalar | null = null;
+
+	addEventListener('beforeinstallprompt', (evento) => {
+		evento.preventDefault();
+		pedido = evento as PedidoInstalar;
+	});
+	addEventListener('appinstalled', () => {
+		pedido = null;
+		botones.forEach((b) => (b.hidden = true));
+	});
+
+	if (matchMedia('(pointer: coarse)').matches) botones.forEach((b) => (b.hidden = false));
+
+	for (const boton of botones) {
+		const ayuda = boton.nextElementSibling as HTMLElement;
+		const juego = boton.dataset.instalar!;
+		boton.addEventListener('click', async () => {
+			// Baja ya los archivos del juego, así anda sin internet desde la primera vez que se abre
+			navigator.serviceWorker?.register(`${juego}sw.js`, { scope: juego, updateViaCache: 'none' }).catch(() => {});
+			if (pedido) {
+				const actual = pedido;
+				pedido = null;
+				await actual.prompt();
+				if ((await actual.userChoice).outcome === 'accepted') boton.hidden = true;
+				return;
+			}
+			// El navegador no ofrece instalar desde acá (iPhone, Firefox…): se explica cómo hacerlo a mano
+			ayuda.textContent = esIos
+				? 'Tocá «Jugar». En el juego, tocá Compartir (□↑) y después «Agregar a inicio».'
+				: 'Tocá «Jugar». En el juego, abrí el menú del navegador (⋮) y elegí «Instalar app» o «Agregar a pantalla principal».';
+			ayuda.hidden = false;
+		});
+	}
+</script>
+
+<style>
+	/* Cada tarjeta ocupa 4 filas de la grilla (cabecera, descripción, botones, requisitos) y usa subgrid:
+	   así, en una misma fila de tarjetas, las descripciones arrancan a la misma altura
+	   y los botones quedan todos abajo y alineados. */
+	.juego {
+		display: grid;
+		grid-row: span 4;
+		grid-template-rows: subgrid;
+		row-gap: 12px;
+		padding: 20px;
+		border: 3px solid var(--borde);
+		border-radius: var(--borde-dibujo);
+		background: var(--tarjeta);
+		box-shadow: 0 6px 0 var(--borde);
+	}
+
+	/* El buscador oculta tarjetas con hidden, y display: grid le ganaría */
+	.juego[hidden] {
+		display: none;
+	}
+
+	.cabecera {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+	}
+
+	.cabecera img {
+		flex: none;
+		width: 72px;
+		border-radius: 20px 12px 22px 10px / 12px 20px 10px 22px;
+		border: 3px solid var(--borde);
+	}
+
+	.juego h3 {
+		margin: 0;
+		font-size: 24px;
+		line-height: 1.1;
+	}
+
+	.tipo {
+		margin: 0 0 2px;
+		font-weight: 800;
+		color: var(--lila);
+		font-size: 15px;
+		text-align: left;
+	}
+
+	.tipo b {
+		color: var(--fuego);
+	}
+
+	.descripcion {
+		margin: 0;
+	}
+
+	/* Botones al pie de la tarjeta: la fila de la descripción absorbe el espacio sobrante */
+	.juego .acciones {
+		margin: 0;
+		align-self: end;
+	}
+
+	.ayuda-instalar {
+		display: block;
+		margin-top: 10px;
+		font-size: 15px;
+		color: var(--suave);
+		text-align: left;
+	}
+
+	/* .boton es inline-flex y le ganaría al atributo hidden */
+	[data-instalar][hidden],
+	.ayuda-instalar[hidden] {
+		display: none;
+	}
+
+	.req {
+		margin: 0;
+		font-size: 14px;
+		color: var(--suave);
+		text-align: left;
+	}
+</style>

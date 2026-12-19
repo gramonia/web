@@ -12,6 +12,10 @@ import * as particulas from './particulas.js';
 import { dibujarMugre, marcarSucia, marcarTodo, olvidar } from './mugre.js';
 import * as dibujo from './dibujo.js';
 import { crearEntrada } from './entrada.js';
+import { mostrar as mostrarPantalla } from '../comun/pantallas.js';
+import { ajustarLienzo } from '../comun/lienzo.js';
+import { crearBucle, alOcultar } from '../comun/bucle.js';
+import { paleta, letra } from '../comun/estetica.js';
 import { caja, centro, contiene } from './formas.js';
 import { cargarRecursos } from './recursos.js';
 import { alCargar, imagen } from './imagenes.js';
@@ -29,13 +33,11 @@ const vista = { escala: 1, dpr: 1, alto: 640, ancho: LIENZO.ancho, acostado: fal
 
 function redimensionar() {
 	const r = lienzo.getBoundingClientRect();
-	vista.dpr = Math.min(window.devicePixelRatio || 1, 2);
 	vista.acostado = ACOSTADO.matches;
 	vista.escala = (vista.acostado ? r.height / LIENZO.altoAcostado : r.width / LIENZO.ancho) || 1;
 	vista.ancho = r.width / vista.escala;
 	vista.alto = r.height / vista.escala;
-	lienzo.width = Math.round(r.width * vista.dpr);
-	lienzo.height = Math.round(r.height * vista.dpr);
+	vista.dpr = ajustarLienzo(lienzo, r.width, r.height);
 }
 window.addEventListener('resize', () => {
 	redimensionar();
@@ -97,7 +99,7 @@ const plural = (id, una, varias) => (CLIENTES[id]?.plural ? varias : una);
 const conMayuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function mostrar(id) {
-	for (const p of PANTALLAS) $(p).hidden = p !== id;
+	mostrarPantalla(id);
 }
 
 // Un globito del cliente del encargo, con el borde de su color
@@ -344,7 +346,7 @@ function mostrarReluciente(festejar = true) {
 	const o = objetoActual();
 	for (let i = 0; i < 14; i++) {
 		const p = desdeObjeto(T, Math.random() * o.ancho, Math.random() * o.alto);
-		particulas.soltar('destellos', p.x, p.y, 2, i % 2 ? '#fff6c4' : '#ffffff');
+		particulas.soltar('destellos', p.x, p.y, 2, i % 2 ? paleta().resaltado : '#ffffff');
 	}
 }
 
@@ -1247,7 +1249,7 @@ function dibujarBandeja(objeto, estado) {
 		}
 		const enMano = juego.arrastre?.pieza === cas.pieza.id && juego.arrastre.movido && !juego.suelta;
 		if (enMano && cas.cantidad === 1) continue;
-		ctx.fillStyle = juego.suelta === cas.pieza.id ? '#fff3c4' : '#fffaf2';
+		ctx.fillStyle = juego.suelta === cas.pieza.id ? paleta().resaltado : '#fffaf2';
 		ctx.lineWidth = 2;
 		ctx.beginPath();
 		ctx.roundRect(cas.x, cas.y, cas.ancho, cas.alto, 10);
@@ -1364,11 +1366,11 @@ function dibujarTaller() {
 	if (!juego.suelta && encargo().fase === 'limpiando') dibujarArreglos(objeto, estado, T);
 	if (juego.suelta && encargo().fase === 'limpiando') dibujarPedazos(objeto, estado, T);
 	ctx.fillStyle = dibujo.CONTORNO;
-	ctx.font = '800 15px Nunito, system-ui, sans-serif';
+	ctx.font = letra('texto', 15, 800);
 	ctx.textAlign = 'left';
 	ctx.fillText(`${objeto.nombre}${pieza ? ` · ${pieza.nombre.toLowerCase()}` : ''}`, 16, z.hud + 22);
-	ctx.font = '700 13px Nunito, system-ui, sans-serif';
-	ctx.fillStyle = '#6b5a44';
+	ctx.font = letra('texto', 13, 700);
+	ctx.fillStyle = paleta().suave;
 	ctx.fillText(`de ${nombreCliente(encargo().cliente)}`, 16, z.hud + 40);
 	dibujo.frasco(ctx, z.frasco.x, z.frasco.y, z.frasco.ancho, z.frasco.alto, arreglos.avanceTotal(estado, objeto), juego.t, burbujasFrasco);
 	dibujarBandeja(objeto, estado);
@@ -1462,7 +1464,7 @@ function dibujarInicio(A) {
 	ctx.rect(puerta.x, puerta.y, puerta.ancho, puerta.alto);
 	ctx.clip();
 	if (!dibujo.adentroPorLaPuerta(ctx, puerta)) {
-		ctx.fillStyle = '#f6eee2';
+		ctx.fillStyle = paleta().crema;
 		ctx.fillRect(puerta.x, puerta.y, puerta.ancho, puerta.alto);
 		ctx.fillStyle = '#c99a6b';
 		ctx.fillRect(puerta.x, piso - 40, puerta.ancho, 40);
@@ -1505,11 +1507,8 @@ function avanzarCobro() {
 	}
 }
 
-let antes = performance.now();
 let guardadoHace = 0;
-function cuadro(ahora) {
-	const dt = Math.min(0.05, (ahora - antes) / 1000);
-	antes = ahora;
+function avanzar(dt) {
 	juego.t += dt;
 	juego.temblor = Math.max(0, juego.temblor - dt);
 	juego.festejo = Math.max(0, juego.festejo - dt * 0.4);
@@ -1535,10 +1534,10 @@ function cuadro(ahora) {
 		guardadoHace = 0;
 		guardarYa();
 	}
-	dibujar();
-	requestAnimationFrame(cuadro);
 }
 
+// Sin pasos fijos (no hay ranking que repita la partida): avanza una vez por cuadro
+const bucle = crearBucle({ maxDt: 0.05, actualizar: avanzar, dibujar });
 
 $('b-jugar').addEventListener('click', abrirTaller);
 $('b-manos').addEventListener('click', () => {
@@ -1623,14 +1622,15 @@ window.addEventListener('keydown', (e) => {
 	}
 });
 
-document.addEventListener('visibilitychange', () => {
-	if (document.hidden) {
+alOcultar(
+	() => {
 		entrada.cancelar();
 		cortarGesto();
 		sonido.pausarTodo();
 		guardarYa();
-	} else sonido.seguirTodo();
-});
+	},
+	() => sonido.seguirTodo(),
+);
 window.addEventListener('pagehide', guardarYa);
 
 alCargar((url) => url.endsWith('_mugre.webp') && marcarTodo());
@@ -1647,7 +1647,7 @@ try {
 	actualizarHud();
 	$('hud').hidden = false;
 	irAInicio();
-	requestAnimationFrame(cuadro);
+	bucle.arrancar();
 } catch (err) {
 	mostrar('p-error');
 	$('error-detalle').textContent = err.message;

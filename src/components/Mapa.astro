@@ -1,0 +1,134 @@
+---
+// El mapa de Gramonia con sus zonas cliqueables. El dibujo vive en src/mapa/mapa.svg (ver docs/mapa.md).
+import svgOriginal from '../mapa/mapa.svg?raw';
+import { enlazarZonas } from '../lib/mapa.mjs';
+import { zonas, juegosDeZona } from '../lib/catalogo';
+
+const svg = enlazarZonas(
+	svgOriginal,
+	zonas.map((z) => ({ ...z, juegos: juegosDeZona(z.slug).length })),
+).replace('<svg ', '<svg class="dibujo" role="group" aria-label="Mapa de Gramonia: elegí una zona" ');
+---
+
+<div class="mapa-navegable" data-mapa>
+	<figure class="marco" set:html={svg} />
+	{/* Va sobre el mapa, abajo: en el celu se ve sin hacer scroll al tocar una zona */}
+	<p class="cartel" aria-live="polite" data-cartel hidden>
+		<span data-cartel-texto></span>
+		<a class="boton" href="#" data-cartel-ir>Ver juegos</a>
+	</p>
+</div>
+
+<script>
+	// Con mouse o teclado, pasar por una zona muestra su nombre y el link va directo.
+	// En pantallas táctiles no hay "pasar": el primer toque muestra el cartel y el segundo entra.
+	for (const mapa of document.querySelectorAll<HTMLElement>('[data-mapa]')) {
+		const cartel = mapa.querySelector<HTMLElement>('[data-cartel]')!;
+		const texto = mapa.querySelector<HTMLElement>('[data-cartel-texto]')!;
+		const ir = mapa.querySelector<HTMLAnchorElement>('[data-cartel-ir]')!;
+		const zonas = [...mapa.querySelectorAll<SVGAElement>('a.zona')];
+		const tactil = matchMedia('(hover: none)').matches;
+
+		const mostrar = (zona: SVGAElement) => {
+			zonas.forEach((z) => z.classList.toggle('elegida', z === zona));
+			texto.textContent = `${zona.dataset.nombre} · ${zona.dataset.cuantos}`;
+			ir.href = zona.getAttribute('href')!;
+			ir.textContent = `Ir a ${zona.dataset.nombre}`;
+			cartel.hidden = false;
+		};
+
+		// En el celu, tocar también dispara "pasar" y foco: por eso el segundo toque se cuenta aparte
+		let tocada: SVGAElement | null = null;
+		for (const zona of zonas) {
+			zona.addEventListener('pointerenter', (evento) => evento.pointerType === 'mouse' && mostrar(zona));
+			zona.addEventListener('focus', () => mostrar(zona));
+			zona.addEventListener('click', (evento) => {
+				if (tactil && tocada !== zona) {
+					evento.preventDefault();
+					tocada = zona;
+					mostrar(zona);
+				}
+			});
+		}
+	}
+</script>
+
+<style>
+	.mapa-navegable {
+		position: relative;
+		width: 100%;
+		max-width: 560px;
+		justify-self: center;
+	}
+
+	.marco {
+		margin: 0;
+		width: 100%;
+		overflow: hidden;
+		border: 4px solid var(--borde);
+		border-radius: var(--borde-dibujo);
+		box-shadow: 0 6px 0 var(--borde);
+		background: #9fd3ec;
+		line-height: 0;
+	}
+
+	.marco :global(.dibujo) {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+
+	.marco :global(a.zona) {
+		cursor: pointer;
+		outline: none;
+		-webkit-tap-highlight-color: transparent;
+	}
+
+	.marco :global(a.zona > *) {
+		transition: filter 0.15s;
+	}
+
+	.marco :global(a.zona:hover > *),
+	.marco :global(a.zona.elegida > *) {
+		filter: brightness(1.12) saturate(1.1);
+	}
+
+	/* Foco visible con teclado: un contorno dorado grueso sobre la forma de la zona */
+	.marco :global(a.zona:focus-visible > *),
+	.marco :global(a.zona.elegida > *) {
+		stroke: var(--oro);
+		stroke-width: 10px;
+	}
+
+	/* sticky: si el pie del mapa queda fuera de la pantalla, el cartel se queda pegado abajo de la pantalla;
+	   el margen negativo lo sube para que quede sobre el mar y no agregue alto */
+	.cartel {
+		position: sticky;
+		bottom: 12px;
+		margin: -84px 12px 0;
+		min-height: 68px;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: 6px 14px;
+		padding: 10px 14px;
+		border: 3px solid var(--borde);
+		border-radius: var(--borde-dibujo);
+		background: var(--tarjeta);
+		box-shadow: 0 4px 0 var(--borde);
+		font-weight: 800;
+		font-size: 17px;
+		line-height: 1.3;
+		text-align: center;
+	}
+
+	.cartel[hidden] {
+		display: none;
+	}
+
+	.cartel .boton {
+		min-height: 42px;
+		padding: 6px 16px;
+	}
+</style>

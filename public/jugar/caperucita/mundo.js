@@ -7,6 +7,7 @@
 // (verificar-partida.js). Cada objeto tiene un `id` único: nivel · 1 000 000 + orden en que se creó en ese nivel.
 import { MUNDO, DIFICULTAD, COLORES, PERSONAJE, PODER, PUNTOS, BONUS, TRAMO_FINAL, META_TELA, META_FLORES, VUELO, velocidadDeVuelo, diaConFlores } from './config.js';
 import { salto } from './fisica.js';
+import { generadorDeSemilla } from '../comun/azar.js';
 
 const ALTO_PINCHO = 22;
 const ANCHO_PINCHO = 26;
@@ -458,18 +459,6 @@ export function alcanzable(a, b, s) {
 	if (dy > s.altura * MARGEN) return false;
 	const hueco = b.x - (a.x + a.ancho);
 	return hueco <= s.alcance(dy) * MARGEN + 1;
-}
-
-// Números al azar con semilla (mulberry32): rápido, 32 bits, igual en todos los navegadores y en el Worker
-export function generadorDeSemilla(semilla) {
-	let a = semilla >>> 0;
-	return () => {
-		a = (a + 0x6d2b79f5) >>> 0;
-		let t = a;
-		t = Math.imul(t ^ (t >>> 15), t | 1);
-		t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-	};
 }
 
 const generadorDeNivel = (semilla, nivel) => generadorDeSemilla((semilla ^ Math.imul(nivel + 1, 0x9e3779b1)) >>> 0);

@@ -3,8 +3,9 @@ import { imagen, cuadroDe, cuadros } from './imagenes.js';
 import { caja } from './formas.js';
 import { GARRITA, FRENTE, ADENTRO, HERRAMIENTAS } from './config.js';
 import { CLIENTES } from './catalogo.js';
+import { paleta } from '../comun/estetica.js';
 
-export const CONTORNO = '#3b2a14';
+export const CONTORNO = paleta().contorno;
 const BLANCO = '#fffdf8';
 const NEGRO = '#2a2a33';
 
@@ -551,7 +552,7 @@ function fondoDibujado(ctx, nombre, ancho, alto, t) {
 export function fondoTaller(ctx, ancho, alto, t = 0) {
 	if (fondoDibujado(ctx, 'taller', ancho, alto, t)) return;
 	const g = ctx.createLinearGradient(0, 0, 0, alto);
-	g.addColorStop(0, '#f6eee2');
+	g.addColorStop(0, paleta().crema);
 	g.addColorStop(1, '#e9dcc8');
 	ctx.fillStyle = g;
 	ctx.fillRect(0, 0, ancho, alto);

@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000">
+	<!-- Mapa provisorio de Gramonia. Ver docs/mapa.md antes de cambiarlo: los id="zona-…" son el contrato con src/data/zonas.json. -->
+	<defs>
+		<pattern id="olas" width="80" height="40" patternUnits="userSpaceOnUse">
+			<path d="M4 22q8-8 16 0t16 0" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/>
+			<path d="M44 6q8-8 16 0t16 0" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/>
+		</pattern>
+		<radialGradient id="brillo" cx=".5" cy=".5" r=".5">
+			<stop offset="0" stop-color="#ffe9a8"/>
+			<stop offset="1" stop-color="#f6b73c"/>
+		</radialGradient>
+	</defs>
+
+	<!-- Zonas (cliqueables). El orden importa: lo que va después queda arriba. -->
+	<rect id="zona-mares-de-las-islas-arcoiris" x="0" y="0" width="800" height="1000" fill="#9fd3ec"/>
+	<!-- Olas: decoración entre zonas, sin clics, para que queden solo sobre el mar -->
+	<rect width="800" height="1000" fill="url(#olas)" pointer-events="none"/>
+	<path id="zona-isla-negra" d="M640 70C690 50 760 70 765 115C770 160 720 180 680 170C640 160 610 100 640 70Z" fill="#4a3b5c" stroke="#3b2a14" stroke-width="5"/>
+	<path id="zona-gramonia-total" d="M400 130C560 120 700 230 710 380C720 520 690 640 640 740C580 860 470 900 380 890C260 880 150 820 110 700C70 580 80 440 120 340C170 220 260 140 400 130Z" fill="#cfe6a8" stroke="#3b2a14" stroke-width="6"/>
+	<path id="zona-bosque-de-las-hormigas" d="M130 380C170 330 260 330 300 390C330 450 320 560 270 600C220 640 140 620 115 560C95 500 100 420 130 380Z" fill="#7fb26a" stroke="#3b2a14" stroke-width="4"/>
+	<path id="zona-reino-animal" d="M500 380C560 330 670 350 690 430C710 510 680 600 620 630C560 650 500 610 490 540C480 480 470 410 500 380Z" fill="#ecc77e" stroke="#3b2a14" stroke-width="4"/>
+	<path id="zona-prado-de-las-hadas" d="M250 700C300 650 480 650 540 710C580 760 520 850 400 860C300 865 220 800 250 700Z" fill="#f6c6e0" stroke="#3b2a14" stroke-width="4"/>
+	<circle id="zona-arbol-magico" cx="400" cy="510" r="78" fill="url(#brillo)" stroke="#3b2a14" stroke-width="4"/>
+
+	<!-- Decoración: no recibe clics (pointer-events="none"), así el toque llega a la zona de abajo -->
+	<g pointer-events="none">
+		<!-- Islas arcoíris -->
+		<g stroke="#3b2a14" stroke-width="3">
+			<ellipse cx="80" cy="120" rx="26" ry="16" fill="#e8572a"/>
+			<ellipse cx="150" cy="70" rx="18" ry="11" fill="#f6b73c"/>
+			<ellipse cx="60" cy="210" rx="16" ry="10" fill="#f7e15a"/>
+			<ellipse cx="720" cy="880" rx="26" ry="16" fill="#6cc46a"/>
+			<ellipse cx="660" cy="950" rx="18" ry="11" fill="#4f8fe0"/>
+			<ellipse cx="760" cy="790" rx="15" ry="10" fill="#8a5cb5"/>
+		</g>
+		<!-- Montañas del norte -->
+		<g fill="#b59a7a" stroke="#3b2a14" stroke-width="4" stroke-linejoin="round">
+			<path d="M330 300l45-80 45 80Z"/>
+			<path d="M400 300l40-64 40 64Z"/>
+		</g>
+		<!-- Árboles del bosque -->
+		<g fill="#4f8a43" stroke="#3b2a14" stroke-width="3">
+			<circle cx="160" cy="430" r="18"/>
+			<circle cx="250" cy="420" r="16"/>
+			<circle cx="190" cy="580" r="17"/>
+			<circle cx="270" cy="545" r="14"/>
+		</g>
+		<!-- Hormiguitas -->
+		<g fill="#3b2a14">
+			<circle cx="215" cy="470" r="4"/><circle cx="223" cy="470" r="3"/><circle cx="230" cy="470" r="4"/>
+		</g>
+		<!-- Flores del prado -->
+		<g stroke="#3b2a14" stroke-width="2">
+			<circle cx="320" cy="740" r="8" fill="#e8572a"/>
+			<circle cx="470" cy="745" r="8" fill="#8a5cb5"/>
+			<circle cx="350" cy="820" r="7" fill="#f6b73c"/>
+			<circle cx="455" cy="815" r="7" fill="#4f8fe0"/>
+		</g>
+		<!-- Árbol Mágico -->
+		<g stroke="#3b2a14" stroke-width="4" stroke-linejoin="round">
+			<path d="M388 560l4-50h16l4 50Z" fill="#8a6a45"/>
+			<circle cx="400" cy="488" r="38" fill="#8a5cb5"/>
+			<circle cx="374" cy="500" r="20" fill="#9d72c7"/>
+			<circle cx="428" cy="498" r="22" fill="#9d72c7"/>
+		</g>
+		<!-- Plumas del Rocanón -->
+		<g fill="#fff6c8" stroke="#3b2a14" stroke-width="1.5">
+			<path transform="translate(320 170)" d="M0-10C1-1 1-1 10 0C1 1 1 1 0 10C-1 1-1 1-10 0C-1-1-1-1 0-10Z"/>
+			<path transform="translate(560 200) scale(.7)" d="M0-10C1-1 1-1 10 0C1 1 1 1 0 10C-1 1-1 1-10 0C-1-1-1-1 0-10Z"/>
+		</g>
+		<!-- Nombres -->
+		<g font-family="'Luckiest Guy', system-ui, sans-serif" font-size="26" text-anchor="middle" fill="#fff" stroke="#3b2a14" stroke-width="5" paint-order="stroke" letter-spacing=".5">
+			<text x="400" y="200">Toda Gramonia</text>
+			<text x="205" y="505">Bosque de las<tspan x="205" dy="28">Hormigas</tspan></text>
+			<text x="592" y="500">Reino<tspan x="592" dy="28">Animal</tspan></text>
+			<text x="395" y="790">Prado de<tspan x="395" dy="28">las Hadas</tspan></text>
+			<text x="400" y="622">Árbol Mágico</text>
+			<text x="694" y="122" font-size="20">Isla Negra</text>
+			<text x="400" y="960">Mares de las Islas Arcoíris</text>
+		</g>
+	</g>
+</svg>

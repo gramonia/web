@@ -1,0 +1,60 @@
+---
+import Base from '../../layouts/Base.astro';
+import Encabezado from '../../components/Encabezado.astro';
+import GrillaJuegos from '../../components/GrillaJuegos.astro';
+import { zonas, juegosDeZona, cantidadDeJuegos, type Zona } from '../../lib/catalogo';
+
+// Todas las zonas, aunque no tengan juegos: el mapa enlaza a cada una
+export function getStaticPaths() {
+	return zonas.map((zona) => ({ params: { zona: zona.slug }, props: { zona } }));
+}
+
+const { zona } = Astro.props as { zona: Zona };
+const lista = juegosDeZona(zona.slug);
+---
+
+<Base
+	titulo={zona.nombre}
+	descripcion={`${zona.descripcion} Juegos de Gramonia en ${zona.nombre}.`}
+	imagen={{ ruta: '/img/og/inicio.jpg', alt: 'El Árbol Mágico en el centro del mapa de la isla de Gramonia, con el Rocanón volando' }}
+	noindex={lista.length === 0}
+>
+	<section class="banda">
+		<div class="contenido">
+			<Encabezado titulo={zona.nombre} personaje="rocanon" alt="El Rocanón, un ave rojiza enorme, que ve toda Gramonia desde arriba">
+				<p class="intro">{zona.descripcion}</p>
+			</Encabezado>
+			{
+				lista.length > 0 ? (
+					<>
+						<h2 class="cuantos">{cantidadDeJuegos(lista.length)} en esta zona</h2>
+						<GrillaJuegos juegos={lista} />
+					</>
+				) : (
+					<p class="vacia">Todavía no hay juegos en esta zona. ¡Pronto!</p>
+				)
+			}
+			<p class="acciones volver">
+				<a class="boton" href="/mapa/">Volver al mapa</a>
+				<a class="boton claro" href="/juegos/">Ver todos los juegos</a>
+			</p>
+		</div>
+	</section>
+</Base>
+
+<style>
+	.cuantos {
+		margin: 8px 0 16px;
+		font-size: 28px;
+		color: var(--lila);
+	}
+
+	.vacia {
+		font-size: 19px;
+		font-weight: 800;
+	}
+
+	.volver {
+		margin-top: 40px;
+	}
+</style>

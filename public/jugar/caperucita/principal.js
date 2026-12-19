@@ -3,11 +3,17 @@ import { pasoVertical, cortarSalto } from './fisica.js';
 import { Mundo, ALTO_PINCHO, GROSOR_PLATAFORMA, VUELO_Y_MIN, VUELO_Y_MAX, probarGenerador } from './mundo.js';
 import { cargarSheets, cargarImagen, tintarCaperuza, tintarFlor, arcoirisPorMatiz, cuadroADataUrl } from './sprites.js';
 import { crearDibujo } from './dibujo.js';
-import { crearEntrada } from './entrada.js';
+import { crearBoton } from '../comun/entrada.js';
+import { mostrar as mostrarPantalla } from '../comun/pantallas.js';
+import { ajustarLienzo } from '../comun/lienzo.js';
+import { crearBucle, alOcultar } from '../comun/bucle.js';
+import { paleta } from '../comun/estetica.js';
 import { activarAudio, alternarSilencio, estaSilenciado, sonidos, tocarMusica, pausarMusica, seguirMusica, pararMusica, ritmoMusica } from './sonido.js';
 import { leerProgreso, guardarNivel, guardarRecord, guardarCompleto } from './guardado.js';
 import { nuevoEstado, tomarObjeto, perderCorazon, pasarDeNivel, premiosPorPuntos, empezarVuelo, diaDeVuelo, faseDelCielo, escenarioDeVuelo, velocidadActualDeVuelo, sumarFlores, floresDeLaFase } from './reglas.js';
 import { ofrecerGuardado, mostrarTop, prepararPartida, tomarPartida } from './ranking.js';
+
+const PALETA = paleta();
 
 const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
 const tactil = () => matchMedia('(any-pointer: coarse)').matches;
@@ -21,18 +27,16 @@ const vista = { escala: 1, dpr: 1, ancho: MUNDO.anchoMin, offY: 0, cssW: 0, cssH
 
 function redimensionar() {
 	const cssW = window.innerWidth, cssH = window.innerHeight;
-	const dpr = Math.min(window.devicePixelRatio || 1, 2);
 	// En horizontal manda el alto; en vertical, el ancho mínimo (y el mundo queda centrado, con cielo y piso de más)
 	const vertical = cssH > cssW;
 	const escala = Math.min(cssH / MUNDO.alto, cssW / (vertical ? MUNDO.anchoMinVertical : MUNDO.anchoMin));
+	const dpr = ajustarLienzo(lienzo, cssW, cssH);
 	Object.assign(vista, {
 		escala, dpr, cssW, cssH,
 		ancho: Math.min(cssW / escala, MUNDO.anchoMax * 1.6),
 		offY: (cssH - MUNDO.alto * escala) / 2,
 		pos: vertical ? MUNDO.posJugadoraVertical : MUNDO.posJugadora,
 	});
-	lienzo.width = Math.round(cssW * dpr);
-	lienzo.height = Math.round(cssH * dpr);
 }
 window.addEventListener('resize', redimensionar);
 redimensionar();
@@ -207,11 +211,11 @@ function avisarFase() {
 	}
 	else aviso(`${f.icono} ${f.aviso}`, `${floresDeLaFase(juego)} flores más y cambia el cielo.`, 2.2);
 	sonidos.festejo();
-	brillos(regina.x, regina.y, '#f6b73c', 18);
+	brillos(regina.x, regina.y, PALETA.oro, 18);
 }
 
 function mostrar(id) {
-	for (const p of document.querySelectorAll('.pantalla')) p.hidden = p.id !== id;
+	mostrarPantalla(id);
 	if (id && id !== 'p-pausa') {
 		$('aviso').hidden = true;
 		avisoHasta = 0;
@@ -516,7 +520,7 @@ function tomar(o) {
 	}
 	if (r.racha) {
 		aviso(`+${BONUS.racha} puntos`, `¡${juego.racha} seguidas sin perder corazones!`, 1.6, { chico: true });
-		brillos(regina.x, regina.y - 60, '#f6b73c', 10);
+		brillos(regina.x, regina.y - 60, PALETA.oro, 10);
 	}
 	actualizarHud();
 }
@@ -533,7 +537,7 @@ function completarNivel() {
 	const nueva = n === 0 ? 'blanca' : n - 1;
 	regina.caperuza = nueva;
 	brillos(regina.x, regina.y - 60, nueva === 'blanca' ? '#fff' : COLORES[nueva].css, 24);
-	brillos(regina.x, regina.y - 60, '#f6b73c', 10);
+	brillos(regina.x, regina.y - 60, PALETA.oro, 10);
 	sonidos.festejo();
 	const sinDano = pasarDeNivel(juego);
 	guardarNivel(juego.nivel);
@@ -541,7 +545,7 @@ function completarNivel() {
 	juego.mundo.pasarANivel(juego.nivel, regina.x);
 	if (juego.nivel === MUSICA.desdeNivel) tocarMusica(musicaDeNivel(juego.nivel), MUSICA.volumen);
 	const premio = sinDano ? ` ¡+${BONUS.nivelSinDano} puntos por no perder corazones!` : '';
-	if (sinDano) brillos(regina.x, regina.y - 60, '#f6b73c', 16);
+	if (sinDano) brillos(regina.x, regina.y - 60, PALETA.oro, 16);
 	if (n === 0) aviso('¡Regina tiene su caperuza!', `Ahora, a buscar los colores del arcoíris.${premio}`, 3.2);
 	else if (n < 7) aviso(`¡Caperuza ${COLORES[n - 1].nombre}!`, `Ahora tocan las flores ${COLORES[n].plural}.${premio}`, 3.2);
 	else aviso('¡Completaste el arcoíris!', `Ahora corré hasta la pluma del Rocanón. ¡Ojo, que se pone difícil!${premio}`, 3.4);
@@ -579,8 +583,8 @@ function empezarFinal() {
 	regina.enPiso = true;
 	sonidos.pluma();
 	tocarMusica(MUSICA.carpeta + MUSICA.final, MUSICA.volumen);
-	brillos(regina.x, regina.y - 60, '#f6b73c', 30);
-	brillos(regina.x, regina.y - 60, '#e8572a', 12);
+	brillos(regina.x, regina.y - 60, PALETA.oro, 30);
+	brillos(regina.x, regina.y - 60, PALETA.fuego, 12);
 	const x0 = juego.camX + vista.ancho + 200;
 	juego.rocanon = { sheet: 'volando', x: x0, y: -120, x0, y0: -120 };
 	const b = juego.bonusFinal || {};
@@ -635,7 +639,7 @@ function pasoFinal(dt) {
 				Object.assign(r, { sheet: 'abrazo', x: regina.x, y: MUNDO.pisoY });
 				regina.oculta = true;
 				sonidos.corazon();
-				brillos(regina.x + 60, MUNDO.pisoY - 110, '#f6b73c', 18);
+				brillos(regina.x + 60, MUNDO.pisoY - 110, PALETA.oro, 18);
 			}
 			if (Math.random() < dt * 4) brillos(regina.x + 20 + Math.random() * 60, MUNDO.pisoY - 110 - Math.random() * 40, '#e5383b', 1, 'corazon');
 			return;
@@ -645,7 +649,7 @@ function pasoFinal(dt) {
 			if (r.sheet !== 'subiendo') {
 				Object.assign(r, { sheet: 'subiendo', x: regina.x, y: MUNDO.pisoY });
 				sonidos.salto();
-				brillos(regina.x + 40, MUNDO.pisoY - 60, '#f6b73c', 8);
+				brillos(regina.x + 40, MUNDO.pisoY - 60, PALETA.oro, 8);
 			}
 			return;
 		}
@@ -656,7 +660,7 @@ function pasoFinal(dt) {
 		sonidos.final();
 		Object.assign(r, { sheet: 'con_regina', x: regina.x + 55, y: MUNDO.pisoY - 115, vx: 0 });
 		regina.oculta = true;
-		brillos(r.x, r.y, '#f6b73c', 20);
+		brillos(r.x, r.y, PALETA.oro, 20);
 	}
 	if (k > 0.4) {
 		r.vx = Math.min(520, (r.vx || 0) + 260 * dt);
@@ -665,7 +669,7 @@ function pasoFinal(dt) {
 	} else {
 		r.y -= 40 * dt;
 	}
-	if (Math.random() < dt * 10) brillos(r.x - 60, r.y + 10, Math.random() < 0.5 ? '#f6b73c' : '#e8572a', 1);
+	if (Math.random() < dt * 10) brillos(r.x - 60, r.y + 10, Math.random() < 0.5 ? PALETA.oro : PALETA.fuego, 1);
 	if (k > T.vuelo) despegar();
 }
 
@@ -942,29 +946,23 @@ function dibujar() {
 	}
 }
 
-let ultimo = performance.now();
-let acumulado = 0;
-function cuadro(ahora) {
-	const dt = Math.min(0.1, (ahora - ultimo) / 1000);
-	ultimo = ahora;
-	if (juego.estado !== 'pausa' && juego.estado !== 'cargando') {
-		acumulado += dt;
-		while (acumulado >= PASO) {
-			paso(PASO);
-			acumulado -= PASO;
+const bucle = crearBucle({
+	paso: PASO,
+	maxDt: 0.1,
+	activo: () => juego.estado !== 'pausa' && juego.estado !== 'cargando',
+	actualizar: paso,
+	dibujar(dt, ahora) {
+		if (dibujo) dibujar();
+		if (DEBUG) {
+			fpsCuadros++;
+			if (ahora - fpsDesde > 1000) {
+				fps = fpsCuadros;
+				fpsCuadros = 0;
+				fpsDesde = ahora;
+			}
 		}
-	}
-	if (dibujo) dibujar();
-	if (DEBUG) {
-		fpsCuadros++;
-		if (ahora - fpsDesde > 1000) {
-			fps = fpsCuadros;
-			fpsCuadros = 0;
-			fpsDesde = ahora;
-		}
-	}
-	requestAnimationFrame(cuadro);
-}
+	},
+});
 
 let antesDelRanking = null;
 function abrirRanking(resaltar = null) {
@@ -1002,7 +1000,7 @@ function seguir() {
 	juego.estado = estadoAntesDePausa;
 	seguirMusica();
 	mostrar(null);
-	ultimo = performance.now();
+	bucle.reiniciarReloj();
 }
 
 function pintarSonido() {
@@ -1022,7 +1020,9 @@ async function iniciar() {
 		return;
 	}
 
-	entrada = crearEntrada($('juego'), {
+	entrada = crearBoton($('juego'), {
+		// Los botones ↑ y ↓ (#controles) tienen su propia escucha
+		ignorar: 'button, a, [data-sin-salto], #controles',
 		botones: { contenedor: $('controles'), arriba: $('b-arriba'), abajo: $('b-abajo') },
 		alApretar() {
 			activarAudio();
@@ -1089,9 +1089,7 @@ async function iniciar() {
 		guardarNivel(0);
 		empezar(0);
 	});
-	document.addEventListener('visibilitychange', () => {
-		if (document.hidden) pausar();
-	});
+	alOcultar(pausar);
 	pintarSonido();
 	pantallaInicio();
 
@@ -1102,5 +1100,5 @@ async function iniciar() {
 	}
 }
 
-requestAnimationFrame(cuadro);
+bucle.arrancar();
 iniciar();
