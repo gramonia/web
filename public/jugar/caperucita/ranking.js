@@ -1,7 +1,7 @@
 // Ranking: el formulario "¿Guardar en el ranking?" del final de la partida y la tabla del top 20.
 // Si no hay red o algo falla, se avisa con un mensaje amable y el juego sigue igual.
 import { RANKING, COLORES } from './config.js';
-import { validarApodo, APODO } from './apodos.js';
+import { validarApodo, APODO } from '../comun/apodos.js';
 import { leerUltimoApodo, guardarUltimoApodo } from './guardado.js';
 
 const SIN_RED = 'No pudimos conectarnos con el ranking. ¡No pasa nada! Podés seguir jugando y probar más tarde.';

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validarApodo, APODO } from '../public/jugar/caperucita/apodos.js';
-import { tienePalabraFea } from '../public/jugar/caperucita/palabras-prohibidas.js';
+import { validarApodo, APODO } from '../public/jugar/comun/apodos.js';
+import { tienePalabraFea } from '../public/jugar/comun/palabras-prohibidas.js';
 
 // Formas disfrazadas: números como letras, letras sueltas, repetidas, ortografía de oído, palabras partidas
 const FEAS = [

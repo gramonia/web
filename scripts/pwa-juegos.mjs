@@ -9,6 +9,8 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const FUENTES = ['fuentes/LuckiestGuy-Regular.ttf', 'fuentes/Nunito-Bold.ttf', 'fuentes/Nunito-ExtraBold.ttf'];
+// Base común de los juegos (sw-base.js, sin-conexion.js, entrada, sonido…): la usan todos los instalables
+const COMUN = 'jugar/comun';
 
 // `deAfuera`: lo que el juego usa desde fuera de su carpeta (ver su config.js, catalogo.js y estilos.css).
 // Si falta algo acá, ese archivo no anda sin conexión.
@@ -18,13 +20,14 @@ export const JUEGOS = [
 	{
 		nombre: 'Caperucita',
 		carpeta: 'jugar/caperucita',
-		deAfuera: ['img/personajes/regina', 'img/personajes/rocanon', ...FUENTES, 'favicon.svg'],
+		deAfuera: [COMUN, 'img/personajes/regina', 'img/personajes/rocanon', ...FUENTES, 'favicon.svg'],
 	},
 	{
 		nombre: 'Keimy',
 		carpeta: 'jugar/keimy',
 		recursos: ['img', 'sonidos'],
 		deAfuera: [
+			COMUN,
 			...['kiribiki', 'papa', 'anita', 'lobo', 'dragones', 'sirenhadas', 'cleo', 'hada_madrina', 'gobi'].map((p) => `img/personajes/${p}.webp`),
 			...FUENTES,
 			'favicon.svg',

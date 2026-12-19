@@ -17,3 +17,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # El Worker importa módulos de public/jugar/: si un import se rompe, el bundle falla acá y no en producción
+      - name: Bundle del Worker (sin publicar)
+        run: npx --yes wrangler@4 deploy --dry-run --outdir "$RUNNER_TEMP/worker"
+        env:
+          WRANGLER_SEND_METRICS: 'false'

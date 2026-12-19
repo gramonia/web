@@ -1,0 +1,19 @@
+# Base común de los juegos web
+
+Módulos ES sin build y sin dependencias, que usan todos los juegos de `public/jugar/<slug>/` (se importan con `../comun/…`). Un juego nuevo arranca con la plantilla (`node scripts/nuevo-juego.mjs`), que ya los usa. Antes de cambiar uno de estos archivos, tené en cuenta que afecta a todos los juegos: `npm test` y probar Caperucita y Keimy.
+
+| Archivo | Qué da |
+|---|---|
+| `azar.js` | `generadorDeSemilla(semilla)` (mulberry32), `mezclar(estado)` y `PASO_AZAR` (para guardar el estado en una partida), `entre`, `entero`, `elegir`, `semillaNueva()`. En el modelo, nunca `Math.random`. |
+| `vidas.js` | Modelo puro: `nuevasVidas({ inicio, max, extraCada })`, `perderVida`, `ganarVida`, `vidasPorPuntos`, `sinVidas`. |
+| `guardado.js` | `crearAlmacen('gramonia-<slug>')` → `leer()`, `escribir(cambios)`, `leerTexto()`, `escribirTexto()`, `leerRecord()`, `guardarRecord(puntos)` (true si es récord). Todo con try/catch. |
+| `lienzo.js` | `ajustarLienzo(lienzo, cssAncho, cssAlto)` (devicePixelRatio con tope 2) y `crearVista(lienzo, { alto, anchoMin, anchoMax })` → `{ vista, aMundo, preparar(ctx) }` para dibujar en unidades del mundo. |
+| `bucle.js` | `crearBucle({ paso, maxDt, activo, actualizar, dibujar })` → `arrancar()`, `parar()`, `reiniciarReloj()`. Con `paso` (por ejemplo `1 / 120`), pasos fijos: obligatorio si hay ranking. `alOcultar(alIrse, alVolver)` para pausar al cambiar de pestaña. |
+| `entrada.js` | `crearBoton(zona, { alApretar, alSoltar, alTecla, botones, ignorar })`: toda la pantalla es un botón, menos `button, a, [data-sin-salto]`. `crearArrastre(lienzo, aMundo, { alApoyar, alMover, alSoltar, alPasar })`: un dedo que se arrastra, con velocidad. |
+| `sonido.js` | `configurarSonido({ preferencias, volumen, alCambiar })`, `activarAudio()` (con el primer toque), `alternarSilencio()`, `cambiarPreferencias({ efectos, musica })`, `tono`, `melodia`, `cargarSonido` + `tocarArchivo` (archivos con variantes), `vibrar`, `tocarMusica(url)` (con fundido), `pausarMusica`, `seguirMusica`, `pararMusica`, `ritmoMusica`. |
+| `pantallas.js` | `mostrar(id)` (una `<section class="pantalla">` a la vez, o ninguna con `null`), `pantallaVisible()`, `llenarFin(pantalla, { puntos, record, nuevoRecord })` (elementos `data-fin`). |
+| `ranking.js` | `crearRanking({ juego, apodo: { leer, guardar }, celdaNivel })` → `prepararPartida`, `tomarPartida`, `ofrecerGuardado`, `mostrarTop`. Ver la skill del ranking. |
+| `apodos.js`, `palabras-prohibidas.js` | `validarApodo`. Los usa también el Worker. |
+| `sin-conexion.js` | Registra el `sw.js` del juego. Recarga con una versión nueva solo si se ve `#p-inicio` o `#p-cargando`. |
+| `sw-base.js` | Service worker común: el `sw.js` de cada juego define `VERSION` y `ARCHIVOS`, hace `importScripts('../comun/sw-base.js')` y llama a `servirJuego({ prefijo, version, archivos })`. |
+| `juego.css` | Estilos base de pantallas, carteles, botones y HUD de la plantilla. |

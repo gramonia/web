@@ -31,7 +31,7 @@ Un archivo por responsabilidad. Separar el **modelo** (sin DOM) del **dibujo** n
 | `sin-conexion.js`, `sw.js`, `manifest.webmanifest`, `iconos/` | PWA | — |
 | `img/`, `musica/` | Assets propios del juego | — |
 
-`apodos.js` y `palabras-prohibidas.js` ya existen en `caperucita/` y los usa el Worker: el juego nuevo los **importa** (`../caperucita/apodos.js`) en vez de copiarlos. Cuando haya un segundo juego que los use, conviene moverlos a `public/jugar/comun/` y actualizar los imports del Worker y de los tests.
+Lo que comparten los juegos (entrada, sonido, guardado, pantallas, lienzo, bucle, azar, ranking, apodos, service worker) vive en `public/jugar/comun/` (ver su README): el juego nuevo lo **importa** (`../comun/…`) en vez de copiarlo.
 
 ## Lo básico de la tecnología
 
