@@ -1,22 +1,27 @@
 ---
 name: estetica
-description: Estética de Gramonia para el sitio y los juegos: paleta (lilas, contorno marrón, naranja fuego, dorado del Rocanón), tipografías Luckiest Guy y Nunito, bordes dibujados a mano, botones, carteles, HUD, estilo de dibujo, modo oscuro y reglas de diseño mobile first. Usala solo para tareas visuales: estilos, CSS, colores, maquetación, dibujos de canvas, pantallas o componentes nuevos.
+description: Estética de Gramonia para el sitio y los juegos: paleta (lilas, contorno marrón, naranja fuego, dorado del Rocanón, arcoíris), tipografías Luckiest Guy y Nunito, bordes dibujados a mano, botones, carteles, HUD, estilo de dibujo, tamaños de sprites, modo oscuro y reglas de diseño mobile first. Usala solo para tareas visuales: estilos, CSS, colores, maquetación, dibujos de canvas, pantallas o componentes nuevos.
 ---
 
 # Estética
 
-La estética ya existe: se respeta y se extiende, no se reemplaza. Fuente de verdad: `src/styles/global.css` (sitio) y `public/jugar/comun/juego.css` (juegos). La guía completa va en `docs/estetica.md` (se escribe en la fase 5 de la reestructuración; si no existe todavía, mirar esos dos CSS).
+La estética ya existe: se respeta y se extiende, no se reemplaza.
+
+- **Tokens**: `public/jugar/comun/tokens.css` es la única fuente de colores, letras, bordes y sombras, para el sitio (lo importa `Base.astro`) y los juegos (vía `comun/juego.css` o su `estilos.css`). Nunca un hex a mano para un color de la paleta: `var(--oro)` en CSS, `paleta().oro` en el canvas (`comun/estetica.js`).
+- **Guía completa**: `docs/estetica.md` (paleta con usos, letras y tamaños, bordes, botones, carteles, HUD, dibujo, sprites, modo oscuro y la lista de inconsistencias pendientes). Leer solo la sección que haga falta.
+- **Muestrario**: `/estetica/` (se arma solo desde `tokens.css`).
+- **Token nuevo**: una línea `--nombre: valor; /* uso */` en `tokens.css`; si lo usa el canvas, sumarlo a `COLORES` de `estetica.js`. Corre `tests/estetica.test.mjs`.
+- **Modo oscuro**: solo el sitio (`<html class="con-oscuro">`). Los juegos se ven siempre claros.
 
 ## Reglas de diseño del sitio
-- **Mobile first**: los estilos base son los del celular (desde 360 px) y lo más grande se agrega con `@media (min-width: …)`. Nada de estilos de escritorio corregidos con `max-width`.
-- Probar cada cambio en celu parado (360–412 px), celu acostado, tablet y compu.
-- **El pie va siempre al fondo**: en páginas cortas pegado abajo (body en columna con `min-height: 100dvh` y `main` que crece); en las largas, después del contenido.
-- **El pie no tapa ni recorta nada**: nada de `position: fixed`/`absolute` sobre el contenido. Entre el último elemento y el pie queda aire.
-- **Sin scroll horizontal**: lo decorativo que sobresale (personajes que asoman) se recorta con `overflow-x: clip` en su contenedor.
-- Foco visible en todo lo que se toca (contorno dorado). Textos con `alt` y etiquetas.
+- **Mobile first**: estilos base para el celu (desde 360 px), lo más grande con `@media (min-width: …)`. Nada de corregir con `max-width`.
+- Probar en celu parado (360–412 px), celu acostado, tablet y compu, en claro y oscuro.
+- **El pie va siempre al fondo** (body en columna con `min-height: 100dvh` y `main` que crece) y **no tapa nada**: nada de `fixed`/`absolute` sobre el contenido.
+- **Sin scroll horizontal**: lo que asoma se recorta con `overflow-x: clip`.
+- Foco visible en todo lo que se toca. Imágenes con `alt`.
 
-## Lo básico de la paleta y la forma
-- Fondos lilas (`--papel`, `--pasto`) con estrellas que son plumas del Rocanón (`--estrellas`). Contorno marrón `#3b2a14` en dibujos, bordes y sombras duras (`box-shadow: 0 4–6px 0`).
-- Naranja fuego `#e8572a` para títulos; dorado `#f6b73c` para botones principales; lila `#8a5cb5` para subtítulos.
-- Títulos en Luckiest Guy con contorno (`-webkit-text-stroke` + `paint-order`); textos en Nunito 700/800.
-- Bordes "dibujados a mano": `--borde-dibujo` y `--borde-boton` (esquinas desparejas). Tarjetas como figuritas apenas inclinadas.
+## Lo básico, sin abrir la guía
+- Títulos en Luckiest Guy, `--fuego`, con contorno (`-webkit-text-stroke: 1.5px var(--contorno); paint-order: stroke fill`). Textos en Nunito.
+- Bordes de 3 px en `--contorno` con `--borde-dibujo` (carteles, tarjetas) o `--borde-boton`; sombras duras sin desenfoque (`--sombra-boton`, `--sombra-cartel`).
+- Botón principal dorado con texto marrón (`.boton`); el secundario, blanco (`.boton.claro`).
+- Para cambiar algo de la lista de inconsistencias de `docs/estetica.md`, pedir OK primero.

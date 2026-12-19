@@ -3,8 +3,9 @@ import { imagen, cuadroDe, cuadros } from './imagenes.js';
 import { caja } from './formas.js';
 import { GARRITA, FRENTE, ADENTRO, HERRAMIENTAS } from './config.js';
 import { CLIENTES } from './catalogo.js';
+import { paleta } from '../comun/estetica.js';
 
-export const CONTORNO = '#3b2a14';
+export const CONTORNO = paleta().contorno;
 const BLANCO = '#fffdf8';
 const NEGRO = '#2a2a33';
 

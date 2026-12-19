@@ -11,14 +11,14 @@ Astro estático en un Cloudflare Worker con assets (`wrangler.jsonc` sirve `./di
 
 ## Carpetas
 ```
-src/pages/           inicio, cuentos, juegos (buscador), mapa, categorias/[categoria], zonas/[zona], galeria, quienes-somos
+src/pages/           inicio, cuentos, juegos (buscador), mapa, categorias/[categoria], zonas/[zona], galeria, quienes-somos, estetica (muestrario, noindex)
 src/data/            juegos.json (catálogo), categorias.json, tags.json, zonas.json, sinonimos.json
 src/lib/             catalogo.ts (datos para las páginas), mapa.mjs (zonas del SVG → links)
 src/mapa/mapa.svg    dibujo del mapa (provisorio; ver docs/mapa.md)
 src/components/      Encabezado, TarjetaJuego, GrillaJuegos, Mapa · src/layouts/Base.astro (meta, OG, noindex)
 src/worker.ts        API del ranking
 public/jugar/<slug>/ juegos web hechos acá (HTML + módulos ES + canvas, sin build); cada uno con su CLAUDE.md
-public/jugar/comun/  base común de los juegos (ver su README.md)
+public/jugar/comun/  base común de los juegos (ver su README.md) y tokens.css, la paleta del sitio y los juegos
 public/juegos/<slug>/ builds web descargados (prebuild PENDIENTE, no se versiona)
 plantillas/juego/    plantilla de juego nuevo · tests/ · migrations/ (D1) · cuentos/ (copia en Markdown) · docs/
 temp/                maestros de dibujos y sonidos: ignorado por git, nunca se sube nada

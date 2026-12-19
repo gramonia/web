@@ -1,0 +1,63 @@
+/* Tokens de Gramonia: la única fuente de colores, letras y bordes del sitio y de los juegos.
+   El sitio los suma desde Base.astro; los juegos, desde comun/juego.css o su estilos.css. El canvas los lee con
+   comun/estetica.js. Guía: docs/estetica.md. Muestrario: /estetica/.
+   Formato de cada línea: `--nombre: valor; /* uso *\/` (la página /estetica/ lee estos comentarios). */
+
+@font-face { font-family: "Luckiest Guy"; src: url("/fuentes/LuckiestGuy-Regular.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Nunito"; src: url("/fuentes/Nunito-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url("/fuentes/Nunito-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url("/fuentes/Nunito-ExtraBold.ttf") format("truetype"); font-weight: 800; font-display: swap; }
+
+:root {
+	/* Colores del canon */
+	--contorno: #3b2a14; /* contorno marrón de los dibujos: bordes, sombras duras, texto sobre dorado */
+	--fuego: #e8572a; /* naranja del Rocanón: títulos y puntajes */
+	--oro: #f6b73c; /* dorado de las plumas: botones principales, foco, estrellas */
+	--lila: #8a5cb5; /* lila de Gramonia: subtítulos, nombres, récords */
+	--fondo-juego: #b9a3dc; /* lila de fondo detrás del lienzo de los juegos */
+	--crema: #f6ecdc; /* texto claro sobre el pie marrón y en modo oscuro */
+	--error: #a3341f; /* avisos de error (apodo inválido, sin conexión) */
+
+	/* Colores que cambian en modo oscuro (solo el sitio) */
+	--papel: #f7f2fc; /* fondo de página y de carteles: lila clarito */
+	--pasto: #ede4f7; /* fondo de banda un poco más intenso (Cuentos) */
+	--tinta: #3b2a14; /* texto */
+	--suave: #6b5a44; /* texto secundario: bajadas, ayudas, notas */
+	--tarjeta: #ffffff; /* fondo de tarjetas, pastillas y globos */
+	--lila-oscuro: #5e3591; /* barra de navegación */
+
+	/* Arcoíris (flores de Caperucita, piedras de Keimy) */
+	--arcoiris-rojo: #e5383b; /* rojo; también los corazones */
+	--arcoiris-naranja: #f3842a; /* naranja */
+	--arcoiris-amarillo: #f6c90e; /* amarillo */
+	--arcoiris-verde: #3fae4a; /* verde */
+	--arcoiris-celeste: #4fb8ec; /* celeste */
+	--arcoiris-azul: #2d5bd0; /* azul */
+	--arcoiris-violeta: #a347c9; /* violeta */
+
+	/* Letras */
+	--letra-titulo: "Luckiest Guy", system-ui, sans-serif; /* títulos, puntajes, pastillas del HUD */
+	--letra-texto: "Nunito", system-ui, sans-serif; /* textos (700 y 800 en los juegos) */
+
+	/* Formas */
+	--borde-dibujo: 28px 14px 32px 12px / 14px 30px 12px 28px; /* carteles, tarjetas: esquinas desparejas como a mano */
+	--borde-boton: 30px 18px 26px 20px / 20px 28px 18px 30px; /* botones y pastillas */
+	--trazo: 3px; /* grosor de los bordes de botones y carteles */
+	--sombra-boton: 0 4px 0 var(--contorno); /* sombra dura de botones */
+	--sombra-cartel: 0 6px 0 var(--contorno); /* sombra dura de carteles */
+
+	/* Estrellitas: en Gramonia, las estrellas son plumas caídas del Rocanón */
+	--estrellas: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cg fill='%23f6b73c' fill-opacity='.5'%3E%3Cpath transform='translate(30 40)' d='M0-8C1-1 1-1 8 0C1 1 1 1 0 8C-1 1-1 1-8 0C-1-1-1-1 0-8Z'/%3E%3Cpath transform='translate(132 112) scale(.7)' d='M0-8C1-1 1-1 8 0C1 1 1 1 0 8C-1 1-1 1-8 0C-1-1-1-1 0-8Z'/%3E%3Cpath transform='translate(72 152) scale(.5)' d='M0-8C1-1 1-1 8 0C1 1 1 1 0 8C-1 1-1 1-8 0C-1-1-1-1 0-8Z'/%3E%3C/g%3E%3Cg fill='%238a5cb5' fill-opacity='.3'%3E%3Ccircle cx='100' cy='28' r='2'/%3E%3Ccircle cx='162' cy='58' r='1.5'/%3E%3Ccircle cx='18' cy='108' r='1.5'/%3E%3Ccircle cx='150' cy='166' r='2'/%3E%3Ccircle cx='86' cy='92' r='1.2'/%3E%3C/g%3E%3C/svg%3E"); /* fondo de página del sitio */
+}
+
+/* Modo oscuro: lo pide el sitio con <html class="con-oscuro">. Los juegos se ven siempre claros. */
+@media (prefers-color-scheme: dark) {
+	.con-oscuro {
+		--papel: #1d1a24;
+		--pasto: #221d2b;
+		--tinta: var(--crema);
+		--suave: #c9bba6;
+		--tarjeta: #26222e;
+		--lila-oscuro: #3a2459;
+	}
+}

@@ -16,4 +16,6 @@ Módulos ES sin build y sin dependencias, que usan todos los juegos de `public/j
 | `apodos.js`, `palabras-prohibidas.js` | `validarApodo`. Los usa también el Worker. |
 | `sin-conexion.js` | Registra el `sw.js` del juego. Recarga con una versión nueva solo si se ve `#p-inicio` o `#p-cargando`. |
 | `sw-base.js` | Service worker común: el `sw.js` de cada juego define `VERSION` y `ARCHIVOS`, hace `importScripts('../comun/sw-base.js')` y llama a `servirJuego({ prefijo, version, archivos })`. |
-| `juego.css` | Estilos base de pantallas, carteles, botones y HUD de la plantilla. |
+| `tokens.css` | Colores, letras, bordes y sombras de Gramonia (`--contorno`, `--oro`, `--letra-titulo`, `--borde-dibujo`…). Los usan el sitio y todos los juegos. Guía: `docs/estetica.md`. |
+| `estetica.js` | Los tokens para el canvas: `paleta()` → `{ contorno, oro, fuego, … }` ya resueltos, `token(nombre)`, `letra('titulo', 24)` para `ctx.font`. |
+| `juego.css` | Estilos base de pantallas, carteles, botones y HUD de la plantilla (importa `tokens.css`). |

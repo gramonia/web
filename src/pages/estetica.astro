@@ -1,0 +1,251 @@
+---
+// Muestrario de la estética (no está en el menú ni en los buscadores). Sale de tokens.css: no se actualiza a mano.
+import Base from '../layouts/Base.astro';
+import tokensCss from '../../public/jugar/comun/tokens.css?raw';
+import { leerTokens } from '../lib/tokens.mjs';
+
+const tokens = leerTokens(tokensCss);
+const grupos = [...new Set(tokens.map((t) => t.grupo))].map((grupo) => ({ grupo, tokens: tokens.filter((t) => t.grupo === grupo) }));
+const esColor = (t: { valor: string }) => /^(#|var\()/.test(t.valor);
+
+// Las piezas de los juegos con la hoja de los juegos (comun/juego.css), aisladas de los estilos del sitio
+const muestraJuego = `<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><link rel="stylesheet" href="/jugar/comun/juego.css">
+<style>
+html, body { height: auto; overflow: visible; touch-action: auto; background: transparent; }
+body { padding: 4px; display: grid; gap: 18px; }
+.escenario { position: relative; height: clamp(150px, 30vw, 220px); border: 3px solid var(--contorno); border-radius: var(--borde-dibujo); overflow: hidden; }
+.escenario canvas { width: 100%; height: 100%; display: block; object-fit: cover; object-position: left bottom; }
+.cartel { animation: none; margin: 0 auto; }
+.fila { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
+</style></head><body>
+<div class="escenario">
+  <canvas id="lienzo" width="720" height="220" aria-label="Escena de ejemplo dibujada en el canvas con la paleta"></canvas>
+  <div id="hud"><div class="hud-grupo"><span class="pastilla">★ 120</span><span class="pastilla vidas">♥♥♥</span></div>
+  <div class="hud-grupo"><button class="redondo" aria-label="Pausa">II</button><button class="redondo" aria-label="Sonido">♪</button></div></div>
+</div>
+<section class="cartel" aria-label="Cartel de fin de partida">
+  <h1>¡Muy bien!</h1>
+  <p class="bajada">Bajada del cartel: qué pasó y qué sigue.</p>
+  <p class="puntaje-final">Puntos: <strong>120</strong></p>
+  <p class="nuevo-record">¡Nuevo récord!</p>
+  <p class="ayuda">Ayuda en texto suave. <span class="error">Un aviso de error.</span></p>
+  <div class="acciones-pantalla"><button class="boton">▶ Jugar otra vez</button><a class="boton claro" href="/mapa/" target="_top">Volver al mapa</a></div>
+</section>
+<script type="module">
+import { paleta, letra } from '/jugar/comun/estetica.js';
+const p = paleta();
+const c = document.getElementById('lienzo');
+const ctx = c.getContext('2d');
+const cielo = ctx.createLinearGradient(0, 0, 0, 170);
+cielo.addColorStop(0, p.fondoJuego);
+cielo.addColorStop(1, p.papel);
+ctx.fillStyle = cielo;
+ctx.fillRect(0, 0, 720, 220);
+ctx.fillStyle = p.contorno;
+ctx.fillRect(0, 170, 720, 50);
+const arcoiris = [p.arcoirisRojo, p.arcoirisNaranja, p.arcoirisAmarillo, p.arcoirisVerde, p.arcoirisCeleste, p.arcoirisAzul, p.arcoirisVioleta];
+ctx.lineWidth = 3;
+ctx.strokeStyle = p.contorno;
+arcoiris.forEach((color, i) => {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(250 + i * 62, 140, 18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+});
+ctx.fillStyle = p.oro;
+ctx.beginPath();
+ctx.arc(130, 140, 28, 0, Math.PI * 2);
+ctx.fill();
+ctx.stroke();
+ctx.font = letra('titulo', 26);
+ctx.fillStyle = p.fuego;
+ctx.lineWidth = 4;
+ctx.strokeText('Canvas con paleta()', 250, 80);
+ctx.fillText('Canvas con paleta()', 250, 80);
+const marco = parent.document.getElementById('muestra-juego');
+const medir = () => { if (marco) marco.style.height = Math.ceil(document.body.getBoundingClientRect().height) + 'px'; };
+medir();
+document.fonts.ready.then(medir);
+addEventListener('resize', medir);
+</script>
+</body></html>`;
+---
+
+<Base titulo="Estética" descripcion="Muestrario de colores, letras y piezas de Gramonia." noindex>
+	<section class="banda">
+		<div class="contenido">
+			<h1>Estética de Gramonia</h1>
+			<p class="intro a-la-izquierda">
+				Muestrario de los tokens de <code>public/jugar/comun/tokens.css</code>, que usan el sitio y los juegos. La guía completa está en{' '}
+				<code>docs/estetica.md</code>.
+			</p>
+
+			{
+				grupos.map(({ grupo, tokens }) => (
+					<section class="grupo">
+						<h2>{grupo}</h2>
+						<ul class="muestras">
+							{tokens.map((t) => (
+								<li class="muestra">
+									{esColor(t) ? (
+										<span class="color" style={`background: var(--${t.nombre})`} />
+									) : t.nombre.startsWith('letra-') ? (
+										<span class="letra" style={`font-family: var(--${t.nombre})`}>
+											Gramonia Aa
+										</span>
+									) : t.nombre === 'estrellas' ? (
+										<span class="color" style="background: var(--estrellas), var(--papel)" />
+									) : t.nombre.startsWith('borde-') ? (
+										<span class="forma" style={`border-radius: var(--${t.nombre})`} />
+									) : t.nombre.startsWith('sombra-') ? (
+										<span class="forma" style={`box-shadow: var(--${t.nombre})`} />
+									) : (
+										<span class="forma" style={`border-width: var(--${t.nombre})`} />
+									)}
+									<code>--{t.nombre}</code>
+									<span class="valor">{t.valor.startsWith('url(') ? 'SVG de estrellas' : t.valor}</span>
+									{t.oscuro && <span class="valor">oscuro: {t.oscuro}</span>}
+									<span class="uso">{t.uso}</span>
+								</li>
+							))}
+						</ul>
+					</section>
+				))
+			}
+
+			<section class="grupo">
+				<h2>Letras en uso</h2>
+				<p class="titulo muestra-titulo a-la-izquierda">Luckiest Guy para títulos</p>
+				<p class="a-la-izquierda" style="font-weight: 400">Nunito 400: textos largos del sitio.</p>
+				<p class="a-la-izquierda" style="font-weight: 700">Nunito 700: textos de los juegos.</p>
+				<p class="a-la-izquierda" style="font-weight: 800">Nunito 800: botones, nombres y avisos.</p>
+			</section>
+
+			<section class="grupo">
+				<h2>Piezas del sitio</h2>
+				<div class="acciones">
+					<a class="boton" href="/juegos/">Botón principal</a>
+					<a class="boton claro" href="/mapa/">Botón claro</a>
+				</div>
+				<ul class="figuritas">
+					<li class="figurita tarjeta">Figurita (tarjeta inclinada)</li>
+					<li class="figurita tarjeta">Se endereza al pasar el mouse</li>
+				</ul>
+			</section>
+
+			<section class="grupo">
+				<h2>Piezas de los juegos</h2>
+				<p class="a-la-izquierda">Con <code>comun/juego.css</code>, como se ven dentro de un juego. El dibujo de arriba usa <code>comun/estetica.js</code>.</p>
+				<iframe id="muestra-juego" title="Piezas de los juegos: HUD, cartel y botones" srcdoc={muestraJuego}></iframe>
+			</section>
+		</div>
+	</section>
+</Base>
+
+<style>
+	.a-la-izquierda {
+		text-align: left;
+	}
+
+	.grupo {
+		margin-top: 32px;
+	}
+
+	.grupo h2 {
+		margin: 0 0 12px;
+		color: var(--lila);
+		font-size: 26px;
+	}
+
+	.muestras {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+		gap: 14px;
+	}
+
+	.muestra {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding: 10px;
+		background: var(--tarjeta);
+		border: var(--trazo) solid var(--contorno);
+		border-radius: var(--borde-dibujo);
+		font-size: 14px;
+		line-height: 1.3;
+	}
+
+	.color,
+	.forma,
+	.letra {
+		display: block;
+		height: 56px;
+		margin-bottom: 6px;
+		border: 2px solid var(--contorno);
+		border-radius: 12px;
+	}
+
+	.forma {
+		background: var(--oro);
+		border-style: solid;
+	}
+
+	.letra {
+		display: grid;
+		place-items: center;
+		border: 0;
+		font-size: 24px;
+	}
+
+	.muestra code {
+		font-weight: 800;
+		overflow-wrap: anywhere;
+	}
+
+	.valor {
+		color: var(--suave);
+		overflow-wrap: anywhere;
+	}
+
+	.uso {
+		margin-top: 4px;
+	}
+
+	.muestra-titulo {
+		margin: 0;
+		font-size: 32px;
+		color: var(--fuego);
+		-webkit-text-stroke: 1.5px var(--contorno);
+		paint-order: stroke fill;
+	}
+
+	.figuritas {
+		list-style: none;
+		margin: 20px 0 0;
+		padding: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 16px;
+	}
+
+	.tarjeta {
+		padding: 18px 22px;
+		background: var(--tarjeta);
+		border: var(--trazo) solid var(--contorno);
+		box-shadow: var(--sombra-cartel);
+		font-weight: 800;
+	}
+
+	iframe {
+		display: block;
+		width: 100%;
+		max-width: 620px;
+		height: 640px;
+		border: 0;
+	}
+</style>

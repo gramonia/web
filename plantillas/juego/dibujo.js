@@ -1,5 +1,10 @@
 // Dibujo de __NOMBRE__ en el canvas, en unidades del mundo. Provisorio: formas simples hasta tener los dibujos.
-import { MUNDO, PERSONAJE, OBSTACULOS, COLORES } from './config.js';
+import { MUNDO, PERSONAJE, OBSTACULOS } from './config.js';
+import { paleta } from '../comun/estetica.js';
+
+// Los colores de la estética salen de comun/tokens.css; los del escenario son propios de este juego
+const { contorno, oro, papel } = paleta();
+const COLORES = { cielo: '#c9b3e6', cieloAbajo: papel, pasto: '#7fb26a', tierra: '#8a6a45', contorno, personaje: oro, piedra: '#b59a7a' };
 
 export function dibujar(ctx, vista, estado, t) {
 	const { ancho } = vista;

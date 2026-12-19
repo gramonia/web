@@ -1,33 +1,6 @@
-/* Gramonia: fondos lilas, contorno marrón de los dibujos, naranja y dorado del Rocanón.
-   Los botones van en dorado (complementario del lila).
-   Tipografías del canon: Luckiest Guy para títulos y Nunito para textos.
-   Adaptado de gramonia-web/estilo.css. */
+/* Estilos del sitio. Colores, letras y bordes salen de public/jugar/comun/tokens.css (ver docs/estetica.md). */
 
-@font-face { font-family: "Luckiest Guy"; src: url("/fuentes/LuckiestGuy-Regular.ttf") format("truetype"); font-display: swap; }
-@font-face { font-family: "Nunito"; src: url("/fuentes/Nunito-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "Nunito"; src: url("/fuentes/Nunito-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
-@font-face { font-family: "Nunito"; src: url("/fuentes/Nunito-ExtraBold.ttf") format("truetype"); font-weight: 800; font-display: swap; }
-
-:root {
-	color-scheme: light dark;
-	--papel: light-dark(#f7f2fc, #1d1a24); /* lila clarito */
-	--pasto: light-dark(#ede4f7, #221d2b); /* lila un poco más intenso (página Cuentos) */
-	--tinta: light-dark(#3b2a14, #f6ecdc);
-	--suave: light-dark(#6b5a44, #c9bba6);
-	--tarjeta: light-dark(#fff, #26222e);
-	--contorno: #3b2a14;
-	--fuego: #e8572a;
-	--oro: #f6b73c;
-	--lila: #8a5cb5;
-	--lila-oscuro: light-dark(#5e3591, #3a2459); /* barra de navegación */
-
-	/* Estrellitas: en Gramonia, las estrellas son plumas caídas del Rocanón */
-	--estrellas: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cg fill='%23f6b73c' fill-opacity='.5'%3E%3Cpath transform='translate(30 40)' d='M0-8C1-1 1-1 8 0C1 1 1 1 0 8C-1 1-1 1-8 0C-1-1-1-1 0-8Z'/%3E%3Cpath transform='translate(132 112) scale(.7)' d='M0-8C1-1 1-1 8 0C1 1 1 1 0 8C-1 1-1 1-8 0C-1-1-1-1 0-8Z'/%3E%3Cpath transform='translate(72 152) scale(.5)' d='M0-8C1-1 1-1 8 0C1 1 1 1 0 8C-1 1-1 1-8 0C-1-1-1-1 0-8Z'/%3E%3C/g%3E%3Cg fill='%238a5cb5' fill-opacity='.3'%3E%3Ccircle cx='100' cy='28' r='2'/%3E%3Ccircle cx='162' cy='58' r='1.5'/%3E%3Ccircle cx='18' cy='108' r='1.5'/%3E%3Ccircle cx='150' cy='166' r='2'/%3E%3Ccircle cx='86' cy='92' r='1.2'/%3E%3C/g%3E%3C/svg%3E");
-
-	/* Bordes de dibujo: esquinas desparejas, como trazadas a mano */
-	--borde-dibujo: 28px 14px 32px 12px / 14px 30px 12px 28px;
-	--borde-boton: 30px 18px 26px 20px / 20px 28px 18px 30px;
-}
+:root { color-scheme: light dark; }
 
 * { box-sizing: border-box; min-width: 0; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
@@ -40,14 +13,14 @@ body {
 	flex-direction: column;
 	background: var(--estrellas), var(--papel);
 	color: var(--tinta);
-	font: 17px/1.55 "Nunito", system-ui, sans-serif;
+	font: 17px/1.55 var(--letra-texto);
 	overflow-x: clip;
 }
 main { flex: 1; display: flex; flex-direction: column; }
 img { max-width: 100%; height: auto; display: block; }
 a { color: inherit; }
 a:focus-visible { outline: 3px solid var(--oro); outline-offset: 3px; }
-h1, h2, h3, .marca, .titulo { font-family: "Luckiest Guy", system-ui, sans-serif; font-weight: normal; letter-spacing: .5px; }
+h1, h2, h3, .marca, .titulo { font-family: var(--letra-titulo); font-weight: normal; letter-spacing: .5px; }
 p { margin: 8px 0; }
 
 /* Textos justificados; el corte en sílabas (lang="es") evita huecos grandes en pantallas angostas */

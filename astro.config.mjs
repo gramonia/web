@@ -9,8 +9,11 @@ import zonas from './src/data/zonas.json' with { type: 'json' };
 
 const site = 'https://gramonia.com.ar';
 
-// Fuera del sitemap: lo que lleva noindex (zonas sin juegos todavía)
-const sinIndexar = new Set(zonas.filter((z) => !juegos.some((j) => j.zona === z.slug)).map((z) => `${site}/zonas/${z.slug}/`));
+// Fuera del sitemap: lo que lleva noindex (zonas sin juegos todavía y el muestrario de estética)
+const sinIndexar = new Set([
+	...zonas.filter((z) => !juegos.some((j) => j.zona === z.slug)).map((z) => `${site}/zonas/${z.slug}/`),
+	`${site}/estetica/`,
+]);
 
 export default defineConfig({
 	site,

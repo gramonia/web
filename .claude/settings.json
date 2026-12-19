@@ -2,7 +2,6 @@
   "permissions": {
     "deny": [
       "Read(./node_modules/**)",
-      "Read(./dist/**)",
       "Read(./.astro/**)",
       "Read(./.wrangler/**)",
       "Read(./public/juegos/**)",
@@ -10,6 +9,7 @@
       "Read(./package-lock.json)"
     ],
     "ask": [
+      "Read(./dist/**)",
       "Read(./**/*.webp)",
       "Read(./**/*.png)",
       "Read(./**/*.jpg)",

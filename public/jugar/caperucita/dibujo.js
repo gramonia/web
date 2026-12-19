@@ -2,8 +2,9 @@
 // una vez en canvas aparte; en cada cuadro solo se copian pedazos.
 import { MUNDO, PERSONAJE, ROCANON, FONDOS, VUELO } from './config.js';
 import { ALTO_PINCHO, ANCHO_PINCHO, GROSOR_PLATAFORMA } from './mundo.js';
+import { paleta } from '../comun/estetica.js';
 
-const CONTORNO = '#3b2a14';
+const CONTORNO = paleta().contorno;
 const ABAJO = 2000; // el piso se dibuja "hasta el fondo" para pantallas verticales
 
 function lienzo(w, h) {
