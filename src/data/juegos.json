@@ -140,10 +140,10 @@
   {
     "nombre": "Subir al Árbol",
     "slug": "subir-al-arbol",
-    "descripcion": "Trepá el Árbol Mágico rebotando de rama en rama: de la mañana a la noche, después las nubes y al final el espacio. Las ramas se van afinando, las hojas se caen y por ahí vuelan pájaros, dragones y el Rocanón.",
+    "descripcion": "Trepá el Árbol Mágico rebotando de rama en rama hasta la copa, a 2500 metros: de la mañana a la noche, después las nubes y al final el espacio. Las ramas se afinan, las ramitas se quiebran y las hojas se caen con vos.",
     "portada": "/img/juegos/proximamente.webp",
     "tipo": "Escalada",
-    "estado": "Próximamente",
+    "estado": "En desarrollo",
     "categoria": "escalada",
     "tags": [
       "infinito",
@@ -153,12 +153,14 @@
     ],
     "zona": "arbol-magico",
     "personajes": [
+      "Regina",
       "Rocanón",
       "Dragones"
     ],
     "plataformas": {
       "local": "/jugar/subir-al-arbol/"
-    }
+    },
+    "requisitos": "Se juega en el navegador, mejor en el celular"
   },
   {
     "nombre": "Los quesos de Kiribiki",
