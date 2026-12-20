@@ -123,7 +123,7 @@
     "estado": "En desarrollo",
     "categoria": "concentracion",
     "tags": [],
-    "zona": "arbol-magico",
+    "zona": "gramonia-total",
     "personajes": [
       "Magalí",
       "Rocanón"
@@ -141,7 +141,7 @@
     "nombre": "Subir al Árbol",
     "slug": "subir-al-arbol",
     "descripcion": "Trepá el Árbol Mágico saltando de rama en rama hasta la copa, a 2500 metros, donde te espera el Rocanón: de la mañana a la noche, las nubes de noche y al final el espacio. Las ramas se afinan, las ramitas se quiebran y las hojas se caen con vos.",
-    "portada": "/img/juegos/proximamente.webp",
+    "portada": "/img/juegos/subir-al-arbol.webp",
     "tipo": "Escalada",
     "estado": "En desarrollo",
     "categoria": "escalada",
