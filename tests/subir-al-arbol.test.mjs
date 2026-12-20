@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nuevoEstado, avanzar, controlar, metros, puntaje, etapaDe, alturaDeSalto, maximoParaCruzar, arbolCompleto, BORDE_TRONCO, ALTURA_COPA } from '../public/jugar/subir-al-arbol/reglas.js';
-import { PASO, FISICA, METRO, COPA, PERSONAJE, CAMINO, TIPOS, VIDAS, PUNTAJE, MUNDO, PLUMAS } from '../public/jugar/subir-al-arbol/config.js';
+import { PASO, FISICA, METRO, COPA, PERSONAJE, CAMINO, TIPOS, VIDAS, PUNTAJE, MUNDO, PLUMAS, INVULNERABLE } from '../public/jugar/subir-al-arbol/config.js';
 import { perfecto } from './subir-al-arbol-jugador.mjs';
 
 // Juega hasta `segundos`; `decidir(estado)` devuelve [dirección (-1, 0, 1), saltar]
@@ -238,6 +238,19 @@ test('caerse de la pantalla cuesta una vida, se pone triste y aparece la rama de
 	assert.equal(e.vidas.quedan, VIDAS.inicio - 1);
 	assert.ok(e.apoyo?.rescate && e.apoyo.y > e.camara);
 	assert.ok(e.invulnerable > 0 && e.triste > 0);
+});
+
+test('herida no camina ni salta: hay que esperar a que se levante', () => {
+	const e = nuevoEstado({ semilla: 5 });
+	Object.assign(e, { camara: 500, y: 100, vy: 0, apoyo: null });
+	assert.equal(avanzar(e, PASO).caida, true);
+	const x = e.x;
+	const mientras = pasos(e, INVULNERABLE - 0.1, true, false, true);
+	assert.ok(mientras.every((p) => !p.salto), 'no salta herida');
+	assert.equal(e.x, x, 'no camina herida');
+	pasos(e, 0.2);
+	assert.equal(e.triste, 0);
+	assert.equal(pasos(e, PASO, false, false, true)[0].salto, true, 'levantada, salta');
 });
 
 test('sin vidas se termina la partida', () => {

@@ -1,11 +1,9 @@
 // Dibujo de Subir al Árbol en unidades del mundo (360 de ancho, ver comun/lienzo.js). La altura del modelo crece
-// hacia arriba; en pantalla, hacia abajo. Sofía, el tronco, las ramas, la nube y la copa son dibujos (img/, ver
-// scripts/sprites-sofia.mjs, sprites-arbol.mjs y sprites-rama.mjs); el cielo y las plumas se dibujan acá.
+// hacia arriba; en pantalla, hacia abajo. Sofía, el tronco, las ramas, la nube, la copa y el pasto son dibujos
+// (img/, ver scripts/sprites-sofia.mjs, sprites-arbol.mjs y sprites-rama.mjs); la pluma que cae es la del Rocanón
+// (/img/personajes/rocanon/pluma.webp). El cielo se dibuja acá.
 import { MUNDO, PERSONAJE, ETAPAS, TIPOS, TRONCO } from './config.js';
 import { etapaDe, metros, PIES, ALTURA_COPA } from './reglas.js';
-import { paleta } from '../comun/estetica.js';
-
-const { contorno } = paleta();
 
 // Sofía: los dibujos van a 2 px por unidad (parada mide ~75 unidades). Las poses sentadas, un poco más chicas.
 const SOFIA = { escala: 0.5, sentada: 0.42, poses: ['parada', 'salta', 'herida', 'duerme', 'despierta', 'pluma'] };
@@ -24,10 +22,9 @@ const CIELOS = {
 	espacio: ['#07061a', '#1f1b45'],
 };
 const TRANSICION = 60; // metros en los que un cielo pasa al siguiente
-const PASTO = ['#5aa04a', '#3e7a35'];
+const PASTO_ARTE = { hundido: 4, debajo: '#6b7f45' }; // el borde de arriba, un poco sobre la línea del piso
 const NUBE = '#cfc6f0';
 const ESTRELLA = '#fff6c8';
-const PLUMA = ['#ffd27a', '#f08a24', '#c2410c']; // la pluma naranja del dibujo de Sofía
 
 function cargarImagen(src) {
 	return new Promise((listo, error) => {
@@ -40,9 +37,9 @@ function cargarImagen(src) {
 
 const aqui = (ruta) => new URL(ruta, import.meta.url).href;
 
-/** Sofía, el tronco, las ramas, la nube y la copa. */
+/** Sofía, el tronco, las ramas, la nube, la copa, el pasto y la pluma del Rocanón. */
 export async function cargarSprites() {
-	const [sofia, tronco, troncoBase, rama, ramaSeca, ramaSecaRota, ramaDatos, nube, copa] = await Promise.all([
+	const [sofia, tronco, troncoBase, rama, ramaSeca, ramaSecaRota, ramaDatos, nube, copa, pasto, pluma] = await Promise.all([
 		Promise.all(SOFIA.poses.map((p) => cargarImagen(aqui(`./img/sofia/${p}.webp`)))).then((imgs) => Object.fromEntries(SOFIA.poses.map((p, i) => [p, imgs[i]]))),
 		cargarImagen(aqui('./img/tronco.webp')),
 		cargarImagen(aqui('./img/tronco-base.webp')),
@@ -52,8 +49,10 @@ export async function cargarSprites() {
 		fetch(aqui('./img/rama.json')).then((r) => r.json()),
 		cargarImagen(aqui('./img/nube.webp')),
 		cargarImagen(aqui('./img/copa.webp')),
+		cargarImagen(aqui('./img/pasto.webp')),
+		cargarImagen('/img/personajes/rocanon/pluma.webp'),
 	]);
-	return { sofia, tronco, troncoBase, rama, ramaSeca, ramaSecaRota, ramaDatos, nube, copa };
+	return { sofia, tronco, troncoBase, rama, ramaSeca, ramaSecaRota, ramaDatos, nube, copa, pasto, pluma };
 }
 
 const azar = (n) => Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1; // solo para el dibujo: siempre igual
@@ -165,20 +164,20 @@ function tronco(ctx, s, aPantalla, camara) {
 	ctx.restore();
 }
 
-function piso(ctx, aPantalla, ancho) {
-	const y = aPantalla(0);
+// El pasto (img/pasto.webp, a 2 px por unidad): centrado en el tronco y repetido a los costados, espejado de a uno
+// para que los bordes coincidan (con la pantalla acostada se ve más ancho). Debajo, por si la pantalla es más alta.
+function piso(ctx, s, aPantalla) {
+	const y = aPantalla(0) - PASTO_ARTE.hundido;
 	if (y > MUNDO.alto + 10) return;
-	ctx.fillStyle = PASTO[1];
-	ctx.fillRect(-ancho, y, ancho * 3, MUNDO.alto);
-	ctx.fillStyle = PASTO[0];
-	ctx.fillRect(-ancho, y, ancho * 3, 10);
-	for (let i = 0; i < 24; i++) {
-		const x = i * 16 + azar(i) * 8;
-		ctx.beginPath();
-		ctx.moveTo(x, y + 2);
-		ctx.lineTo(x + 3, y - 6 - azar(i + 3) * 5);
-		ctx.lineTo(x + 6, y + 2);
-		ctx.fill();
+	const ancho = s.pasto.width / 2, alto = s.pasto.height / 2;
+	ctx.fillStyle = PASTO_ARTE.debajo;
+	ctx.fillRect(-ancho * 2, y + alto - 1, ancho * 5, MUNDO.alto);
+	for (let k = -2; k <= 2; k++) {
+		ctx.save();
+		ctx.translate(MUNDO.ancho / 2 + k * ancho, y);
+		if (k % 2) ctx.scale(-1, 1);
+		ctx.drawImage(s.pasto, -ancho / 2, 0, ancho, alto);
+		ctx.restore();
 	}
 }
 
@@ -254,38 +253,21 @@ function copa(ctx, s, aPantalla) {
 	ctx.drawImage(s.copa, MUNDO.ancho / 2 - COPA_ARTE.centro * ancho, y, ancho, alto);
 }
 
-// Pluma que cae: naranja, como la del dibujo de Sofía, con un brillo alrededor
-function plumaQueCae(ctx, p, aPantalla, t) {
+// Pluma que cae: la del Rocanón, meciéndose, con un brillo alrededor
+const PLUMA_ALTO = 30; // unidades
+function plumaQueCae(ctx, s, p, aPantalla, t) {
 	const x = p.x, y = aPantalla(p.y);
 	ctx.save();
 	ctx.translate(x, y);
 	ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 5 + p.id);
 	ctx.fillStyle = ESTRELLA;
 	ctx.beginPath();
-	ctx.arc(0, 0, 17, 0, Math.PI * 2);
+	ctx.arc(0, 0, 19, 0, Math.PI * 2);
 	ctx.fill();
 	ctx.globalAlpha = 1;
-	ctx.rotate(0.6 + Math.sin(p.cayendo * 1.6 + p.fase) * 0.45);
-	const g = ctx.createLinearGradient(0, -13, 0, 13);
-	g.addColorStop(0, PLUMA[0]);
-	g.addColorStop(0.5, PLUMA[1]);
-	g.addColorStop(1, PLUMA[2]);
-	ctx.fillStyle = g;
-	ctx.strokeStyle = contorno;
-	ctx.lineWidth = 1.5;
-	ctx.beginPath();
-	ctx.moveTo(0, -14);
-	ctx.quadraticCurveTo(8, -6, 5, 6);
-	ctx.quadraticCurveTo(2, 11, 0, 12);
-	ctx.quadraticCurveTo(-2, 11, -5, 6);
-	ctx.quadraticCurveTo(-8, -6, 0, -14);
-	ctx.closePath();
-	ctx.fill();
-	ctx.stroke();
-	ctx.beginPath();
-	ctx.moveTo(0, -11);
-	ctx.lineTo(0, 16);
-	ctx.stroke();
+	ctx.rotate(Math.sin(p.cayendo * 1.6 + p.fase) * 0.45);
+	const ancho = (s.pluma.width / s.pluma.height) * PLUMA_ALTO;
+	ctx.drawImage(s.pluma, -ancho / 2, -PLUMA_ALTO / 2, ancho, PLUMA_ALTO);
 	ctx.restore();
 }
 
@@ -354,7 +336,7 @@ export function dibujar(ctx, vista, preparar, s, e, { verCajas = false, escena =
 	tronco(ctx, s, aPantalla, camara);
 	copa(ctx, s, aPantalla);
 	nubes(ctx, { ancho, alto: MUNDO.alto }, camara, mo, t, true);
-	piso(ctx, aPantalla, ancho);
+	piso(ctx, s, aPantalla);
 	if (e && !despierta) {
 		// De abajo hacia arriba: las ramitas de una rama no tapan la de arriba
 		const visibles = e.ramas.filter((r) => !r.piso && r.tipo !== 'copa' && aPantalla(r.y) > -160 && aPantalla(r.y) < MUNDO.alto + 160).sort((a, b) => a.y - b.y);
@@ -362,7 +344,7 @@ export function dibujar(ctx, vista, preparar, s, e, { verCajas = false, escena =
 			if (r.tipo === 'nube') nube(ctx, s, r, aPantalla, e.t);
 			else ramaDibujada(ctx, s, r, aPantalla, t);
 		}
-		for (const p of e.plumasEnElAire) if (p.cayendo) plumaQueCae(ctx, p, aPantalla, t);
+		for (const p of e.plumasEnElAire) if (p.cayendo) plumaQueCae(ctx, s, p, aPantalla, t);
 	}
 	if (escena) pose(ctx, s, escena.pose, escena.x, aPantalla(0) + 6);
 	else if (e) sofia(ctx, s, e, aPantalla, t);

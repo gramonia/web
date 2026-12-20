@@ -16,7 +16,7 @@
 		"fps": null
 	},
 	"pluma": {
-		"imagen": "pluma.webp",
+		"imagen": "../../../img/personajes/rocanon/pluma.webp",
 		"mascara": null,
 		"ancho": 110,
 		"alto": 140,

@@ -122,7 +122,8 @@ function irAlInicio() {
 
 // La semilla la da el servidor (para el ranking); sin red, se juega igual con una propia y esa partida no se guarda
 async function empezar() {
-	if (juego.estado === 'empezando') return;
+	// Espacio sobre un botón enfocado también hace clic: que no empiece dos veces
+	if (!['presentacion', 'fin'].includes(juego.estado)) return;
 	activarAudio();
 	juego.estado = 'empezando';
 	const abierta = await tomarPartida();
@@ -147,6 +148,15 @@ function trepar() {
 	soltarTodo();
 	$('controles').hidden = false;
 	avisar('¡A trepar!');
+}
+
+// Antes de la partida, el cartel del campeonato (CATAM); "Jugar otra vez" no lo repite
+function presentar() {
+	if (juego.estado !== 'inicio') return;
+	activarAudio();
+	juego.estado = 'presentacion';
+	mostrar('p-catam');
+	$('b-empezar').focus();
 }
 
 function pausar() {
@@ -299,7 +309,11 @@ addEventListener('keydown', (e) => {
 		if (e.code === 'Escape') cerrarRanking();
 		return;
 	}
-	if (e.code === 'Space' && juego.estado === 'inicio' && !e.repeat) empezar();
+	if (e.code === 'Space' && !e.repeat && juego.estado === 'inicio') presentar();
+	else if (e.code === 'Space' && !e.repeat && juego.estado === 'presentacion') {
+		e.preventDefault();
+		empezar();
+	}
 	else if (e.code === 'KeyP' || e.code === 'Escape') juego.estado === 'pausa' ? seguir() : pausar();
 	else if (e.code === 'KeyM') {
 		alternarSilencio();
@@ -313,7 +327,8 @@ addEventListener('keydown', (e) => {
 	}
 });
 
-$('b-jugar').addEventListener('click', empezar);
+$('b-jugar').addEventListener('click', presentar);
+$('b-empezar').addEventListener('click', empezar);
 $('b-otra-vez').addEventListener('click', empezar);
 $('b-seguir').addEventListener('click', seguir);
 $('b-ranking').addEventListener('click', () => abrirRanking());

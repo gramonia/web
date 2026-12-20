@@ -56,3 +56,8 @@
 	.control { width: 54px; height: 54px; font-size: 22px; }
 	.control.saltar { width: 76px; height: 76px; font-size: 17px; }
 }
+
+/* El cartel del CATAM es solo su texto: acostado también se ve */
+@media (max-height: 430px) {
+	#p-catam .bajada { display: block; }
+}

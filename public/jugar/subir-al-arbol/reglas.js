@@ -185,8 +185,9 @@ export function controlar(e, izquierda, derecha, saltar) {
 
 export const pisa = (x, r) => Math.abs(x - r.x) <= r.ancho / 2 + PIES / 2;
 
+// Herida (al perder una vida) no se mueve ni salta hasta que se levanta
 function moverDeCostado(e, dt) {
-	const dir = (e.derecha ? 1 : 0) - (e.izquierda ? 1 : 0);
+	const dir = e.triste > 0 ? 0 : (e.derecha ? 1 : 0) - (e.izquierda ? 1 : 0);
 	const meta = dir * PERSONAJE.velocidad;
 	const fuerza = !e.apoyo ? PERSONAJE.aceleracionAire : dir === 0 || Math.sign(meta) !== Math.sign(e.vx) ? PERSONAJE.frenado : PERSONAJE.aceleracion;
 	e.vx += Math.max(-fuerza * dt, Math.min(fuerza * dt, meta - e.vx));
@@ -320,7 +321,7 @@ export function avanzar(e, dt) {
 	e.t += dt;
 	e.invulnerable = Math.max(0, e.invulnerable - dt);
 	e.triste = Math.max(0, e.triste - dt);
-	e.anticipado = e.saltar && !e.saltarAntes ? FISICA.anticipado : Math.max(0, e.anticipado - dt);
+	e.anticipado = e.saltar && !e.saltarAntes && e.triste <= 0 ? FISICA.anticipado : Math.max(0, e.anticipado - dt);
 	e.saltarAntes = e.saltar;
 
 	moverRamas(e, dt, pasa);
