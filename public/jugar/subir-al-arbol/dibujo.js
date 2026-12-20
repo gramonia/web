@@ -175,12 +175,12 @@ function nubes(ctx, v, camara, mo, t, delante) {
 	ctx.globalAlpha = 1;
 }
 
-// Las imágenes del tronco miden el doble de ancho que el tronco (que va centrado). La base va una vez, con las
+// Las imágenes del tronco van a 2 px por unidad, con el tronco centrado (y lo pintado a los costados). La base va una vez, con las
 // raíces hundidas en el pasto; arriba, el tramo recto se repite hasta la copa.
 const RAICES = 14;
 
 function tronco(ctx, s, aPantalla, camara) {
-	const ancho = TRONCO.ancho * 2;
+	const ancho = s.tronco.width / 2;
 	const x = (MUNDO.ancho - ancho) / 2;
 	const altoBase = (s.troncoBase.height / s.troncoBase.width) * ancho;
 	const alto = (s.tronco.height / s.tronco.width) * ancho;

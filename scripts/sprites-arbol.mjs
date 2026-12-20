@@ -1,8 +1,9 @@
 // Exporta el tronco de "Subir al Árbol" desde el dibujo original (PNG con fondo transparente).
 //
-//   node scripts/sprites-arbol.mjs [archivo.png]      (por defecto temp/arbol/tronco_largo.png)
+//   node scripts/sprites-arbol.mjs [archivo.png]      (por defecto temp/arbol/tronco_ramas_hojas.png)
 //
-// Salen dos piezas, del mismo ancho y con el tronco centrado y ocupando la mitad del ancho de la imagen:
+// Salen dos piezas, del mismo ancho, con el tronco centrado y a 220 px de ancho (110 unidades a DPR 2); a los costados
+// queda lo que el dibujo tenga pintado (ramas, hojas). El juego las dibuja a 2 px por unidad:
 //  - tronco.webp: el tramo recto de arriba, que se repite hacia arriba. Para que no se note la costura, sus
 //    primeras filas pasan de la continuación de la última fila (lo que sigue debajo en el original) a su propio
 //    dibujo. La última fila queda como en el original, así empalma con la base.
@@ -14,10 +15,10 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
 const raiz = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const origen = path.resolve(process.argv[2] || path.join(raiz, 'temp/arbol/tronco_largo.png'));
+const origen = path.resolve(process.argv[2] || path.join(raiz, 'temp/arbol/tronco_ramas_hojas.png'));
 const destino = path.join(raiz, 'public/jugar/subir-al-arbol/img');
-const CORTE = 0.63; // fracción del alto donde termina el tramo recto y empieza la base
-const FUNDIDO = 0.07; // fracción del alto que se usa para fundir la costura
+const CORTE = 0.67; // fracción del alto donde termina el tramo recto y empieza la base
+const FUNDIDO = 0.1; // fracción del alto que se usa para fundir la costura
 const ANCHO_TRONCO = 220; // píxeles del tronco en la salida: 110 unidades del juego a DPR 2
 
 const { data: px, info } = await sharp(origen).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -28,16 +29,18 @@ const fundido = Math.round(alto * FUNDIDO);
 // Bordes del tronco en cada fila del tramo recto, para centrarlo y medir su ancho
 let suma = 0, centro = 0, filas = 0;
 for (let y = 0; y < corte; y += 8) {
-	let izq = -1, der = -1;
-	for (let x = 0; x < ancho; x++) if (px[(y * ancho + x) * 4 + 3] > 128) (izq < 0 && (izq = x), (der = x));
-	if (izq < 0) continue;
+	// Solo el tronco: lo opaco que sigue sin cortarse desde el medio (las ramas pintadas no cuentan)
+	let izq = ancho >> 1, der = ancho >> 1;
+	if (px[(y * ancho + izq) * 4 + 3] <= 128) continue;
+	while (izq > 0 && px[(y * ancho + izq - 1) * 4 + 3] > 128) izq--;
+	while (der < ancho - 1 && px[(y * ancho + der + 1) * 4 + 3] > 128) der++;
 	suma += der - izq;
 	centro += (izq + der) / 2;
 	filas++;
 }
 const anchoTronco = suma / filas;
 centro = Math.round(centro / filas);
-const recorte = Math.min(Math.round(anchoTronco * 2), 2 * Math.min(centro, ancho - centro));
+const recorte = 2 * Math.min(centro, ancho - centro);
 const izquierda = centro - Math.round(recorte / 2);
 
 const fila = (y, x) => ((y * ancho) + izquierda + x) * 4;
@@ -60,7 +63,9 @@ for (let y = 0; y < corte; y++) {
 		const k = (y * recorte + x) * 4;
 		for (let c = 0; c < 4; c++) {
 			const propio = px[fila(y, x) + c];
-			tramo[k + c] = peso < 1 ? Math.round(px[fila(corte + y, x) + c] * (1 - peso) + propio * peso) : propio;
+			const abajo = px[fila(corte + y, x) + c];
+			// El alfa, el del más angosto de los dos: así no queda un borde fantasma donde uno asoma más que el otro
+			tramo[k + c] = peso >= 1 ? propio : c === 3 ? Math.min(abajo, propio) : Math.round(abajo * (1 - peso) + propio * peso);
 		}
 	}
 }
