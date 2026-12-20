@@ -11,6 +11,8 @@
 //
 // nivel (caperucita): 0 tutorial, 1 a 7 colores, 8 tramo final, 9 + (día − 1) volando con el Rocanón.
 // nivel (subir-al-arbol): metros alcanzados (2500 = llegó a la copa).
+// nivel (quesos-de-kiribiki): nivel de la máquina al terminar (empieza en 0, uno más cada 20 s o 10 kg); el puntaje,
+// en gramos.
 // Privacidad: en el ranking solo se guarda juego, apodo, puntaje, nivel y fecha. Una partida guarda su id al azar,
 // la semilla, la hora en que empezó y si ya se usó (nada de quien juega), y se borra al día siguiente.
 // La IP no se guarda: para los límites de envíos se usa un hash de la IP que cambia cada día, y solo vive en
@@ -24,6 +26,12 @@ import {
 	EVENTOS_MAX as EVENTOS_MAX_ARBOL,
 	NIVEL_INICIAL_MAX as NIVEL_INICIAL_MAX_ARBOL,
 } from '../public/jugar/subir-al-arbol/verificar-partida.js';
+import { puntajeMaximo as maximoQuesos } from '../public/jugar/quesos-de-kiribiki/puntaje-maximo.js';
+import {
+	verificarPartida as verificarQuesos,
+	EVENTOS_MAX as EVENTOS_MAX_QUESOS,
+	NIVEL_INICIAL_MAX as NIVEL_INICIAL_MAX_QUESOS,
+} from '../public/jugar/quesos-de-kiribiki/verificar-partida.js';
 
 // ---------- Tipos mínimos del runtime (para no sumar dependencias) ----------
 interface D1Result<T> { results: T[] }
@@ -56,6 +64,7 @@ type Verificador = (datos: { semilla: number; nivelInicial: number; eventos: unk
 const JUEGOS: Record<string, { maximo: (nivel: number) => number; verificar: Verificador; eventosMax: number; nivelInicialMax: number }> = {
 	caperucita: { maximo: puntajeMaximo, verificar: verificarPartida as Verificador, eventosMax: EVENTOS_MAX, nivelInicialMax: NIVEL_INICIAL_MAX },
 	'subir-al-arbol': { maximo: maximoArbol, verificar: verificarArbol as Verificador, eventosMax: EVENTOS_MAX_ARBOL, nivelInicialMax: NIVEL_INICIAL_MAX_ARBOL },
+	'quesos-de-kiribiki': { maximo: maximoQuesos, verificar: verificarQuesos as Verificador, eventosMax: EVENTOS_MAX_QUESOS, nivelInicialMax: NIVEL_INICIAL_MAX_QUESOS },
 };
 
 const TOP = 20;

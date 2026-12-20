@@ -165,7 +165,7 @@ export const PARTICULAS = {
 		hollin: 'polvo', cera: 'escamas', arenaAlgas: 'polvo', harinaChocolate: 'polvo',
 		grasa: 'gotas', hojas: 'hojas', destenido: 'destellos', mojado: 'gotas', oxido: 'escamas', opaco: 'destellos',
 	},
-	// Migas sueltas dibujadas: img/efectos/miga_1.webp … miga_N.webp
+	// Migas sueltas dibujadas: ../comun/img/migas/miga_1.webp … miga_N.webp (las comparte con Los quesos de Kiribiki)
 	dibujosDeMiga: 8,
 	porHerramienta: { aguaJabon: 'burbujas', detergente: 'burbujas', quitamanchas: 'burbujas', manguera: 'gotas', canonEspuma: 'burbujas', jabonPetalos: 'florcitas', aguaPozo: 'destellos', repasador: 'gotas' },
 };

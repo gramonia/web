@@ -3,7 +3,7 @@
 //   node scripts/imagenes-og.mjs
 // Para generar solo algunas, se nombran: node scripts/imagenes-og.mjs keimy
 // Salida (se versiona):
-//   public/img/og/{inicio,juegos,cuentos,caperucita,keimy}.jpg
+//   public/img/og/{inicio,juegos,cuentos,caperucita,keimy,quesos-de-kiribiki}.jpg
 //   public/jugar/{caperucita,keimy}/iconos/{icono-192,icono-512,icono-maskable-512,apple-touch-icon}.png
 //   public/img/juegos/keimy.webp (portada provisoria, hasta que esté el dibujo de Keimy)
 //
@@ -235,6 +235,36 @@ async function keimy() {
 	);
 }
 
+// ---------- Los quesos de Kiribiki: Kiribiki con el bolso y los quesos cayendo ----------
+async function kiribiki() {
+	const img = (nombre) => pub('jugar', 'quesos-de-kiribiki', 'img', `${nombre}.webp`);
+	const raton = await dataUrl(img('kiribiki-queso'));
+	const { width, height } = await sharp(img('kiribiki-queso')).metadata();
+	const alto = 470;
+	const ancho = Math.round((width / height) * alto);
+	const quesos = await Promise.all(
+		[
+			['sardo', 470, 70, 150, -12],
+			['mardelplata', 700, 440, 120, 14],
+			['gruyere', 90, 120, 120, -20],
+			['roquefort', 960, 455, 100, -10],
+		].map(async ([nombre, x, y, w, giro]) => {
+			const { width: a, height: h } = await sharp(img(nombre)).metadata();
+			const alt = Math.round((h / a) * w);
+			return `<image href="${await dataUrl(img(nombre))}" x="${x}" y="${y}" width="${w}" height="${alt}" transform="rotate(${giro} ${x + w / 2} ${y + alt / 2})"/>`;
+		}),
+	);
+	await guardarJpg(
+		svg(`${fondoLila('#fff6e0', '#f3c97a')}
+			${quesos.join('')}
+			<ellipse cx="${90 + ancho / 2}" cy="${135 + alto - 6}" rx="${ancho / 2}" ry="18" fill="${CONTORNO}" fill-opacity=".18"/>
+			<image href="${raton}" x="90" y="135" width="${ancho}" height="${alto}"/>
+			${titulo('Los quesos', 880, 250, 100)}
+			${titulo('de Kiribiki', 880, 360, 100)}`),
+		pub('img', 'og', 'quesos-de-kiribiki.jpg'),
+	);
+}
+
 const TAREAS = {
 	inicio,
 	juegos,
@@ -248,6 +278,7 @@ const TAREAS = {
 		await keimy();
 		await iconos('keimy', portada);
 	},
+	'quesos-de-kiribiki': kiribiki,
 };
 const elegidas = process.argv.slice(2);
 for (const nombre of elegidas) if (!TAREAS[nombre]) throw new Error(`No existe la tarea "${nombre}". Hay: ${Object.keys(TAREAS).join(', ')}`);

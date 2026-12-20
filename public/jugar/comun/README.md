@@ -12,10 +12,14 @@ Módulos ES sin build y sin dependencias, que usan todos los juegos de `public/j
 | `entrada.js` | `crearBoton(zona, { alApretar, alSoltar, alTecla, botones, ignorar })`: toda la pantalla es un botón, menos `button, a, [data-sin-salto]`. `crearArrastre(lienzo, aMundo, { alApoyar, alMover, alSoltar, alPasar })`: un dedo que se arrastra, con velocidad. `crearMandoHorizontal(lienzo, aMundo, { velocidadTeclas, teclasAccion })` → `objetivo(xActual, dt)` (el dedo marca adónde ir; ← → en la compu) y `accion()` (dedo apoyado o Espacio). |
 | `sonido.js` | `configurarSonido({ preferencias, volumen, alCambiar })`, `activarAudio()` (con el primer toque), `alternarSilencio()`, `cambiarPreferencias({ efectos, musica })`, `tono`, `melodia`, `cargarSonido` + `tocarArchivo` (archivos con variantes), `vibrar`, `tocarMusica(url)` (con fundido), `pausarMusica`, `seguirMusica`, `pararMusica`, `ritmoMusica`. |
 | `pantallas.js` | `mostrar(id)` (una `<section class="pantalla">` a la vez, o ninguna con `null`), `pantallaVisible()`, `llenarFin(pantalla, { puntos, record, nuevoRecord })` (elementos `data-fin`). |
-| `ranking.js` | `crearRanking({ juego, apodo: { leer, guardar }, celdaNivel })` → `prepararPartida`, `tomarPartida`, `ofrecerGuardado`, `mostrarTop`. Ver la skill del ranking. |
+| `ranking.js` | `crearRanking({ juego, apodo: { leer, guardar }, celdaNivel, textoPuntaje, conNivel })` (`textoPuntaje`: el puntaje con su unidad, si no son puntos; `conNivel: false`: tabla sin columna de nivel) → `prepararPartida`, `tomarPartida`, `ofrecerGuardado`, `mostrarTop`. Ver la skill del ranking. |
 | `apodos.js`, `palabras-prohibidas.js` | `validarApodo`. Los usa también el Worker. |
 | `sin-conexion.js` | Registra el `sw.js` del juego. Recarga con una versión nueva solo si se ve `#p-inicio` o `#p-cargando`. |
 | `sw-base.js` | Service worker común: el `sw.js` de cada juego define `VERSION` y `ARCHIVOS`, hace `importScripts('../comun/sw-base.js')` y llama a `servirJuego({ prefijo, version, archivos })`. |
 | `tokens.css` | Colores, letras, bordes y sombras de Gramonia (`--contorno`, `--oro`, `--letra-titulo`, `--borde-dibujo`…). Los usan el sitio y todos los juegos. Guía: `docs/estetica.md`. |
 | `estetica.js` | Los tokens para el canvas: `paleta()` → `{ contorno, oro, fuego, … }` ya resueltos, `token(nombre)`, `letra('titulo', 24)` para `ctx.font`. |
 | `juego.css` | Estilos base de pantallas, carteles, botones, HUD y `.anuncio` (aviso breve durante la partida) de la plantilla (importa `tokens.css`). |
+
+## Dibujos compartidos (`img/`)
+
+- `img/migas/miga_1.webp` … `miga_8.webp`: migas sueltas (de `scripts/sprites-keimy.mjs`). Keimy las usa como partículas al limpiar y Los quesos de Kiribiki como el puñado de migas que cae (oscurecidas, para que no se confundan con queso). Se cargan con una ruta absoluta (`/jugar/comun/img/migas/…`); los instalables ya guardan toda la carpeta `comun/`.

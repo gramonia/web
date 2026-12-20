@@ -115,8 +115,8 @@ Sin esos dibujos, quedan las figuras provisorias:
 Partículas (o cuadros, que se reproducen en lo que dura cada una): `polvo`, `migas`, `gotas`, `hilos`, `escamas`,
 `burbujas`, `destellos`, `hojas`, `florcitas` (la espuma del jabón de pétalos).
 
-Las migas sueltas también pueden ser dibujos: `miga_1.webp` … `miga_8.webp` (cada partícula elige una; la cantidad
-va en `PARTICULAS.dibujosDeMiga`).
+Las migas sueltas son dibujos compartidos con Los quesos de Kiribiki: `../comun/img/migas/miga_1.webp` … `miga_8.webp`
+(cada partícula elige una; la cantidad va en `PARTICULAS.dibujosDeMiga`).
 
 ## interfaz/
 

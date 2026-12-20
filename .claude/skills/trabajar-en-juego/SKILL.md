@@ -20,7 +20,7 @@ description: Iterar o cambiar un juego web existente de Gramonia (public/jugar/<
 - Si `.boton` tiene `display`, `hidden` pierde: `[hidden] { display: none !important }` (ya está en `comun/juego.css`).
 
 ## Reglas de los juegos publicados
-- Caperucita: el modelo no cambia de comportamiento (ranking verificado). Skill `ranking`.
+- Caperucita, Subir al Árbol y Los quesos de Kiribiki: el modelo no cambia de comportamiento (ranking verificado). Skill `ranking`.
 - Keimy: el formato de la partida guardada no cambia sin subir `VERSION` y migrar. Ver su `CLAUDE.md`.
 
 ## Antes de terminar
