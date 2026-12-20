@@ -137,7 +137,7 @@ export function nuevoEstado({ semilla }) {
 		subiendo: false,
 		apoyo: piso, // la rama donde está parada (null en el aire)
 		maxima: 0,
-		camara: 0, // altura del borde de abajo de la pantalla
+		camara: -PERSONAJE.abajo, // altura del borde de abajo de la pantalla: al empezar, el pasto se ve
 		ramas: [piso],
 		cadena: piso,
 		copaPuesta: false,

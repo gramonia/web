@@ -1,6 +1,6 @@
 // Dibujo de Subir al Árbol en unidades del mundo (360 de ancho, ver comun/lienzo.js). La altura del modelo crece
 // hacia arriba; en pantalla, hacia abajo. Regina y el Rocanón son los sprites de Regina y las flores; el tronco sale
-// de img/tronco.webp (scripts/sprites-arbol.mjs) y las ramas, las hojas y la copa se dibujan acá.
+// de img/tronco.webp y tronco-base.webp (scripts/sprites-arbol.mjs) y las ramas, las hojas y la copa se dibujan acá.
 import { MUNDO, PERSONAJE, TRONCO, ETAPAS } from './config.js';
 import { etapaDe, metros, PIES, ALTURA_COPA } from './reglas.js';
 import { paleta } from '../comun/estetica.js';
@@ -70,13 +70,14 @@ async function cargarSheets(carpeta) {
 
 /** Regina, el Rocanón y el tronco. */
 export async function cargarSprites() {
-	const [regina, rocanon, tronco, copa] = await Promise.all([
+	const [regina, rocanon, tronco, troncoBase, copa] = await Promise.all([
 		cargarSheets(REGINA.carpeta),
 		cargarSheets(ROCANON.carpeta),
 		cargarImagen(new URL('./img/tronco.webp', import.meta.url).href),
+		cargarImagen(new URL('./img/tronco-base.webp', import.meta.url).href),
 		ARTE_COPA ? cargarImagen(new URL(ARTE_COPA, import.meta.url).href) : null,
 	]);
-	return { regina, rocanon, tronco, copa };
+	return { regina, rocanon, tronco, troncoBase, copa };
 }
 
 function sprite(ctx, sheet, cuadro, ancla, x, y, escala, espejo = false) {
@@ -174,12 +175,19 @@ function nubes(ctx, v, camara, mo, t, delante) {
 	ctx.globalAlpha = 1;
 }
 
+// Las imágenes del tronco miden el doble de ancho que el tronco (que va centrado). La base va una vez, con las
+// raíces hundidas en el pasto; arriba, el tramo recto se repite hasta la copa.
+const RAICES = 14;
+
 function tronco(ctx, s, aPantalla, camara) {
-	const ancho = TRONCO.ancho * 1.13; // el dibujo tiene un poco de aire a los costados
-	const alto = (s.tronco.height / s.tronco.width) * ancho;
+	const ancho = TRONCO.ancho * 2;
 	const x = (MUNDO.ancho - ancho) / 2;
-	const desde = Math.max(0, Math.floor(camara / alto) * alto);
-	for (let y = desde; y < Math.min(camara + MUNDO.alto + alto, ALTURA_COPA); y += alto) {
+	const altoBase = (s.troncoBase.height / s.troncoBase.width) * ancho;
+	const alto = (s.tronco.height / s.tronco.width) * ancho;
+	const inicio = altoBase - RAICES;
+	if (camara < inicio) ctx.drawImage(s.troncoBase, x, aPantalla(inicio), ancho, altoBase);
+	const desde = inicio + Math.max(0, Math.floor((camara - inicio) / alto)) * alto;
+	for (let y = desde; y < Math.min(camara + MUNDO.alto, ALTURA_COPA); y += alto) {
 		ctx.drawImage(s.tronco, x, aPantalla(y + alto), ancho, alto + 0.5);
 	}
 }
@@ -432,7 +440,7 @@ function cajas(ctx, e, aPantalla) {
  * `t`: segundos (para lo que se mueve solo, como las nubes).
  */
 export function dibujar(ctx, vista, preparar, s, e, { verCajas = false, final: escena = null, t = 0 } = {}) {
-	const camara = e ? e.camara : 0;
+	const camara = e ? e.camara : -PERSONAJE.abajo;
 	const mo = momento(e ? metros(e) : 0);
 	const aPantalla = (y) => MUNDO.alto - (y - camara);
 	// Afuera de la columna (con la pantalla acostada) también va el cielo

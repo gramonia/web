@@ -1,99 +1,89 @@
-// Exporta el tronco de "Subir al Árbol" desde el dibujo original (Photoshop) a webp.
+// Exporta el tronco de "Subir al Árbol" desde el dibujo original (PNG con fondo transparente).
 //
-//   node scripts/sprites-arbol.mjs [archivo.psd]      (por defecto temp/arbol/tronco.psd)
+//   node scripts/sprites-arbol.mjs [archivo.png]      (por defecto temp/arbol/tronco_largo.png)
 //
-// Del PSD se usa la imagen compuesta (el lienzo, que recorta un tramo del tronco). El cielo de los costados se saca
-// rellenando desde los bordes izquierdo y derecho todo lo claro y poco saturado. Para que el tramo se repita hacia
-// arriba sin costura, las últimas filas de arriba se funden con las primeras de abajo y se descartan.
+// Salen dos piezas, del mismo ancho y con el tronco centrado y ocupando la mitad del ancho de la imagen:
+//  - tronco.webp: el tramo recto de arriba, que se repite hacia arriba. Para que no se note la costura, sus
+//    primeras filas pasan de la continuación de la última fila (lo que sigue debajo en el original) a su propio
+//    dibujo. La última fila queda como en el original, así empalma con la base.
+//  - tronco-base.webp: lo de abajo (donde se ensancha), que va una sola vez, apoyado en el pasto.
 // Al final dice cuánto se notaba la costura antes y después.
-//
-// Salida: public/jugar/subir-al-arbol/img/tronco.webp. La copa todavía no tiene dibujo propio: se dibuja en código.
 
 import sharp from 'sharp';
-import agPsd from 'ag-psd';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
-const { readPsd, initializeCanvas } = agPsd;
-// ag-psd solo necesita crear los buffers de píxeles: sin canvas
-initializeCanvas(
-	() => {
-		throw new Error('sin canvas');
-	},
-	(width, height) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
-);
-
 const raiz = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const origen = path.resolve(process.argv[2] || path.join(raiz, 'temp/arbol/tronco.psd'));
+const origen = path.resolve(process.argv[2] || path.join(raiz, 'temp/arbol/tronco_largo.png'));
 const destino = path.join(raiz, 'public/jugar/subir-al-arbol/img');
-const ANCHO_SALIDA = 220; // el doble del tronco del juego (110 unidades), para pantallas con DPR 2
-const FUNDIDO = 0.2; // parte del alto que se usa para fundir arriba con abajo
+const CORTE = 0.63; // fracción del alto donde termina el tramo recto y empieza la base
+const FUNDIDO = 0.07; // fracción del alto que se usa para fundir la costura
+const ANCHO_TRONCO = 220; // píxeles del tronco en la salida: 110 unidades del juego a DPR 2
 
-const psd = readPsd(await readFile(origen), { useImageData: true, skipThumbnail: true });
-const { width: ancho, height: alto } = psd.imageData;
-const px = Buffer.from(psd.imageData.data.buffer);
+const { data: px, info } = await sharp(origen).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+const { width: ancho, height: alto } = info;
+const corte = Math.round(alto * CORTE);
+const fundido = Math.round(alto * FUNDIDO);
 
-const esCielo = (k) => {
-	const r = px[k * 4], g = px[k * 4 + 1], b = px[k * 4 + 2];
-	const max = Math.max(r, g, b), min = Math.min(r, g, b);
-	return max > 175 && (max - min) / max < 0.33;
-};
-
-// Relleno desde los costados: lo que toca el borde y es cielo deja de verse
-const cielo = new Uint8Array(ancho * alto);
-const pila = [];
-for (let y = 0; y < alto; y++) pila.push(y * ancho, y * ancho + ancho - 1);
-while (pila.length) {
-	const k = pila.pop();
-	if (cielo[k] || !esCielo(k)) continue;
-	cielo[k] = 1;
-	const x = k % ancho, y = (k - x) / ancho;
-	if (x > 0) pila.push(k - 1);
-	if (x < ancho - 1) pila.push(k + 1);
-	if (y > 0) pila.push(k - ancho);
-	if (y < alto - 1) pila.push(k + ancho);
+// Bordes del tronco en cada fila del tramo recto, para centrarlo y medir su ancho
+let suma = 0, centro = 0, filas = 0;
+for (let y = 0; y < corte; y += 8) {
+	let izq = -1, der = -1;
+	for (let x = 0; x < ancho; x++) if (px[(y * ancho + x) * 4 + 3] > 128) (izq < 0 && (izq = x), (der = x));
+	if (izq < 0) continue;
+	suma += der - izq;
+	centro += (izq + der) / 2;
+	filas++;
 }
-// Borde suave: un píxel de tronco al lado del cielo queda a medias
-for (let k = 0; k < ancho * alto; k++) {
-	if (cielo[k]) px[k * 4 + 3] = 0;
-	else if (cielo[k - 1] || cielo[k + 1]) px[k * 4 + 3] = 160;
-}
+const anchoTronco = suma / filas;
+centro = Math.round(centro / filas);
+const recorte = Math.min(Math.round(anchoTronco * 2), 2 * Math.min(centro, ancho - centro));
+const izquierda = centro - Math.round(recorte / 2);
 
-// Cuánto cambia, en promedio, el color de la última fila a la primera (lo que se ve como costura al repetir)
-function costura(datos, w, h) {
-	let suma = 0, n = 0;
-	for (let x = 0; x < w; x++) {
-		const a = ((h - 1) * w + x) * 4, b = x * 4;
-		if (!datos[a + 3] && !datos[b + 3]) continue;
-		suma += Math.abs(datos[a] - datos[b]) + Math.abs(datos[a + 1] - datos[b + 1]) + Math.abs(datos[a + 2] - datos[b + 2]) + Math.abs(datos[a + 3] - datos[b + 3]);
+const fila = (y, x) => ((y * ancho) + izquierda + x) * 4;
+
+function costura(arriba, abajo) {
+	let total = 0, n = 0;
+	for (let x = 0; x < recorte; x++) {
+		const a = fila(arriba, x), b = fila(abajo, x);
+		if (!px[a + 3] && !px[b + 3]) continue;
+		for (let c = 0; c < 4; c++) total += Math.abs(px[a + c] - px[b + c]);
 		n++;
 	}
-	return n ? suma / n / 4 : 0;
+	return total / n / 4;
 }
 
-// Las filas de arriba (que se van) se mezclan con las de abajo: al repetir, después de la última fila viene la primera
-const antes = costura(px, ancho, alto);
-const solape = Math.round(alto * FUNDIDO);
-const altoFinal = alto - solape;
-const salida = Buffer.alloc(ancho * altoFinal * 4);
-for (let y = 0; y < altoFinal; y++) {
-	for (let x = 0; x < ancho; x++) {
-		const k = (y * ancho + x) * 4;
-		const yAbajo = y - (altoFinal - solape);
+const tramo = Buffer.alloc(recorte * corte * 4);
+for (let y = 0; y < corte; y++) {
+	const peso = y < fundido ? y / fundido : 1;
+	for (let x = 0; x < recorte; x++) {
+		const k = (y * recorte + x) * 4;
 		for (let c = 0; c < 4; c++) {
-			const propio = px[((y + solape) * ancho + x) * 4 + c];
-			salida[k + c] = yAbajo >= 0 ? Math.round(propio * (1 - (yAbajo + 1) / (solape + 1)) + px[(yAbajo * ancho + x) * 4 + c] * ((yAbajo + 1) / (solape + 1))) : propio;
+			const propio = px[fila(y, x) + c];
+			tramo[k + c] = peso < 1 ? Math.round(px[fila(corte + y, x) + c] * (1 - peso) + propio * peso) : propio;
 		}
 	}
 }
-// La imagen sale con el tramo de abajo del original arriba de todo: el fundido queda al final y empalma con el principio
-const despues = costura(salida, ancho, altoFinal);
+let despues = 0, n = 0;
+for (let x = 0; x < recorte; x++) {
+	const a = ((corte - 1) * recorte + x) * 4, b = x * 4;
+	if (!tramo[a + 3] && !tramo[b + 3]) continue;
+	for (let c = 0; c < 4; c++) despues += Math.abs(tramo[a + c] - tramo[b + c]);
+	n++;
+}
+despues /= n * 4;
 
+const escala = ANCHO_TRONCO / anchoTronco;
+const salida = Math.round(recorte * escala);
 await mkdir(destino, { recursive: true });
-const archivo = path.join(destino, 'tronco.webp');
-const info = await sharp(salida, { raw: { width: ancho, height: altoFinal, channels: 4 } })
-	.resize({ width: ANCHO_SALIDA })
+const t = await sharp(tramo, { raw: { width: recorte, height: corte, channels: 4 } })
+	.resize({ width: salida })
 	.webp({ quality: 88, alphaQuality: 90 })
-	.toFile(archivo);
-console.log(`tronco.webp: ${info.width}×${info.height} (original ${ancho}×${alto}, se fundieron ${solape} filas)`);
-console.log(`costura al repetir: ${antes.toFixed(1)} → ${despues.toFixed(1)} (diferencia media de color entre la última fila y la primera, de 0 a 255)`);
+	.toFile(path.join(destino, 'tronco.webp'));
+const b = await sharp(px, { raw: { width: ancho, height: alto, channels: 4 } })
+	.extract({ left: izquierda, top: corte, width: recorte, height: alto - corte })
+	.resize({ width: salida })
+	.webp({ quality: 88, alphaQuality: 90 })
+	.toFile(path.join(destino, 'tronco-base.webp'));
+console.log(`tronco.webp: ${t.width}×${t.height} · tronco-base.webp: ${b.width}×${b.height} (tronco de ${anchoTronco.toFixed(0)} px en el original, centrado en x = ${centro})`);
+console.log(`costura al repetir: ${costura(corte - 1, 0).toFixed(1)} → ${despues.toFixed(1)} (diferencia media de color entre la última fila y la primera, de 0 a 255)`);

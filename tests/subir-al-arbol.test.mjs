@@ -65,7 +65,7 @@ test('con la misma semilla sale la misma partida', () => {
 test('sin tocar nada se queda parada en el piso: ni rebota ni se mueve la cámara', () => {
 	const { e } = jugar(7, 10);
 	assert.equal(e.y, 0);
-	assert.equal(e.camara, 0);
+	assert.equal(e.camara, -PERSONAJE.abajo);
 	assert.equal(e.vidas.quedan, VIDAS.inicio);
 	assert.ok(e.apoyo?.piso);
 });
