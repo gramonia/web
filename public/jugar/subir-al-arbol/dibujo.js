@@ -70,14 +70,16 @@ async function cargarSheets(carpeta) {
 
 /** Regina, el Rocanón y el tronco. */
 export async function cargarSprites() {
-	const [regina, rocanon, tronco, troncoBase, copa] = await Promise.all([
+	const [regina, rocanon, tronco, troncoBase, rama, ramaDatos, copa] = await Promise.all([
 		cargarSheets(REGINA.carpeta),
 		cargarSheets(ROCANON.carpeta),
 		cargarImagen(new URL('./img/tronco.webp', import.meta.url).href),
 		cargarImagen(new URL('./img/tronco-base.webp', import.meta.url).href),
+		cargarImagen(new URL('./img/rama.webp', import.meta.url).href),
+		fetch(new URL('./img/rama.json', import.meta.url)).then((r) => r.json()),
 		ARTE_COPA ? cargarImagen(new URL(ARTE_COPA, import.meta.url).href) : null,
 	]);
-	return { regina, rocanon, tronco, troncoBase, copa };
+	return { regina, rocanon, tronco, troncoBase, rama, ramaDatos, copa };
 }
 
 function sprite(ctx, sheet, cuadro, ancla, x, y, escala, espejo = false) {
@@ -273,6 +275,40 @@ function rama(ctx, r, aPantalla, t) {
 }
 
 // La hoja grande: plana arriba (ahí se pisa), con la nervadura y el cabito pegado a la punta de la rama
+// Las ramas donde se para Regina son el dibujo de img/rama.webp (scripts/sprites-rama.mjs): nace contra el tronco y
+// el lomo, plano, queda en la superficie que se pisa (`superficie` en rama.json). Lo pisable del dibujo (de la base
+// hasta `pisableHasta`) mide lo mismo que la rama; lo que sigue (ramitas y hojas) asoma más allá de la punta.
+// Si la rama lleva una ramita o una hoja montada en la punta, el dibujo se corta ahí para no encimarse.
+const BASE_ADENTRO = 0.11; // parte del dibujo que queda sobre el tronco: más que lo que se desvanece (FUNDIDO_BASE en sprites-rama.mjs)
+const FINA = 0.8; // la fina, más delgada
+
+function ramaDibujada(ctx, s, r, aPantalla, t, conPunta) {
+	const { superficie, pisableHasta } = s.ramaDatos;
+	const ancho = r.ancho / (pisableHasta - BASE_ADENTRO);
+	const alto = (s.rama.height / s.rama.width) * ancho * (r.tipo === 'fina' ? FINA : 1);
+	const base = r.x - (r.lado * r.ancho) / 2;
+	const y = aPantalla(r.y) + (r.tipo === 'fina' ? r.golpe * 4 : r.tipo === 'gruesa' ? r.golpe * 1.5 : 0);
+	ctx.save();
+	if (conPunta) {
+		ctx.beginPath();
+		const punta = r.x + (r.lado * r.ancho) / 2;
+		ctx.rect(Math.min(base, punta) - (r.lado < 0 ? 0 : ancho), y - alto, Math.abs(punta - base) + ancho, alto * 2);
+		ctx.clip();
+	}
+	if (r.tipo === 'luz') {
+		ctx.globalAlpha = 0.3 + 0.15 * Math.sin(t * 3 + r.y);
+		ctx.fillStyle = ESTRELLA;
+		ctx.beginPath();
+		ctx.ellipse(r.x, y, r.ancho / 2 + 14, 22, 0, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.globalAlpha = 1;
+	}
+	ctx.translate(base, y);
+	ctx.scale(r.lado < 0 ? -1 : 1, 1);
+	ctx.drawImage(s.rama, -BASE_ADENTRO * ancho, -superficie * alto, ancho, alto);
+	ctx.restore();
+}
+
 function hoja(ctx, r, aPantalla) {
 	const y = aPantalla(r.y);
 	const base = r.x - (r.lado * r.ancho) / 2;
@@ -459,11 +495,14 @@ export function dibujar(ctx, vista, preparar, s, e, { verCajas = false, final: e
 	nubes(ctx, { ancho, alto: MUNDO.alto }, camara, mo, t, true);
 	piso(ctx, aPantalla, ancho);
 	if (!e) return;
-	for (const r of e.ramas) {
-		if (r.piso || aPantalla(r.y) < -60 || aPantalla(r.y) > MUNDO.alto + 60) continue;
+	// De abajo hacia arriba: el follaje de una rama no tapa la de arriba
+	const conPunta = new Set(e.ramas.map((r) => r.padre).filter(Boolean));
+	const visibles = e.ramas.filter((r) => !r.piso && aPantalla(r.y) > -160 && aPantalla(r.y) < MUNDO.alto + 160).sort((a, b) => a.y - b.y);
+	for (const r of visibles) {
 		if (r.tipo === 'copa') copaDelante(ctx, r, aPantalla);
 		else if (r.tipo === 'hoja') hoja(ctx, r, aPantalla);
-		else rama(ctx, r, aPantalla, t);
+		else if (r.tipo === 'ramita') rama(ctx, r, aPantalla, t);
+		else ramaDibujada(ctx, s, r, aPantalla, t, conPunta.has(r));
 	}
 	if (escena) final(ctx, s, escena, aPantalla, t);
 	else regina(ctx, s, e, aPantalla, t);
