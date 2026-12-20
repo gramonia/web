@@ -167,7 +167,6 @@
     "descripcion": "Kiribiki se mete de noche en el tambo y aprieta un botón rojo: una máquina empieza a tirar quesos sin parar. Atrapalos con el bolso, pero ojo con la mugre, las migas y las telarañas: si agarrás algo sucio, el queso se ensucia y perdés una vida.",
     "portada": "/img/juegos/quesos-de-kiribiki.webp",
     "tipo": "Atrapar",
-    "estado": "En desarrollo",
     "categoria": "atrapar",
     "tags": [
       "infinito",

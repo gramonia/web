@@ -29,7 +29,7 @@ export default defineConfig({
 		validarCatalogo(),
 		// Los juegos viven en public/ (no son páginas de Astro): se suman a mano
 		sitemap({
-			customPages: [`${site}/jugar/caperucita/`, `${site}/jugar/keimy/`],
+			customPages: [`${site}/jugar/caperucita/`, `${site}/jugar/keimy/`, `${site}/jugar/quesos-de-kiribiki/`],
 			filter: (pagina) => !sinIndexar.has(pagina),
 		}),
 		pwaJuegos(),
