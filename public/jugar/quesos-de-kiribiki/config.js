@@ -15,7 +15,7 @@ export const BOLSO = { y: 500, ancho: 70 };
 
 // La máquina va y viene por el techo; lo que suelta sale de su boca
 export const MAQUINA = {
-	y: 46,
+	y: 96, // la boca; más arriba la taparía el HUD
 	min: 44,
 	max: 316,
 	velocidad: 90,

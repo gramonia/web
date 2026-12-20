@@ -4,7 +4,7 @@
 	<meta charset="utf-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 	<title>Los quesos de Kiribiki · Juegos de Gramonia</title>
-	<meta name="description" content="Los quesos de Kiribiki: ayudá a Kiribiki a atrapar los quesos que caen, sin agarrar la mugre. Un juego de Gramonia para chicas y chicos." />
+	<meta name="description" content="Los quesos de Kiribiki: una máquina del tambo tira quesos sin parar y Kiribiki los atrapa con su bolso, sin agarrar mugre, migas ni telarañas. Un juego de Gramonia para chicas y chicos." />
 	<!-- Mientras esté "Próximamente", fuera de los buscadores. Al publicarlo: borrar esta línea y sumarlo al sitemap -->
 	<meta name="robots" content="noindex" />
 	<link rel="canonical" href="https://gramonia.com.ar/jugar/quesos-de-kiribiki/" />
@@ -13,7 +13,7 @@
 	<meta property="og:locale" content="es_AR" />
 	<meta property="og:url" content="https://gramonia.com.ar/jugar/quesos-de-kiribiki/" />
 	<meta property="og:title" content="Los quesos de Kiribiki · Juegos de Gramonia" />
-	<meta property="og:description" content="Ayudá a Kiribiki a atrapar los quesos que caen, sin agarrar la mugre." />
+	<meta property="og:description" content="Ayudá a Kiribiki a atrapar los quesos que tira la máquina del tambo, sin agarrar la mugre." />
 	<meta property="og:image" content="https://gramonia.com.ar/img/og/juegos.jpg" />
 	<meta property="og:image:width" content="1200" />
 	<meta property="og:image:height" content="630" />
@@ -31,7 +31,7 @@
 		<div id="hud" hidden>
 			<div class="hud-grupo">
 				<span class="pastilla vidas" id="vidas" aria-label="Vidas"></span>
-				<span class="pastilla" id="puntos" aria-label="Quesos">0</span>
+				<span class="pastilla" id="puntos" aria-label="Kilos de queso">0,0 kg</span>
 			</div>
 			<div class="hud-grupo">
 				<button type="button" class="redondo" id="b-pausa" aria-label="Pausa">❚❚</button>
@@ -48,10 +48,10 @@
 		<section id="p-inicio" class="pantalla" data-sin-salto hidden>
 			<div class="cartel">
 				<h1>Los quesos de Kiribiki</h1>
-				<p class="bajada">Atrapá los quesos con la canasta. Si agarrás barro o una hoja podrida, el queso se ensucia y perdés una vida.</p>
-				<p class="ayuda">Con el dedo apoyado, Kiribiki va adonde está el dedo.</p>
-				<p class="ayuda teclado">En la compu: ← → para moverte, Espacio para empezar, P para pausa, M para el sonido.</p>
-				<p class="ayuda">Récord: <span id="record-inicio">0</span></p>
+				<p class="bajada">Atrapá con el bolso los quesos que tira la máquina. Si agarrás mugre, migas o una telaraña, el queso se ensucia y perdés una vida.</p>
+				<p class="ayuda">Arrastrá el dedo por cualquier parte de la pantalla: Kiribiki lo sigue.</p>
+				<p class="ayuda teclado">En la compu: ← → (o A D) o arrastrá con el mouse; Espacio para empezar, P para pausa, M para el sonido.</p>
+				<p class="ayuda">Récord: <span id="record-inicio">0,0</span> kg</p>
 				<div class="acciones-pantalla">
 					<button type="button" class="boton" id="b-jugar">▶ Jugar</button>
 					<a class="boton claro" href="/mapa/">Volver al mapa</a>
@@ -72,9 +72,9 @@
 		<section id="p-fin" class="pantalla" data-sin-salto hidden>
 			<div class="cartel">
 				<h2>¡Se terminó!</h2>
-				<p class="puntaje-final">Quesos: <strong data-fin="puntos">0</strong></p>
+				<p class="puntaje-final">Atrapaste <strong data-fin="puntos">0,0</strong> kg de queso</p>
 				<p class="nuevo-record" data-fin="nuevo-record" hidden>¡Récord nuevo!</p>
-				<p class="ayuda">Récord: <span data-fin="record">0</span></p>
+				<p class="ayuda">Récord: <span data-fin="record">0,0</span> kg</p>
 				<div class="acciones-pantalla">
 					<button type="button" class="boton" id="b-otra-vez">Jugar otra vez</button>
 					<a class="boton claro" href="/mapa/">Volver al mapa</a>
