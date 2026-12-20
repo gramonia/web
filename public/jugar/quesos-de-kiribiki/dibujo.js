@@ -1,6 +1,7 @@
 // Dibujo de Los quesos de Kiribiki en el canvas, en unidades del mundo. Provisorio: formas simples hasta tener
 // los dibujos de Kiribiki y de los quesos.
-import { MUNDO, CANASTA, CAIDA } from './config.js';
+import { MUNDO, BOLSO } from './config.js';
+import { esQueso } from './reglas.js';
 import { paleta } from '../comun/estetica.js';
 
 const { contorno, oro, papel, arcoirisCeleste } = paleta();
@@ -9,7 +10,8 @@ const PASTO = '#7fb26a';
 const TIERRA = '#8a6a45';
 const RATON = '#b8b2c4';
 const MIMBRE = '#c98b5a';
-const MUGRE = { barro: '#6b4a2b', hoja: '#7a6a2a', charco: '#5a6b4a' };
+const MUGRE = { mugre: '#6b4a2b', migas: '#a08a6a', telarana: '#9a9aa4' };
+const CANASTA = { y: BOLSO.y, ancho: BOLSO.ancho, alto: 30 };
 
 function fondo(ctx, ancho) {
 	const g = ctx.createLinearGradient(0, 0, 0, MUNDO.piso);
@@ -43,8 +45,8 @@ function queso(ctx, x, y, r) {
 function mugre(ctx, c, r, t) {
 	ctx.fillStyle = MUGRE[c.tipo];
 	ctx.beginPath();
-	if (c.tipo === 'hoja') ctx.ellipse(c.x, c.y, r, r * 0.55, Math.sin(t * 3 + c.x) * 0.6, 0, Math.PI * 2);
-	else if (c.tipo === 'charco') ctx.ellipse(c.x, c.y, r * 1.1, r * 0.7, 0, 0, Math.PI * 2);
+	if (c.tipo === 'telarana') ctx.ellipse(c.x, c.y, r, r * 0.55, Math.sin(t * 3 + c.x) * 0.6, 0, Math.PI * 2);
+	else if (c.tipo === 'migas') ctx.ellipse(c.x, c.y, r * 1.1, r * 0.7, 0, 0, Math.PI * 2);
 	else for (let i = 0; i < 5; i++) ctx.arc(c.x + Math.cos(i * 1.3) * r * 0.45, c.y + Math.sin(i * 1.3) * r * 0.45, r * 0.6, 0, Math.PI * 2);
 	ctx.fill();
 	ctx.stroke();
@@ -65,12 +67,12 @@ function kiribiki(ctx, e) {
 	ctx.arc(e.x + 7, y + 42, 2.5, 0, Math.PI * 2);
 	ctx.fill();
 	// La canasta: si atrapó mugre, queda sucia un rato
-	ctx.fillStyle = e.sucio > 0 ? MUGRE.barro : MIMBRE;
+	ctx.fillStyle = e.manchado > 0 ? MUGRE.mugre : MIMBRE;
 	ctx.beginPath();
 	ctx.roundRect(e.x - CANASTA.ancho / 2, y, CANASTA.ancho, CANASTA.alto, [4, 4, 14, 14]);
 	ctx.fill();
 	ctx.stroke();
-	if (e.quesos > 0 && e.sucio <= 0) queso(ctx, e.x, y - 4, 12);
+	if (e.gramos > 0 && e.manchado <= 0) queso(ctx, e.x, y - 4, 12);
 }
 
 export function dibujar(ctx, vista, e) {
@@ -79,8 +81,8 @@ export function dibujar(ctx, vista, e) {
 	ctx.lineWidth = 3;
 	ctx.strokeStyle = contorno;
 	for (const c of e.cosas) {
-		if (c.tipo === 'queso') queso(ctx, c.x, c.y, CAIDA.radio);
-		else mugre(ctx, c, CAIDA.radio, e.t);
+		if (esQueso(c)) queso(ctx, c.x, c.y, c.r);
+		else mugre(ctx, c, c.r, c.edad);
 	}
 	kiribiki(ctx, e);
 }

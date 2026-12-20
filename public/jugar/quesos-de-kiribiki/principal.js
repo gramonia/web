@@ -1,6 +1,6 @@
 // Los quesos de Kiribiki: une el modelo (reglas.js), el dibujo (dibujo.js) y la base común (../comun/).
 import { MUNDO, PASO } from './config.js';
-import { nuevoEstado, avanzar, apuntar } from './reglas.js';
+import { nuevoEstado, avanzar, controlar, kilos } from './reglas.js';
 import { dibujar } from './dibujo.js';
 import { crearVista } from '../comun/lienzo.js';
 import { crearBucle, alOcultar } from '../comun/bucle.js';
@@ -25,7 +25,6 @@ const sonidos = {
 	queso: () => tono(660, 990, 0.08, 'sine', 0.18),
 	mugre: () => tono(200, 80, 0.35, 'sawtooth', 0.15),
 	perdido: () => tono(400, 300, 0.12, 'triangle', 0.06),
-	vida: () => melodia([523, 659, 784], 0.07, 'sine', 0.2),
 	muchos: () => melodia([392, 523, 659, 784], 0.09, 'triangle', 0.18),
 	fin: () => melodia([523, 440, 349, 262], 0.16, 'triangle', 0.2),
 };
@@ -34,7 +33,7 @@ const juego = { estado: 'inicio', partida: null, t: 0, aviso: null };
 
 function actualizarHud() {
 	const p = juego.partida;
-	$('puntos').textContent = p ? p.quesos : 0;
+	$('puntos').textContent = p ? kilos(p.gramos) : '0,0';
 	$('vidas').textContent = p ? '♥'.repeat(p.vidas.quedan) || '–' : '';
 	$('b-sonido').textContent = estaSilenciado() ? '🔇' : '🔊';
 	$('b-sonido').setAttribute('aria-label', estaSilenciado() ? 'Activar sonido' : 'Silenciar');
@@ -82,7 +81,7 @@ function seguir() {
 
 function terminar() {
 	juego.estado = 'fin';
-	const puntos = juego.partida.quesos;
+	const puntos = juego.partida.gramos;
 	const nuevoRecord = almacen.guardarRecord(puntos);
 	llenarFin($('p-fin'), { puntos, record: almacen.leerRecord(), nuevoRecord });
 	sonidos.fin();
@@ -93,22 +92,19 @@ function paso(dt) {
 	juego.t += dt;
 	if (juego.estado !== 'jugando') return;
 	const p = juego.partida;
-	apuntar(p, mando.objetivo(p.x, dt));
-	const pasa = avanzar(p, dt);
-	if (pasa.queso) {
-		sonidos.queso();
-		if (p.quesos % 10 === 0) {
-			sonidos.muchos();
-			avisar(`¡${p.quesos} quesos!`);
-		}
+	controlar(p, mando.objetivo(p.x, dt));
+	const pasa = avanzar(p);
+	if (pasa.atrapados.length) sonidos.queso();
+	if (pasa.nivel) {
+		sonidos.muchos();
+		avisar('¡Más rápido!');
 	}
-	if (pasa.mugre) {
+	if (pasa.sucio) {
 		sonidos.mugre();
 		avisar('¡Uy, se ensució!');
 	}
-	if (pasa.perdido) sonidos.perdido();
-	if (pasa.vidaExtra) sonidos.vida();
-	if (pasa.queso || pasa.mugre || pasa.vidaExtra) actualizarHud();
+	if (pasa.aplastados.length) sonidos.perdido();
+	if (pasa.atrapados.length || pasa.sucio) actualizarHud();
 	if (pasa.fin) terminar();
 }
 

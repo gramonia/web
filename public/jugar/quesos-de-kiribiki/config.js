@@ -1,24 +1,64 @@
 // Todo lo ajustable de Los quesos de Kiribiki. Unidades del mundo: 360 × 640 fijos (el modelo no depende de la
-// pantalla). La y crece hacia abajo.
+// pantalla). La y crece hacia abajo. Tiempos en segundos, velocidades en unidades/s.
 export const MUNDO = { ancho: 360, alto: 640, anchoMin: 360, anchoMax: 360, piso: 600 };
 
-export const CANASTA = { y: 560, ancho: 76, alto: 30, velocidad: 700 };
+// Paso fijo del bucle: obligatorio para repetir la partida exacta en el Worker (ranking)
+export const PASO = 1 / 120;
 
-// Lo que cae: quesos (suman) y mugre (barro, hojas podridas: ensucia el queso y cuesta una vida)
-export const CAIDA = {
-	radio: 16,
-	velocidadInicial: 170,
+// Kiribiki camina por el piso con el bolso arriba de la cabeza; atrapa lo que cruza la boca del bolso
+export const KIRIBIKI = {
 	velocidadMax: 430,
-	acelera: 4, // unidades/s más por segundo de partida
-	cadaInicial: 1.0, // segundos entre una cosa y la otra
-	cadaMin: 0.38,
-	probMugreInicial: 0.2,
-	probMugreMax: 0.42,
-	tiposDeMugre: ['barro', 'hoja', 'charco'],
+	aceleracion: 2600, // la inercia: no cambia de golpe de dirección
+	seguimiento: 9, // qué tan rápido quiere llegar al dedo (velocidad deseada = distancia × seguimiento)
+};
+export const BOLSO = { y: 500, ancho: 70 };
+
+// La máquina va y viene por el techo; lo que suelta sale de su boca
+export const MAQUINA = {
+	y: 46,
+	min: 44,
+	max: 316,
+	velocidad: 90,
+	velocidadPorNivel: 12,
+	velocidadMax: 200,
+	probGiro: 0.3, // al soltar algo, a veces cambia de dirección
+	aviso: 0.6, // antes de soltar una horma o un gruyere con chocolate, hace un gesto durante este tiempo
+	espera: 1.2, // al empezar, tarda esto en soltar lo primero
 };
 
-export const SUCIO = 1.4; // segundos que el queso queda sucio después de atrapar mugre
+// Quesos: el puntaje es el peso. `frecuencia` es relativa entre quesos; `velocidad` multiplica la del nivel.
+export const QUESOS = {
+	porcion: { gramos: 200, radio: 12, velocidad: 0.75, frecuencia: 40 },
+	redondo: { gramos: 1000, radio: 16, velocidad: 1, frecuencia: 30 },
+	gruyere: { gramos: 2000, radio: 17, velocidad: 1.15, frecuencia: 16 },
+	horma: { gramos: 5000, radio: 26, velocidad: 1.3, frecuencia: 5, grande: true },
+	chocolate: { gramos: 10000, radio: 17, velocidad: 1.5, frecuencia: 1.2, grande: true, iman: true },
+};
 
-export const VIDAS = { inicio: 3, max: 5, extraCada: 25 };
+// Cosas sucias: si entran al bolso, se pierde una vida. `radio` es el ancho que llega a ocupar.
+export const SUCIOS = {
+	mugre: { radio: 16, velocidad: 1, frecuencia: 40 },
+	migas: { radio: 28, radioInicial: 10, abre: 0.6, velocidad: 0.9, frecuencia: 30 }, // se abren en el aire
+	telarana: { radio: 18, velocidad: 0.55, frecuencia: 30, hamaca: 32, ciclo: 1.6 }, // se hamaca de costado
+};
 
-export const PASO = 1 / 120;
+// Dificultad: se sube un nivel cada `cadaSegundos` o cada `cadaGramos` atrapados, lo que pase primero.
+// Cada valor crece por nivel hasta su tope.
+export const NIVEL = {
+	cadaSegundos: 20,
+	cadaGramos: 10000,
+	caida: { inicial: 150, porNivel: 18, max: 360 },
+	cada: { inicial: 1.1, porNivel: -0.07, min: 0.42 }, // segundos entre una suelta y la otra
+	probSucio: { inicial: 0.18, porNivel: 0.03, max: 0.4 },
+	dobleDesde: 3, // desde este nivel (el primero es 0), a veces suelta un queso y una cosa sucia juntos
+	probDoble: { inicial: 0.25, porNivel: 0.05, max: 0.5 },
+};
+
+// Gruyere con chocolate: atrae los quesos cercanos al bolso (la mugre no)
+export const IMAN = { duracion: 5, alcance: 150, fuerza: 220 };
+
+export const VIDAS = { inicio: 3, invulnerable: 1, manchado: 1.5 };
+
+// Regla de justicia entre un queso y una cosa sucia: o se separan de costado (con el bolso centrado en el queso,
+// la cosa sucia no entra, con este margen) o llegan al bolso con esta diferencia de tiempo.
+export const JUSTICIA = { margen: 8, tiempo: 0.4 };
