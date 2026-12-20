@@ -202,17 +202,20 @@ function seguir() {
 	bucle.reiniciarReloj();
 }
 
-// Sin vidas: primero se ve a Kiribiki sentado, triste, y después el cartel
+// Sin vidas: primero se ve a Kiribiki con el bolso lleno (o triste, si no juntó nada) y después el cartel
 function terminar() {
 	const p = juego.partida;
 	const gramos = p.gramos;
 	const nuevoRecord = almacen.guardarRecord(gramos) && gramos > 0;
 	juego.registro.eventos.push(['f', p.pasos]);
 	llenarFin($('p-fin'), { puntos: kilos(gramos), record: kilos(almacen.leerRecord()), nuevoRecord });
+	const fin = $('fin-kiribiki');
+	fin.src = gramos > 0 ? 'img/kiribiki-quesos.webp' : 'img/kiribiki-perdio.webp';
+	fin.alt = gramos > 0 ? 'Kiribiki, contento, con el bolso lleno de quesos' : 'Kiribiki, sentado y triste, con el bolso vacío';
 	ofrecerGuardado($('fin-ranking'), { registro: juego.registro, puntaje: gramos, alVerRanking: abrirRanking });
 	prepararPartida();
 	juego.estado = 'final';
-	juego.haciaFin = 1.4;
+	juego.haciaFin = 2;
 	$('aviso').hidden = true;
 	pararMusica();
 	sonidos.fin();

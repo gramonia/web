@@ -21,7 +21,7 @@ const ESTANTE = { y: 181, lugares: [82, 140, 218, 276] };
 // Kiribiki: unidades del mundo por píxel del dibujo, dónde está la boca del bolso y dónde el cuerpo (en fracción)
 // boca: dónde está la boca del bolso en cada dibujo (fracciones del ancho y el alto). Con asco mientras queda más
 // de `ascoHasta` de mancha
-const KIRIBIKI = { escala: 0.45, boca: { x: 0.835, y: 0.45 }, bocaAsco: { x: 0.78, y: 0.46 }, cuerpoTriste: 0.48, tiemblaHasta: 1.1, ascoHasta: 0.5 };
+const KIRIBIKI = { escala: 0.45, boca: { x: 0.835, y: 0.45 }, bocaAsco: { x: 0.78, y: 0.46 }, cuerpoTriste: 0.48, bolsoLleno: 0.78, tiemblaHasta: 1.1, ascoHasta: 0.5 };
 
 // Colores del dibujo (propios de este juego, no son tokens)
 const QUESO = '#f7c843';
@@ -31,7 +31,7 @@ const BARRO_OSCURO = '#4e3520';
 const MAQUINA_CUERPO = '#c9633b';
 const MAQUINA_METAL = '#8f8a9c';
 
-const ARCHIVOS = ['fondo', 'kiribiki-queso', 'kiribiki-perdio', 'kiribiki-asco', 'telarana', 'polvo', 'gruyere', 'sardo', 'mardelplata', 'roquefort', 'chocolate'];
+const ARCHIVOS = ['fondo', 'kiribiki-queso', 'kiribiki-perdio', 'kiribiki-asco', 'kiribiki-quesos', 'telarana', 'polvo', 'gruyere', 'sardo', 'mardelplata', 'roquefort', 'chocolate'];
 const img = {};
 let migas = [];
 // Para pantallas más altas que el dibujo: el color de arriba (ladrillos) y el de abajo (piso)
@@ -268,11 +268,14 @@ function kiribiki(ctx, e, ef, t) {
 	const f = ef.mira;
 	if (e.invulnerable > 0 && !e.terminado && Math.floor(t * 14) % 2) ctx.globalAlpha = 0.45;
 
+	// Al terminar, contento con el bolso lleno; si no juntó nada, sentado y triste
 	if (e.terminado) {
-		const d = img['kiribiki-perdio'];
+		const lleno = e.gramos > 0;
+		const d = img[lleno ? 'kiribiki-quesos' : 'kiribiki-perdio'];
 		const ancho = d.naturalWidth * KIRIBIKI.escala;
 		const alto = d.naturalHeight * KIRIBIKI.escala;
-		espejado(ctx, e.x, f, () => ctx.drawImage(d, -ancho * KIRIBIKI.cuerpoTriste, MUNDO.piso + 2 - alto, ancho, alto));
+		const centro = lleno ? KIRIBIKI.bolsoLleno : KIRIBIKI.cuerpoTriste;
+		espejado(ctx, e.x, f, () => ctx.drawImage(d, -ancho * centro, MUNDO.piso + 2 - alto, ancho, alto));
 		ctx.globalAlpha = 1;
 		return;
 	}

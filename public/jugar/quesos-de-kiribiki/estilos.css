@@ -32,3 +32,9 @@
 	border-bottom: 0;
 }
 .presiona:active { margin-top: 3px; box-shadow: 0 2px 0 var(--contorno); }
+
+/* Kiribiki al final, en el cartel; en pantallas bajas no entra (ya se vio en el tambo antes del cartel) */
+.fin-kiribiki { display: block; height: 96px; width: auto; margin: 0 auto 4px; }
+@media (max-height: 430px) {
+	.fin-kiribiki { display: none; }
+}
