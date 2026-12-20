@@ -60,7 +60,7 @@ test('verificar: rechaza partidas tocadas', () => {
 
 	rechaza([['f', 10]], 'sin ancho');
 	rechaza([['a', 1000], ...eventos.slice(1)], 'ancho fuera de rango');
-	rechaza([['a', MUNDO.ancho + 1], ...eventos.slice(1)], 'otro ancho: las sueltas no coinciden');
+	rechaza([['a', MUNDO.ancho + 120], ...eventos.slice(1)], 'otro ancho: las sueltas no coinciden');
 	rechaza(eventos.slice(0, -1), 'sin final');
 	rechaza([...eventos.slice(0, -1), ['c', eventos.at(-1)[1] + 10, 100], eventos.at(-1)], 'eventos después del final');
 	rechaza(eventos, 'dura más que el tiempo real', segundos - 10);

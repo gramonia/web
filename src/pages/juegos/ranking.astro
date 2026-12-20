@@ -12,7 +12,8 @@ const conRanking = juegos.filter((j) => j.tags.includes('ranking'));
 const niveles = {
 	caperucita: { tipo: 'caperuza', colores: COLORES.map((c) => c.nombre) },
 	'subir-al-arbol': { tipo: 'metros', copa: COPA },
-	'quesos-de-kiribiki': { tipo: 'maquina', kilos: true },
+	// Sin nivel: solo cuenta cuánto queso juntó
+	'quesos-de-kiribiki': { tipo: 'kilos' },
 };
 ---
 
@@ -38,7 +39,7 @@ const niveles = {
 			<div class="panel" id="tabla-ranking" role="tabpanel" aria-labelledby={`pestana-${conRanking[0]?.slug}`}>
 				<p class="estado" role="status" data-estado>Cargando…</p>
 				<table class="tabla" data-tabla hidden>
-					<thead><tr><th scope="col">#</th><th scope="col">Apodo</th><th scope="col">Llegó a</th><th scope="col">Puntos</th></tr></thead>
+					<thead><tr><th scope="col">#</th><th scope="col">Apodo</th><th scope="col" data-col-nivel>Llegó a</th><th scope="col" data-col-puntaje>Puntos</th></tr></thead>
 					<tbody></tbody>
 				</table>
 				<p><a class="boton" data-jugar href="#">▶ Jugar</a></p>
@@ -50,10 +51,9 @@ const niveles = {
 
 <script>
 	interface Nivel {
-		tipo: 'caperuza' | 'metros' | 'maquina';
+		tipo: 'caperuza' | 'metros' | 'kilos';
 		colores?: string[];
 		copa?: number;
-		kilos?: boolean;
 	}
 	interface Datos {
 		niveles: Record<string, Nivel>;
@@ -83,13 +83,12 @@ const niveles = {
 			if (nivel >= 9) return `Volando, día ${nivel - 8}`;
 			return `Caperuza ${n.colores![nivel - 2]}`;
 		}
-		if (n?.tipo === 'maquina') return `Nivel ${nivel + 1}`;
 		return String(nivel);
 	}
 
 	// En gramos, se muestra en kilos con un decimal (como en el juego)
 	function textoPuntaje(slug: string, puntaje: number) {
-		if (!datos.niveles[slug]?.kilos) return String(puntaje);
+		if (datos.niveles[slug]?.tipo !== 'kilos') return String(puntaje);
 		return `${(Math.round(puntaje / 100) / 10).toFixed(1).replace('.', ',')} kg`;
 	}
 
@@ -104,6 +103,9 @@ const niveles = {
 		jugar.href = datos.juegos.find((j) => j.slug === slug)?.url ?? '/juegos/';
 		history.replaceState(null, '', `?juego=${slug}`);
 		tabla.hidden = true;
+		const conNivel = datos.niveles[slug]?.tipo !== 'kilos';
+		tabla.querySelector<HTMLElement>('[data-col-nivel]')!.hidden = !conNivel;
+		tabla.querySelector<HTMLElement>('[data-col-puntaje]')!.textContent = conNivel ? 'Puntos' : 'Kilos';
 		estado.textContent = 'Cargando…';
 		try {
 			const r = await fetch(`/api/puntajes?juego=${encodeURIComponent(slug)}`, { cache: 'no-store' });
@@ -114,7 +116,9 @@ const niveles = {
 			cuerpo.replaceChildren(
 				...puntajes.map((p) => {
 					const fila = document.createElement('tr');
-					for (const texto of [String(p.posicion), p.apodo, textoNivel(slug, p.nivel), textoPuntaje(slug, p.puntaje)]) {
+					const textos = [String(p.posicion), p.apodo, textoNivel(slug, p.nivel), textoPuntaje(slug, p.puntaje)];
+					if (!conNivel) textos.splice(2, 1);
+					for (const texto of textos) {
 						const celda = document.createElement('td');
 						celda.textContent = texto;
 						fila.append(celda);

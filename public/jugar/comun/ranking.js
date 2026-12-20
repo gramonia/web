@@ -94,7 +94,8 @@ function mensajeDeError(res) {
 // `apodo`: { leer, guardar } del último apodo usado, para no tener que escribirlo cada vez.
 // `celdaNivel(celda, nivel)` (opcional): cómo se muestra el nivel en la tabla (si no, el número).
 // `textoPuntaje`: cómo se muestra un puntaje con su unidad (por ejemplo, gramos en kilos); si no, en puntos.
-export function crearRanking({ juego, apodo: apodoGuardado = { leer: () => null, guardar: () => {} }, celdaNivel, textoPuntaje } = {}) {
+// `conNivel: false`: la tabla no tiene la columna del nivel (solo apodo y puntaje).
+export function crearRanking({ juego, apodo: apodoGuardado = { leer: () => null, guardar: () => {} }, celdaNivel, textoPuntaje, conNivel = true } = {}) {
 	const numero = textoPuntaje ?? String;
 	const conUnidad = textoPuntaje ?? ((n) => `${n} puntos`);
 	// Cada partida la abre el servidor (POST /api/partidas): devuelve un id de un solo uso y la semilla del mundo.
@@ -268,9 +269,11 @@ export function crearRanking({ juego, apodo: apodoGuardado = { leer: () => null,
 			if (fila.posicion === resaltar) tr.className = 'resaltada';
 			tr.insertCell().textContent = fila.posicion;
 			tr.insertCell().textContent = fila.apodo;
-			const celda = tr.insertCell();
-			if (celdaNivel) celdaNivel(celda, fila.nivel);
-			else celda.textContent = fila.nivel;
+			if (conNivel) {
+				const celda = tr.insertCell();
+				if (celdaNivel) celdaNivel(celda, fila.nivel);
+				else celda.textContent = fila.nivel;
+			}
 			tr.insertCell().textContent = numero(fila.puntaje);
 		}
 		tabla.hidden = false;

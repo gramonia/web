@@ -1,5 +1,5 @@
 // Los quesos de Kiribiki: une el modelo (reglas.js), el dibujo (dibujo.js) y la base común (../comun/).
-import { MUNDO, PASO, QUESOS } from './config.js';
+import { MUNDO, PASO } from './config.js';
 import { nuevoEstado, avanzar, controlar, ubicar, anchoValido, kilos } from './reglas.js';
 import { ofrecerGuardado, mostrarTop, prepararPartida, tomarPartida } from './ranking.js';
 import { dibujar, textoDePeso, cargarDibujos, BOTON, ANCHO_FONDO, X0_FONDO } from './dibujo.js';
@@ -40,7 +40,7 @@ configurarSonido({ preferencias: { efectos: !silencio, musica: !silencio }, volu
 
 // Provisorios hasta la fase de sonido: más pesado el queso, más grave
 const sonidos = {
-	queso: (tipo) => tono(1100 - Math.min(700, QUESOS[tipo].gramos / 8), 1300, 0.08, 'sine', 0.18),
+	queso: (gramos) => tono(1100 - Math.min(700, gramos / 4), 1300, 0.08, 'sine', 0.18),
 	chocolate: () => melodia([660, 880, 1046, 1318], 0.06, 'triangle', 0.2),
 	sucio: () => tono(200, 70, 0.35, 'sawtooth', 0.15),
 	plaf: () => tono(260, 160, 0.07, 'triangle', 0.05),
@@ -279,8 +279,8 @@ function paso(dt) {
 	if (Math.abs(hacia) > 4) ef.mira = Math.sign(hacia);
 
 	for (const c of pasa.atrapados) {
-		ef.textos.push({ texto: textoDePeso(c.tipo), x: p.x, y: 470, vida: 1, color: c.tipo === 'chocolate' ? lila : fuego });
-		sonidos.queso(c.tipo);
+		ef.textos.push({ texto: textoDePeso(c.gramos), x: p.x, y: 470, vida: 1, color: c.tipo === 'chocolate' ? lila : fuego });
+		sonidos.queso(c.gramos);
 	}
 	if (pasa.atrapados.length) {
 		festejar('puntos');

@@ -1,8 +1,9 @@
 // Exporta los dibujos de "Los quesos de Kiribiki" desde los originales (temp/kiribiki/):
 //  - fondo.jpeg → img/fondo.webp (el tambo entero, apaisado: el juego vertical muestra el medio y la intro, el botón
 //    rojo de la izquierda);
-//  - kiribiki_queso.jpeg y kiribiki_perdio.jpeg → img/kiribiki-queso.webp y img/kiribiki-perdio.webp, sin el fondo
-//    blanco y recortados;
+//  - kiribiki_queso.jpeg, kiribiki_perdio.jpeg y kiribiki_asco.jpeg → img/kiribiki-queso.webp, kiribiki-perdio.webp y
+//    kiribiki-asco.webp, sin el fondo blanco y recortados;
+//  - queso_chocolate.jpeg y polvo.jpeg → img/chocolate.webp y img/polvo.webp (la mugre), sin el fondo blanco;
 //  - telaraña.png → img/telarana.webp;
 //  - gruyere.psd, sardo.psd, mardelplata.psd y roquefort.psd → img/<queso>.webp. Cada PSD es un recorte de la misma
 //    lámina: la capa es más grande que el documento y se usa solo lo que entra en el documento;
@@ -109,8 +110,12 @@ await mkdir(destino, { recursive: true });
 
 await guardar(sharp(path.join(carpeta, 'fondo.jpeg')).resize({ height: ALTO.fondo }), 'fondo');
 
-for (const [original, nombre] of [['kiribiki_queso.jpeg', 'kiribiki-queso'], ['kiribiki_perdio.jpeg', 'kiribiki-perdio']]) {
+for (const [original, nombre] of [['kiribiki_queso.jpeg', 'kiribiki-queso'], ['kiribiki_perdio.jpeg', 'kiribiki-perdio'], ['kiribiki_asco.jpeg', 'kiribiki-asco']]) {
 	await guardar(await recortado(sacarFondo(await leerRgba(path.join(carpeta, original))), ALTO.kiribiki), nombre);
+}
+
+for (const [original, nombre] of [['queso_chocolate.jpeg', 'chocolate'], ['polvo.jpeg', 'polvo']]) {
+	await guardar(await recortado(sacarFondo(await leerRgba(path.join(carpeta, original))), ALTO.queso), nombre);
 }
 
 // La telaraña original es de hilos finísimos: se refuerzan (más opacos y más oscuros) para que se vea al caer

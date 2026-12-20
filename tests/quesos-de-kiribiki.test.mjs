@@ -48,7 +48,7 @@ const bueno = (e) => {
 			if (falta < 0) continue;
 			const llega = Math.abs(x - e.x) / KIRIBIKI.velocidadMax <= falta + 0.05;
 			if (esSucio(c) && falta < 1 && choca(e, c, x, falta)) p -= 1e6;
-			else if (esQueso(c) && llega && Math.abs(c.x - x) < BOLSO.ancho / 2) p += QUESOS[c.tipo].gramos / (falta + 0.3);
+			else if (esQueso(c) && llega && Math.abs(c.x - x) < BOLSO.ancho / 2) p += c.gramos / (falta + 0.3);
 		}
 		if (p > puntaje) [puntaje, mejor] = [p, x];
 	}
@@ -120,12 +120,23 @@ test('esJusta: pegados es injusto; separados de costado o en el tiempo, justo', 
 	assert.equal(esJusta(q, { tipo: 'mardelplata', x0: 100, llegada: 3 }), true);
 });
 
+test('cada queso sale con un peso al azar dentro del suyo, de a 10 g', () => {
+	const { soltadas } = jugar(3, 200, malo, { inmortal: true });
+	const pesos = {};
+	for (const c of soltadas.filter(esQueso)) {
+		const [min, max] = QUESOS[c.tipo].gramos;
+		assert.ok(c.gramos >= min && c.gramos <= max && c.gramos % 10 === 0, `${c.tipo}: ${c.gramos}`);
+		(pesos[c.tipo] ??= new Set()).add(c.gramos);
+	}
+	for (const tipo of ['roquefort', 'mardelplata', 'gruyere']) assert.ok(pesos[tipo]?.size > 3, `${tipo} sale siempre igual`);
+});
+
 test('un queso en el bolso suma su peso en gramos', () => {
 	const e = nuevoEstado({ semilla: 1 });
 	colocar(e, 'sardo', e.x, BOLSO.y - 1);
 	const pasa = avanzar(e);
 	assert.equal(pasa.atrapados.length, 1);
-	assert.equal(e.gramos, 5000);
+	assert.equal(e.gramos, QUESOS.sardo.gramos[1]);
 	assert.ok(Number.isInteger(e.gramos));
 	assert.equal(kilos(12400), '12,4');
 	assert.equal(kilos(500), '0,5');
@@ -200,11 +211,12 @@ test('nivel nuevo cada 20 s si no atrapa nada', () => {
 	assert.equal(e.nivel, 2);
 });
 
-test('nivel nuevo apenas junta 10 kg, aunque no hayan pasado 20 s, y la cuenta vuelve a cero', () => {
+test('nivel nuevo apenas junta 5 kg, aunque no hayan pasado 20 s, y la cuenta vuelve a cero', () => {
 	const e = nuevoEstado({ semilla: 3 });
 	for (let i = 0; i < 300; i++) avanzar(e);
 	e.cosas = [];
-	colocar(e, 'chocolate', e.x, BOLSO.y - 1);
+	e.gramosNivel = NIVEL.cadaGramos - 100;
+	colocar(e, 'roquefort', e.x, BOLSO.y - 1);
 	assert.equal(avanzar(e).nivel, true);
 	assert.equal(e.nivel, 1);
 	assert.equal(e.gramosNivel, 0);
@@ -224,7 +236,7 @@ test('cada nivel cae más rápido, más seguido y más sucio, hasta un tope', ()
 	assert.equal(probDoble(999), NIVEL.probDoble.max);
 });
 
-test('el gruyere con chocolate prende el imán: entran los quesos que cruzan cerca, no la mugre', () => {
+test('el queso con chocolate prende el imán: entran los quesos que cruzan cerca, no la mugre', () => {
 	const e = nuevoEstado({ semilla: 1 });
 	colocar(e, 'chocolate', e.x, BOLSO.y - 1);
 	assert.equal(avanzar(e).iman, true);
@@ -264,7 +276,7 @@ test('la telaraña se hamaca sin pasarse y las migas se abren en el aire', () =>
 	assert.equal(m.r, SUCIOS.migas.radio);
 });
 
-test('antes de soltar un sardo o un gruyere con chocolate, la máquina avisa', () => {
+test('antes de soltar un sardo o un queso con chocolate, la máquina avisa', () => {
 	let avisos = 0;
 	let grandes = 0;
 	const e = nuevoEstado({ semilla: 11 });

@@ -72,7 +72,7 @@ export function nuevoEstado({ semilla, ancho = MUNDO.ancho }) {
 		objetivo: ancho / 2,
 		// La máquina va y viene desde (paso, x0, dir) a la velocidad del nivel; `x` es la de ahora (para dibujar)
 		maquina: { paso: 0, x0: ancho / 2, dir: 1, x: ancho / 2 },
-		cola: [], // las próximas sueltas: { tipos, fase, lado }. La primera es `proxima`, con el `paso` en que sale
+		cola: [], // las próximas sueltas: { tipos, gramos (del queso), fase, lado }. La primera es `proxima`, con el `paso` en que sale
 		proxima: null,
 		cosas: [], // lo que todavía no llegó a la boca del bolso
 		pasaron: [], // lo que pasó la boca sin entrar y sigue hasta el piso (solo para dibujar: ya no cambia nada)
@@ -114,7 +114,14 @@ function planear(e) {
 	let tipos;
 	if (rng() < probDoble(nivel)) tipos = [elegirPesado(rng, PESOS_QUESOS), elegirPesado(rng, PESOS_SUCIOS)];
 	else tipos = [rng() < probSucio(nivel) ? elegirPesado(rng, PESOS_SUCIOS) : elegirPesado(rng, PESOS_QUESOS)];
-	return { tipos, fase: rng(), lado: rng() < 0.5 ? -1 : 1 };
+	const gramos = tipos[0] in QUESOS ? pesar(rng, tipos[0]) : 0;
+	return { tipos, gramos, fase: rng(), lado: rng() < 0.5 ? -1 : 1 };
+}
+
+// Un peso al azar dentro del de ese queso, de a 10 g
+function pesar(rng, tipo) {
+	const [min, max] = QUESOS[tipo].gramos;
+	return min + Math.floor(rng() * ((max - min) / 10 + 1)) * 10;
 }
 
 // La primera de la cola pasa a ser la próxima, dentro de `espera` pasos
@@ -163,20 +170,21 @@ export function esJusta(a, b) {
 // Una cosa que cae desde `y0` en el paso `salida` con velocidad `v`. `cruce`: el paso en que cruza la boca del bolso;
 // `suelo`, en el que toca el piso (se calcula al cruzar, si no entró). `llegada`: el cruce, en segundos (para la
 // regla de justicia).
-function nuevaCosa(e, tipo, x0, y0, v, fase, salida) {
+function nuevaCosa(e, tipo, x0, y0, v, fase, salida, gramos = 0) {
 	const f = ficha(tipo);
-	const c = { id: ++e.ids, tipo, f, queso: tipo in QUESOS, x0, y0, v, fase, salida, x: x0, y: y0, r: f.radioInicial ?? f.radio, edad: 0, cruce: 0, suelo: 0, llegada: 0 };
+	const c = { id: ++e.ids, tipo, f, queso: tipo in QUESOS, gramos, x0, y0, v, fase, salida, x: x0, y: y0, r: f.radioInicial ?? f.radio, edad: 0, cruce: 0, suelo: 0, llegada: 0 };
 	c.cruce = pasoEnQue(c, BOLSO.y, (k) => alturaEn(c, k) >= BOLSO.y);
 	c.suelo = Infinity;
 	c.llegada = c.cruce * PASO;
 	return c;
 }
 
-const crear = (e, tipo, x0) => nuevaCosa(e, tipo, x0, MAQUINA.y, velocidadCaida(e.nivel) * ficha(tipo).velocidad, e.proxima.fase, e.pasos);
+const crear = (e, tipo, x0, gramos) =>
+	nuevaCosa(e, tipo, x0, MAQUINA.y, velocidadCaida(e.nivel) * ficha(tipo).velocidad, e.proxima.fase, e.pasos, gramos);
 
 // Para pruebas: una cosa que en este paso está en (x, y) y baja a `v`
-export function colocar(e, tipo, x, y, v = 200, fase = 0) {
-	const c = nuevaCosa(e, tipo, x, y, v, fase, e.pasos);
+export function colocar(e, tipo, x, y, v = 200, fase = 0, gramos = QUESOS[tipo]?.gramos[1] ?? 0) {
+	const c = nuevaCosa(e, tipo, x, y, v, fase, e.pasos, gramos);
 	e.cosas.push(c);
 	calcularProximoMomento(e);
 	return c;
@@ -208,8 +216,8 @@ function ubicarCosa(c, k) {
 
 // Lo que va a soltar ahora (todavía sin agregarlo): en una suelta doble, la cosa sucia sale al costado del queso
 function preparar(e, xm) {
-	const { tipos, lado } = e.proxima;
-	const nuevas = [crear(e, tipos[0], xm)];
+	const { tipos, lado, gramos } = e.proxima;
+	const nuevas = [crear(e, tipos[0], xm, gramos)];
 	if (tipos.length === 2) {
 		const s = { tipo: tipos[1] };
 		const d = separacion(s) + hamaca(s) + 1;
@@ -270,8 +278,8 @@ function momento(e, pasa) {
 			ubicarCosa(c, k);
 			const adentro = Math.abs(c.x - e.x) < alcance(e, c, k);
 			if (adentro && c.queso) {
-				e.gramos += c.f.gramos;
-				e.gramosNivel += c.f.gramos;
+				e.gramos += c.gramos;
+				e.gramosNivel += c.gramos;
 				sumar(pasa, 'atrapados', c);
 				if (c.f.iman) {
 					e.imanHasta = k + pasos(IMAN.duracion);

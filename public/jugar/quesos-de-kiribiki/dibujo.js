@@ -1,5 +1,5 @@
 // Dibujo de Los quesos de Kiribiki en el canvas, en unidades del mundo (360 × 640). Los dibujos salen de
-// temp/kiribiki/ (scripts/sprites-kiribiki.mjs); la máquina, la mugre y los efectos se dibujan en código.
+// temp/kiribiki/ (scripts/sprites-kiribiki.mjs); la máquina y los efectos se dibujan en código.
 // Las migas son las de Keimy (../comun/img/migas/), oscurecidas: lo sucio va en grises y marrones, para no
 // confundirlo con un queso.
 import { MUNDO, BOLSO, MAQUINA, QUESOS, IMAN } from './config.js';
@@ -19,7 +19,9 @@ export const BOTON = enFondo(293, 1080);
 const ESTANTE = { y: 181, lugares: [82, 140, 218, 276] };
 
 // Kiribiki: unidades del mundo por píxel del dibujo, dónde está la boca del bolso y dónde el cuerpo (en fracción)
-const KIRIBIKI = { escala: 0.45, boca: { x: 0.835, y: 0.45 }, cuerpoTriste: 0.48, tiemblaHasta: 1.1 };
+// boca: dónde está la boca del bolso en cada dibujo (fracciones del ancho y el alto). Con asco mientras queda más
+// de `ascoHasta` de mancha
+const KIRIBIKI = { escala: 0.45, boca: { x: 0.835, y: 0.45 }, bocaAsco: { x: 0.78, y: 0.46 }, cuerpoTriste: 0.48, tiemblaHasta: 1.1, ascoHasta: 0.5 };
 
 // Colores del dibujo (propios de este juego, no son tokens)
 const QUESO = '#f7c843';
@@ -29,10 +31,9 @@ const BARRO_OSCURO = '#4e3520';
 const MAQUINA_CUERPO = '#c9633b';
 const MAQUINA_METAL = '#8f8a9c';
 
-const ARCHIVOS = ['fondo', 'kiribiki-queso', 'kiribiki-perdio', 'telarana', 'gruyere', 'sardo', 'mardelplata', 'roquefort'];
+const ARCHIVOS = ['fondo', 'kiribiki-queso', 'kiribiki-perdio', 'kiribiki-asco', 'telarana', 'polvo', 'gruyere', 'sardo', 'mardelplata', 'roquefort', 'chocolate'];
 const img = {};
 let migas = [];
-let chocolate = null;
 // Para pantallas más altas que el dibujo: el color de arriba (ladrillos) y el de abajo (piso)
 let bordes = { arriba: '#8a5a48', abajo: '#cfc6b8' };
 
@@ -63,31 +64,10 @@ function oscurecer(i) {
 	return c;
 }
 
-// El gruyere del cuento: el mismo gruyere, con cobertura de chocolate
-function conChocolate(i) {
-	const [c, g] = lienzoDe(i);
-	const { width: w, height: h } = c;
-	g.globalCompositeOperation = 'source-atop';
-	g.fillStyle = CHOCOLATE;
-	g.globalAlpha = 0.9;
-	g.beginPath();
-	g.moveTo(0, 0);
-	g.lineTo(w, 0);
-	g.lineTo(w, h * 0.42);
-	for (let k = 6; k > 0; k--) {
-		const x = ((k - 1) / 6) * w;
-		g.quadraticCurveTo(x + w / 12, h * (k % 2 ? 0.66 : 0.44), x, h * 0.44);
-	}
-	g.closePath();
-	g.fill();
-	return c;
-}
-
 export async function cargarDibujos() {
 	const lista = await Promise.all(ARCHIVOS.map((n) => cargar(`img/${n}.webp`)));
 	ARCHIVOS.forEach((n, k) => (img[n] = lista[k]));
 	migas = (await Promise.all(Array.from({ length: 8 }, (_, k) => cargar(`/jugar/comun/img/migas/miga_${k + 1}.webp`)))).map(oscurecer);
-	chocolate = conChocolate(img.gruyere);
 	bordes = { arriba: promedio(img.fondo, 0, 0.03), abajo: promedio(img.fondo, 0.97, 1) };
 }
 
@@ -211,9 +191,9 @@ function maquina(ctx, e, ef, t) {
 
 // Un queso centrado en (x, y), o con la base en y (`apoyado`, en el estante)
 function queso(ctx, tipo, x, y, escala = 1, apoyado = false, t = 0) {
-	const dibujo = tipo === 'chocolate' ? chocolate : img[tipo];
+	const dibujo = img[tipo];
 	const ancho = QUESOS[tipo].radio * 2.6 * escala;
-	const alto = (ancho * dibujo.height) / dibujo.width;
+	const alto = (ancho * dibujo.naturalHeight) / dibujo.naturalWidth;
 	ctx.drawImage(dibujo, x - ancho / 2, apoyado ? y - alto : y - alto / 2, ancho, alto);
 	if (tipo === 'chocolate' && !apoyado) {
 		const brillo = 1 + Math.sin(t * 9) * 0.3;
@@ -222,17 +202,12 @@ function queso(ctx, tipo, x, y, escala = 1, apoyado = false, t = 0) {
 	}
 }
 
+// La mugre es un montoncito de polvo
 function mugre(ctx, x, y, r) {
-	trazo(ctx, BARRO, () => {
-		for (let i = 0; i < 6; i++) {
-			const a = (i / 6) * TAU;
-			ctx.moveTo(x + Math.cos(a) * r * 0.45 + r * 0.55, y + Math.sin(a) * r * 0.45);
-			ctx.arc(x + Math.cos(a) * r * 0.45, y + Math.sin(a) * r * 0.45, r * 0.55, 0, TAU);
-		}
-	}, 2.5);
-	circulo(ctx, x - r * 0.3, y - r * 0.1, r * 0.22, BARRO_OSCURO);
-	circulo(ctx, x + r * 0.35, y + r * 0.25, r * 0.16, BARRO_OSCURO);
-	trazo(ctx, BARRO, () => ctx.ellipse(x + r * 0.2, y + r * 1.05, r * 0.16, r * 0.25, 0, 0, TAU), 2);
+	const d = img.polvo;
+	const ancho = r * 3.6;
+	const alto = (ancho * d.naturalHeight) / d.naturalWidth;
+	ctx.drawImage(d, x - ancho / 2, y - alto / 2, ancho, alto);
 }
 
 // Un puñado de migas que se abre en el aire
@@ -302,17 +277,19 @@ function kiribiki(ctx, e, ef, t) {
 		return;
 	}
 
-	const d = img['kiribiki-queso'];
+	const asco = e.manchado > KIRIBIKI.ascoHasta;
+	const d = img[asco ? 'kiribiki-asco' : 'kiribiki-queso'];
+	const boca = asco ? KIRIBIKI.bocaAsco : KIRIBIKI.boca;
 	const ancho = d.naturalWidth * KIRIBIKI.escala;
 	const alto = d.naturalHeight * KIRIBIKI.escala;
 	// Un solo dibujo: al caminar se hamaca un poco; con asco, se sacude
 	const salto = Math.abs(Math.sin(ef.andar / 9)) * 4;
 	const giro = Math.sin(ef.andar / 9) * 0.03;
 	const sacude = e.manchado > KIRIBIKI.tiemblaHasta ? Math.sin(t * 60) * 2 : 0;
-	const arriba = BOLSO.y - alto * KIRIBIKI.boca.y - salto;
+	const arriba = BOLSO.y - alto * boca.y - salto;
 	espejado(ctx, e.x + sacude, f, () => {
 		ctx.rotate(giro);
-		ctx.drawImage(d, -ancho * KIRIBIKI.boca.x, arriba, ancho, alto);
+		ctx.drawImage(d, -ancho * boca.x, arriba, ancho, alto);
 	});
 	ctx.globalAlpha = 1;
 	if (e.manchado > 0) {
@@ -382,7 +359,8 @@ function oscuridad(ctx, ef, t) {
 }
 
 // El texto que flota al atrapar un queso
-export const textoDePeso = (tipo) => `+${kilos(QUESOS[tipo].gramos).replace(',0', '')} kg`;
+// +180 g, +1,4 kg
+export const textoDePeso = (gramos) => (gramos < 1000 ? `+${gramos} g` : `+${kilos(gramos)} kg`);
 
 // `ef`: lo que es solo del dibujo (manchas, textos, vapor, destello, oscuridad, ojitos, hacia dónde mira).
 // `camara`: cuánto se corre la vista en x (la intro mira el botón rojo y después va hasta los estantes).
