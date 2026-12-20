@@ -1,6 +1,7 @@
-// Todo lo ajustable de Los quesos de Kiribiki. Unidades del mundo: 360 × 640 fijos (el modelo no depende de la
-// pantalla). La y crece hacia abajo. Tiempos en segundos, velocidades en unidades/s.
-export const MUNDO = { ancho: 360, alto: 640, anchoMin: 360, anchoMax: 360, piso: 600 };
+// Todo lo ajustable de Los quesos de Kiribiki. Unidades del mundo: 640 de alto; el ancho de la partida va de
+// anchoMin (celular parado) a anchoMax (pantallas anchas) y queda fijo al empezar: es parte de la partida del ranking.
+// La y crece hacia abajo. Tiempos en segundos, velocidades en unidades/s.
+export const MUNDO = { ancho: 360, alto: 640, anchoMin: 360, anchoMax: 600, piso: 600 };
 
 // Paso fijo del bucle: obligatorio para repetir la partida exacta en el Worker (ranking)
 export const PASO = 1 / 120;
@@ -17,9 +18,8 @@ export const BOLSO = { y: 518, ancho: 48 };
 // La máquina va y viene colgada de la viga del tambo; lo que suelta sale de su boca
 export const MAQUINA = {
 	y: 146, // la boca
-	min: 44,
-	max: 316,
-	velocidad: 90,
+	margen: 24, // lo más cerca de los bordes que suelta algo (el sardo, el más ancho, entra justo)
+	velocidad: 90, // en una partida de 360 de ancho; en una más ancha, proporcionalmente más rápida
 	velocidadPorNivel: 12,
 	velocidadMax: 200,
 	probGiro: 0.3, // al soltar algo, a veces cambia de dirección

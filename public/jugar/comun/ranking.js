@@ -93,7 +93,10 @@ function mensajeDeError(res) {
 // `juego`: el slug (el mismo que en el mapa JUEGOS de src/worker.ts).
 // `apodo`: { leer, guardar } del último apodo usado, para no tener que escribirlo cada vez.
 // `celdaNivel(celda, nivel)` (opcional): cómo se muestra el nivel en la tabla (si no, el número).
-export function crearRanking({ juego, apodo: apodoGuardado = { leer: () => null, guardar: () => {} }, celdaNivel } = {}) {
+// `textoPuntaje`: cómo se muestra un puntaje con su unidad (por ejemplo, gramos en kilos); si no, en puntos.
+export function crearRanking({ juego, apodo: apodoGuardado = { leer: () => null, guardar: () => {} }, celdaNivel, textoPuntaje } = {}) {
+	const numero = textoPuntaje ?? String;
+	const conUnidad = textoPuntaje ?? ((n) => `${n} puntos`);
 	// Cada partida la abre el servidor (POST /api/partidas): devuelve un id de un solo uso y la semilla del mundo.
 	// Se pide por adelantado, cuando se muestra un menú, así empezar a jugar no espera a la red.
 	const PARTIDA_FRESCA = 6 * 3600 * 1000; // más vieja que esto, se pide otra (el servidor las acepta hasta 12 h)
@@ -174,7 +177,7 @@ export function crearRanking({ juego, apodo: apodoGuardado = { leer: () => null,
 		let posicion = null;
 		campo.value = inicial;
 		// El puntaje no se edita: es el de la partida (y el servidor lo vuelve a calcular)
-		$('.puntos-partida strong').textContent = puntaje;
+		$('.puntos-partida strong').textContent = numero(puntaje);
 		const apodo = () => validarApodo(campo.value).apodo;
 		// Aviso mientras escribe (el que decide es el servidor, con las mismas reglas)
 		const revisar = () => {
@@ -210,7 +213,7 @@ export function crearRanking({ juego, apodo: apodoGuardado = { leer: () => null,
 					posicion = res.posicion;
 					form.classList.add('guardado');
 					$('.pregunta').textContent = `¡Listo, ${apodo()}!`;
-					estado.textContent = posicion ? `Quedaste en el puesto ${posicion} con ${res.puntaje ?? puntaje} puntos.` : 'Tu puntaje ya está en el ranking.';
+					estado.textContent = posicion ? `Quedaste en el puesto ${posicion} con ${conUnidad(res.puntaje ?? puntaje)}.` : 'Tu puntaje ya está en el ranking.';
 					enviar.hidden = true;
 					ver.hidden = false;
 					ver.focus();
@@ -268,7 +271,7 @@ export function crearRanking({ juego, apodo: apodoGuardado = { leer: () => null,
 			const celda = tr.insertCell();
 			if (celdaNivel) celdaNivel(celda, fila.nivel);
 			else celda.textContent = fila.nivel;
-			tr.insertCell().textContent = fila.puntaje;
+			tr.insertCell().textContent = numero(fila.puntaje);
 		}
 		tabla.hidden = false;
 		tabla.querySelector('.resaltada')?.scrollIntoView({ block: 'nearest' });

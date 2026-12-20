@@ -2,7 +2,7 @@
 // temp/kiribiki/ (scripts/sprites-kiribiki.mjs); la máquina, la mugre y los efectos se dibujan en código.
 // Las migas son las de Keimy (../comun/img/migas/), oscurecidas: lo sucio va en grises y marrones, para no
 // confundirlo con un queso.
-import { MUNDO, BOLSO, MAQUINA, QUESOS } from './config.js';
+import { MUNDO, BOLSO, MAQUINA, QUESOS, IMAN } from './config.js';
 import { esQueso, avisando, kilos, quesosQueVienen } from './reglas.js';
 import { paleta, letra } from '../comun/estetica.js';
 
@@ -264,8 +264,15 @@ function telarana(ctx, x, y, r) {
 	circulo(ctx, x + 1.4, y - 1, 1.1, '#ffffff');
 }
 
-function cosa(ctx, c, t) {
-	if (esQueso(c)) queso(ctx, c.tipo, c.x, c.y, 1, false, t);
+// Con el imán, los quesos que van a entrar se ven yendo hacia el bolso (el modelo los cuenta al cruzar la boca)
+function tirado(e, c) {
+	if (e.iman <= 0 || !esQueso(c) || c.y >= BOLSO.y || Math.abs(c.x - e.x) >= IMAN.alcance) return c.x;
+	const k = Math.max(0, (c.y - MAQUINA.y) / (BOLSO.y - MAQUINA.y));
+	return c.x + (e.x - c.x) * k * k;
+}
+
+function cosa(ctx, e, c, t) {
+	if (esQueso(c)) queso(ctx, c.tipo, tirado(e, c), c.y, 1, false, t);
 	else if (c.tipo === 'mugre') mugre(ctx, c.x, c.y, c.r);
 	else if (c.tipo === 'migas') punado(ctx, c);
 	else telarana(ctx, c.x, c.y, c.r);
@@ -286,7 +293,7 @@ function kiribiki(ctx, e, ef, t) {
 	const f = ef.mira;
 	if (e.invulnerable > 0 && !e.terminado && Math.floor(t * 14) % 2) ctx.globalAlpha = 0.45;
 
-	if (e.terminado && !ef.festeja) {
+	if (e.terminado) {
 		const d = img['kiribiki-perdio'];
 		const ancho = d.naturalWidth * KIRIBIKI.escala;
 		const alto = d.naturalHeight * KIRIBIKI.escala;
@@ -298,9 +305,9 @@ function kiribiki(ctx, e, ef, t) {
 	const d = img['kiribiki-queso'];
 	const ancho = d.naturalWidth * KIRIBIKI.escala;
 	const alto = d.naturalHeight * KIRIBIKI.escala;
-	// Un solo dibujo: al caminar se hamaca un poco; al festejar, salta; con asco, se sacude
-	const salto = ef.festeja ? Math.abs(Math.sin(t * 7)) * 18 : Math.abs(Math.sin(ef.andar / 9)) * 4;
-	const giro = ef.festeja ? 0 : Math.sin(ef.andar / 9) * 0.03;
+	// Un solo dibujo: al caminar se hamaca un poco; con asco, se sacude
+	const salto = Math.abs(Math.sin(ef.andar / 9)) * 4;
+	const giro = Math.sin(ef.andar / 9) * 0.03;
 	const sacude = e.manchado > KIRIBIKI.tiemblaHasta ? Math.sin(t * 60) * 2 : 0;
 	const arriba = BOLSO.y - alto * KIRIBIKI.boca.y - salto;
 	espejado(ctx, e.x + sacude, f, () => {
@@ -325,10 +332,6 @@ function kiribiki(ctx, e, ef, t) {
 			ctx.stroke();
 		}
 		ctx.globalAlpha = 1;
-	}
-	if (ef.festeja) {
-		estrella(ctx, e.x - 50, BOLSO.y - 40 + Math.sin(t * 6) * 6, 9, oro);
-		estrella(ctx, e.x + 40, BOLSO.y - 20 + Math.cos(t * 5) * 6, 7, fuego);
 	}
 }
 
@@ -381,19 +384,24 @@ function oscuridad(ctx, ef, t) {
 // El texto que flota al atrapar un queso
 export const textoDePeso = (tipo) => `+${kilos(QUESOS[tipo].gramos).replace(',0', '')} kg`;
 
-// `ef`: lo que es solo del dibujo (manchas, textos, vapor, destello, oscuridad, ojitos, hacia dónde mira, festejo).
+// `ef`: lo que es solo del dibujo (manchas, textos, vapor, destello, oscuridad, ojitos, hacia dónde mira).
 // `camara`: cuánto se corre la vista en x (la intro mira el botón rojo y después va hasta los estantes).
 export function dibujar(ctx, e, ef, t, camara = 0) {
 	ctx.translate(-camara, 0);
 	fondo(ctx);
-	manchas(ctx, ef.manchas);
 	if (e) estante(ctx, e);
+	// La partida puede ser más ancha que el mundo de 360: va centrada
+	const dx = e ? (MUNDO.ancho - e.ancho) / 2 : 0;
+	ctx.translate(dx, 0);
+	manchas(ctx, ef.manchas);
 	maquina(ctx, e, ef, t);
 	if (e) {
-		for (const c of e.cosas) cosa(ctx, c, t);
+		for (const c of e.pasaron) cosa(ctx, e, c, t);
+		for (const c of e.cosas) cosa(ctx, e, c, t);
 		kiribiki(ctx, e, ef, t);
 	}
 	textos(ctx, ef.textos);
+	ctx.translate(-dx, 0);
 	oscuridad(ctx, ef, t);
 	if (ef.destello > 0) {
 		ctx.globalAlpha = ef.destello * 0.9;

@@ -3,15 +3,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
 	nuevoEstado, avanzar, controlar, esQueso, esSucio, esJusta, avisando, kilos, tiempo, quesosQueVienen,
-	velocidadCaida, cadaCuanto, probSucio, probDoble, BOLSO_MIN, BOLSO_MAX,
+	velocidadCaida, cadaCuanto, probSucio, probDoble, BOLSO_MIN, bolsoMax, anchoValido, colocar, ubicar,
 } from '../public/jugar/quesos-de-kiribiki/reglas.js';
 import { PASO, MUNDO, BOLSO, KIRIBIKI, QUESOS, SUCIOS, NIVEL, IMAN, VIDAS, MAQUINA, JUSTICIA } from '../public/jugar/quesos-de-kiribiki/config.js';
 
 const segundos = (s) => Math.round(s / PASO);
 
 // Juega con un jugador (función que devuelve el xObjetivo o null) y anota todo lo que soltó la máquina
-function jugar(semilla, s, jugador = () => null, { inmortal = false } = {}) {
-	const e = nuevoEstado({ semilla });
+function jugar(semilla, s, jugador = () => null, { inmortal = false, ancho } = {}) {
+	const e = nuevoEstado({ semilla, ancho });
 	const soltadas = [];
 	const encuentros = []; // cada cosa que sale, con cada una de las que ya caían
 	let dobles = 0;
@@ -20,6 +20,7 @@ function jugar(semilla, s, jugador = () => null, { inmortal = false } = {}) {
 		if (x !== null) controlar(e, x);
 		if (inmortal) e.vidas.quedan = 3;
 		const pasa = avanzar(e);
+		ubicar(e);
 		soltadas.push(...pasa.soltadas.map((c) => ({ ...c }))); // como salieron: después el imán las corre
 		for (const n of pasa.soltadas) for (const c of e.cosas) if (c !== n) encuentros.push([{ ...n }, { ...c }]);
 		if (pasa.soltadas.length === 2) dobles++;
@@ -40,7 +41,7 @@ function choca(e, c, x, falta) {
 const bueno = (e) => {
 	let mejor = e.x;
 	let puntaje = -Infinity;
-	for (let x = BOLSO_MIN; x <= BOLSO_MAX; x += 5) {
+	for (let x = BOLSO_MIN; x <= bolsoMax(e); x += 5) {
 		let p = -Math.abs(x - e.x) * 0.02;
 		for (const c of e.cosas) {
 			const falta = (BOLSO.y - c.y) / c.v;
@@ -58,7 +59,7 @@ const bueno = (e) => {
 const goloso = (e) => e.cosas.filter((c) => esQueso(c) && c.y < BOLSO.y).sort((a, b) => b.y - a.y)[0]?.x ?? null;
 
 // Jugador "malo": se queda quieto en el medio
-const malo = () => MUNDO.ancho / 2;
+const malo = (e) => e.ancho / 2;
 
 test('con la misma semilla y los mismos movimientos sale la misma partida', () => {
 	const a = jugar(42, 90, bueno);
@@ -89,7 +90,8 @@ function separables(a, b) {
 	const f = SUCIOS[s.tipo];
 	const falta = (c) => (BOLSO.y - c.y) / c.v;
 	const deCostado = Math.abs(q.x - s.x0) - (f.hamaca ?? 0) >= BOLSO.ancho / 2 + f.radio / 2 + JUSTICIA.margen;
-	return deCostado || Math.abs(falta(q) - falta(s)) >= JUSTICIA.tiempo - 1e-9;
+	// El cruce de la boca pasa en un paso entero: un paso de tolerancia
+	return deCostado || Math.abs(falta(q) - falta(s)) >= JUSTICIA.tiempo - PASO;
 }
 
 test('regla de justicia: nunca un queso y una cosa sucia imposibles de separar (muchas semillas)', () => {
@@ -120,7 +122,7 @@ test('esJusta: pegados es injusto; separados de costado o en el tiempo, justo', 
 
 test('un queso en el bolso suma su peso en gramos', () => {
 	const e = nuevoEstado({ semilla: 1 });
-	e.cosas.push({ tipo: 'sardo', x0: e.x, x: e.x, y: BOLSO.y - 1, v: 200, r: 24, edad: 0, fase: 0 });
+	colocar(e, 'sardo', e.x, BOLSO.y - 1);
 	const pasa = avanzar(e);
 	assert.equal(pasa.atrapados.length, 1);
 	assert.equal(e.gramos, 5000);
@@ -132,26 +134,28 @@ test('un queso en el bolso suma su peso en gramos', () => {
 
 test('algo sucio en el bolso mancha, cuesta una vida y da 1 s sin perder otra', () => {
 	const e = nuevoEstado({ semilla: 1 });
-	const sucia = () => ({ tipo: 'mugre', x0: e.x, x: e.x, y: BOLSO.y - 1, v: 200, r: 16, edad: 0, fase: 0 });
-	e.cosas.push(sucia());
+	const sucia = () => colocar(e, 'mugre', e.x, BOLSO.y - 1);
+	sucia();
 	const pasa = avanzar(e);
 	assert.equal(pasa.sucio?.tipo, 'mugre');
 	assert.equal(e.vidas.quedan, 2);
+	ubicar(e);
 	assert.ok(e.manchado > 0);
 	assert.equal(e.gramos, 0);
-	e.cosas.push(sucia());
+	sucia();
 	assert.equal(avanzar(e).sucio, null);
 	assert.equal(e.vidas.quedan, 2);
 	for (let i = 0; i < segundos(VIDAS.invulnerable); i++) avanzar(e);
-	e.cosas = [sucia()];
+	e.cosas = [];
+	sucia();
 	avanzar(e);
 	assert.equal(e.vidas.quedan, 1);
 });
 
 test('un queso que cae al piso se aplasta y no cuesta nada', () => {
 	const e = nuevoEstado({ semilla: 1 });
-	e.cosas.push({ tipo: 'mardelplata', x0: 20, x: 20, y: MUNDO.piso - 17, v: 200, r: 16, edad: 0, fase: 0 });
-	e.x = e.objetivo = BOLSO_MAX;
+	colocar(e, 'mardelplata', 20, MUNDO.piso - 18);
+	e.x = e.objetivo = bolsoMax(e);
 	const pasa = avanzar(e);
 	assert.equal(pasa.aplastados.length, 1);
 	assert.equal(e.vidas.quedan, 3);
@@ -167,7 +171,7 @@ test('sin vidas, termina', () => {
 test('Kiribiki va al dedo con velocidad máxima, sin teletransportarse', () => {
 	const e = nuevoEstado({ semilla: 1 });
 	controlar(e, 10_000.4);
-	assert.equal(e.objetivo, BOLSO_MAX);
+	assert.equal(e.objetivo, bolsoMax(e));
 	controlar(e, 300.6);
 	assert.equal(e.objetivo, 301);
 	let maxPaso = 0;
@@ -199,11 +203,12 @@ test('nivel nuevo cada 20 s si no atrapa nada', () => {
 test('nivel nuevo apenas junta 10 kg, aunque no hayan pasado 20 s, y la cuenta vuelve a cero', () => {
 	const e = nuevoEstado({ semilla: 3 });
 	for (let i = 0; i < 300; i++) avanzar(e);
-	e.cosas = [{ tipo: 'chocolate', x0: e.x, x: e.x, y: BOLSO.y - 1, v: 200, r: 17, edad: 0, fase: 0 }];
+	e.cosas = [];
+	colocar(e, 'chocolate', e.x, BOLSO.y - 1);
 	assert.equal(avanzar(e).nivel, true);
 	assert.equal(e.nivel, 1);
 	assert.equal(e.gramosNivel, 0);
-	assert.equal(e.pasosNivel, 0);
+	assert.equal(e.nivelDesde, e.pasos);
 	assert.ok(tiempo(e) < NIVEL.cadaSegundos);
 });
 
@@ -219,19 +224,24 @@ test('cada nivel cae más rápido, más seguido y más sucio, hasta un tope', ()
 	assert.equal(probDoble(999), NIVEL.probDoble.max);
 });
 
-test('el gruyere con chocolate prende el imán: atrae quesos cercanos, no la mugre', () => {
+test('el gruyere con chocolate prende el imán: entran los quesos que cruzan cerca, no la mugre', () => {
 	const e = nuevoEstado({ semilla: 1 });
-	e.cosas.push({ tipo: 'chocolate', x0: e.x, x: e.x, y: BOLSO.y - 1, v: 200, r: 17, edad: 0, fase: 0 });
+	colocar(e, 'chocolate', e.x, BOLSO.y - 1);
 	assert.equal(avanzar(e).iman, true);
+	ubicar(e);
 	assert.equal(e.iman, IMAN.duracion);
-	const queso = { tipo: 'mardelplata', x0: e.x + 100, x: e.x + 100, y: 200, v: 1, r: 16, edad: 0, fase: 0 };
-	const mugre = { tipo: 'mugre', x0: e.x - 100, x: e.x - 100, y: 200, v: 1, r: 16, edad: 0, fase: 0 };
-	e.cosas = [queso, mugre];
-	for (let i = 0; i < segundos(0.2); i++) avanzar(e);
-	assert.ok(queso.x < e.x + 100 - 30, `el queso no se movió: ${queso.x - e.x}`);
-	assert.equal(mugre.x, mugre.x0);
+	const cerca = BOLSO.ancho / 2 + 40;
+	assert.ok(cerca < IMAN.alcance);
+	colocar(e, 'mardelplata', e.x + cerca, BOLSO.y - 1);
+	colocar(e, 'mugre', e.x - cerca, BOLSO.y - 1);
+	const pasa = avanzar(e);
+	assert.equal(pasa.atrapados.length, 1);
+	assert.equal(pasa.sucio, null);
 	for (let i = 0; i < segundos(IMAN.duracion); i++) avanzar(e);
+	ubicar(e);
 	assert.equal(e.iman, 0);
+	colocar(e, 'mardelplata', e.x + cerca, BOLSO.y - 1);
+	assert.equal(avanzar(e).atrapados.length, 0);
 });
 
 test('la telaraña se hamaca sin pasarse y las migas se abren en el aire', () => {
@@ -240,12 +250,13 @@ test('la telaraña se hamaca sin pasarse y las migas se abren en el aire', () =>
 	const migas = soltadas.find((c) => c.tipo === 'migas');
 	assert.ok(tela && migas);
 	const e = nuevoEstado({ semilla: 1 });
-	const t = { ...tela, y: 100, edad: 0 };
-	const m = { ...migas, y: 100, edad: 0, r: SUCIOS.migas.radioInicial };
-	e.cosas = [t, m];
+	const t = colocar(e, 'telarana', tela.x0, 100, tela.v, tela.fase);
+	const m = colocar(e, 'migas', migas.x0, 100, migas.v);
+	assert.equal(m.r, SUCIOS.migas.radioInicial);
 	const xs = [];
 	for (let i = 0; i < segundos(SUCIOS.telarana.ciclo); i++) {
 		avanzar(e);
+		ubicar(e);
 		xs.push(t.x - t.x0);
 	}
 	assert.ok(Math.max(...xs) > SUCIOS.telarana.hamaca * 0.9 && Math.min(...xs) < -SUCIOS.telarana.hamaca * 0.9);
@@ -265,7 +276,7 @@ test('antes de soltar un sardo o un gruyere con chocolate, la máquina avisa', (
 	}
 	assert.ok(grandes > 0);
 	assert.ok(avisos - grandes === 0 || avisos - grandes === 1, `${avisos} avisos para ${grandes} grandes`);
-	assert.ok(e.maquina.x >= MAQUINA.min && e.maquina.x <= MAQUINA.max);
+	assert.ok(e.maquina.x >= MAQUINA.margen && e.maquina.x <= e.ancho - MAQUINA.margen);
 });
 
 // Por semilla se comparan los kilos; la duración, en promedio: el que junta más kilos sube de nivel antes y su
@@ -276,10 +287,12 @@ test('simulación: el jugador bueno junta mucho más queso y en promedio dura m�
 		const b = jugar(semilla, 600, bueno).e;
 		const m = jugar(semilla, 600, malo).e;
 		resultados.push({ semilla, bueno: [b.gramos, tiempo(b), b.nivel], malo: [m.gramos, tiempo(m), m.nivel] });
-		assert.ok(b.gramos > m.gramos * 3, JSON.stringify(resultados.at(-1)));
+		assert.ok(b.gramos > m.gramos, JSON.stringify(resultados.at(-1)));
 		assert.ok(tiempo(b) > 45, `semilla ${semilla}: el bueno duró ${tiempo(b).toFixed(1)} s`);
 		assert.ok(b.nivel >= 4, `semilla ${semilla}: el bueno llegó al nivel ${b.nivel}`);
 	}
+	const total = (i) => resultados.reduce((s, r) => s + r[i][0], 0);
+	assert.ok(total('bueno') > total('malo') * 5, JSON.stringify(resultados));
 	const promedio = (i) => resultados.reduce((s, r) => s + r[i][1], 0) / resultados.length;
 	assert.ok(promedio('bueno') > promedio('malo') * 1.3, JSON.stringify(resultados));
 	assert.ok(resultados.every((r) => r.malo[1] < 300), JSON.stringify(resultados));
@@ -295,4 +308,17 @@ test('los quesos del estante son los que la máquina suelta después, en orden',
 		for (const c of avanzar(e).soltadas) if (esQueso(c)) soltados.push(c.tipo);
 	}
 	assert.deepEqual(soltados.slice(0, anunciados.length), anunciados);
+});
+
+test('el ancho de la partida: entre el mínimo y el máximo, y lo que cae llega a los bordes', () => {
+	assert.equal(anchoValido(100), MUNDO.anchoMin);
+	assert.equal(anchoValido(5000), MUNDO.anchoMax);
+	assert.equal(anchoValido(480.4), 480);
+	for (const ancho of [MUNDO.anchoMin, MUNDO.anchoMax]) {
+		const { e, soltadas } = jugar(4, 200, malo, { inmortal: true, ancho });
+		assert.equal(e.ancho, ancho);
+		const xs = soltadas.map((c) => c.x0);
+		assert.ok(Math.min(...xs) < 60 && Math.max(...xs) > ancho - 60, `${ancho}: de ${Math.min(...xs)} a ${Math.max(...xs)}`);
+		assert.ok(xs.every((x) => x >= MAQUINA.margen && x <= ancho - MAQUINA.margen));
+	}
 });

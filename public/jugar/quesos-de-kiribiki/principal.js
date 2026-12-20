@@ -1,6 +1,7 @@
 // Los quesos de Kiribiki: une el modelo (reglas.js), el dibujo (dibujo.js) y la base común (../comun/).
 import { MUNDO, PASO, QUESOS } from './config.js';
-import { nuevoEstado, avanzar, controlar, kilos } from './reglas.js';
+import { nuevoEstado, avanzar, controlar, ubicar, anchoValido, kilos } from './reglas.js';
+import { ofrecerGuardado, mostrarTop, prepararPartida, tomarPartida } from './ranking.js';
 import { dibujar, textoDePeso, cargarDibujos, BOTON, ANCHO_FONDO, X0_FONDO } from './dibujo.js';
 import { crearVista } from '../comun/lienzo.js';
 import { crearBucle, alOcultar } from '../comun/bucle.js';
@@ -9,13 +10,14 @@ import { mostrar, llenarFin } from '../comun/pantallas.js';
 import { crearAlmacen } from '../comun/guardado.js';
 import { semillaNueva } from '../comun/azar.js';
 import { paleta } from '../comun/estetica.js';
-import { configurarSonido, activarAudio, alternarSilencio, estaSilenciado, tono, melodia, vibrar } from '../comun/sonido.js';
+import { configurarSonido, activarAudio, alternarSilencio, estaSilenciado, tono, melodia, vibrar, tocarMusica, pausarMusica, seguirMusica, pararMusica } from '../comun/sonido.js';
 
 const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
 const $ = (id) => document.getElementById(id);
 const lienzo = $('lienzo');
 const ctx = lienzo.getContext('2d', { alpha: false });
-const { vista, preparar, aMundo } = crearVista(lienzo, { alto: MUNDO.alto, anchoMin: MUNDO.anchoMin, anchoMax: MUNDO.anchoMax });
+// La vista se arma sobre el mundo de 360 (el dibujo está pensado así); una partida más ancha va centrada en él
+const { vista, preparar, aMundo } = crearVista(lienzo, { alto: MUNDO.alto, anchoMin: MUNDO.anchoMin, anchoMax: MUNDO.anchoMin });
 const { fuego, lila } = paleta();
 
 // El dedo (o el mouse apretado) en cualquier parte de la pantalla marca la x adonde ir: no hace falta tocar a
@@ -52,10 +54,12 @@ const sonidos = {
 	},
 };
 
-const nuevosEfectos = () => ({ manchas: [], textos: [], vapor: 0, destello: 0, temblor: 0, mira: 1, andar: 0, festeja: false, oscuro: 0, ojos: null, boton: false });
+const nuevosEfectos = () => ({ manchas: [], textos: [], vapor: 0, destello: 0, temblor: 0, mira: 1, andar: 0, oscuro: 0, ojos: null, boton: false });
 // estado: cargando → inicio → intro (ojitos en lo oscuro, solo la primera vez) → boton → luz → jugando → final → fin
-const juego = { estado: 'cargando', partida: null, t: 0, ef: nuevosEfectos(), aviso: null, haciaFin: 0, ultimaDir: 0, camara: 0, intro: { t: 0, desde: 0, pasos: 0 } };
+const juego = { estado: 'cargando', partida: null, abriendo: null, registro: null, antesDelRanking: null, t: 0, ef: nuevosEfectos(), aviso: null, haciaFin: 0, ultimaDir: 0, camara: 0, intro: { t: 0, desde: 0, pasos: 0 } };
 const INTRO = { caminata: 2.4, apagar: 0.5, paneo: 1.2, esperaPaneo: 0.5 };
+// Un tramo de 49 s del tema, cortado para que empalme con su principio (ver CLAUDE.md)
+const MUSICA = { archivo: 'musica/juego.mp3', volumen: 0.42 };
 
 function actualizarHud() {
 	const p = juego.partida;
@@ -85,6 +89,7 @@ function irAlInicio() {
 	$('record-inicio').textContent = kilos(almacen.leerRecord());
 	$('hud').hidden = true;
 	mostrar('p-inicio');
+	prepararPartida();
 }
 
 // La cámara mira el botón rojo, sin mostrar más allá del borde del dibujo
@@ -97,8 +102,12 @@ function camaraDelBoton() {
 
 // "Jugar": a oscuras frente al botón rojo. La primera vez, antes, los ojitos de Kiribiki cruzan el tambo
 function empezar() {
+	if (!['inicio', 'fin'].includes(juego.estado)) return;
 	activarAudio();
 	juego.partida = null;
+	// La semilla la da el servidor (para el ranking): se pide ya, mientras pasa la intro. Sin red, se juega igual
+	// con una propia y esa partida no se guarda
+	juego.abriendo = tomarPartida(4);
 	juego.ef = nuevosEfectos();
 	juego.ef.oscuro = 1;
 	juego.camara = camaraDelBoton();
@@ -132,12 +141,20 @@ function presionar() {
 	$('b-presiona').hidden = true;
 	sonidos.boton();
 	vibrar(60);
+	tocarMusica(MUSICA.archivo, MUSICA.volumen);
 	juego.ef.boton = false;
 	juego.ef.ojos = null;
 	juego.ef.temblor = 0.5;
-	juego.partida = nuevoEstado({ semilla: semillaNueva() });
 	juego.intro = { t: 0, desde: juego.camara, pasos: 0 };
 	juego.estado = 'luz';
+	const abriendo = juego.abriendo;
+	abriendo.then((abierta) => {
+		if (juego.abriendo !== abriendo || juego.estado !== 'luz') return;
+		// El ancho de la partida es lo que se ve de la pantalla (y queda fijo hasta el final)
+		const ancho = anchoValido(vista.cssAncho / vista.escala - 24);
+		juego.partida = nuevoEstado({ semilla: abierta?.semilla ?? semillaNueva(), ancho });
+		juego.registro = { partida: abierta?.partida ?? null, nivelInicial: 0, eventos: [['a', juego.partida.ancho]], prueba: DEBUG };
+	});
 }
 
 function arrancar() {
@@ -164,13 +181,14 @@ function intro(dt) {
 		const k = Math.min(1, Math.max(0, (it.t - INTRO.esperaPaneo) / INTRO.paneo));
 		const suave = k * k * (3 - 2 * k);
 		juego.camara = it.desde * (1 - suave);
-		if (k >= 1) arrancar();
+		if (k >= 1 && juego.partida) arrancar();
 	}
 }
 
 function pausar() {
 	if (juego.estado !== 'jugando') return;
 	juego.estado = 'pausa';
+	pausarMusica();
 	mostrar('p-pausa');
 	$('b-seguir').focus();
 }
@@ -178,32 +196,55 @@ function pausar() {
 function seguir() {
 	if (juego.estado !== 'pausa') return;
 	juego.estado = 'jugando';
+	seguirMusica();
 	dedo.cancelar();
 	mostrar(null);
 	bucle.reiniciarReloj();
 }
 
-// Sin vidas: primero se ve a Kiribiki sentado, triste (o festejando si es récord), y después el cartel
+// Sin vidas: primero se ve a Kiribiki sentado, triste, y después el cartel
 function terminar() {
-	const gramos = juego.partida.gramos;
-	const nuevoRecord = almacen.guardarRecord(gramos);
-	juego.ef.festeja = nuevoRecord && gramos > 0;
-	llenarFin($('p-fin'), { puntos: kilos(gramos), record: kilos(almacen.leerRecord()), nuevoRecord: juego.ef.festeja });
+	const p = juego.partida;
+	const gramos = p.gramos;
+	const nuevoRecord = almacen.guardarRecord(gramos) && gramos > 0;
+	juego.registro.eventos.push(['f', p.pasos]);
+	llenarFin($('p-fin'), { puntos: kilos(gramos), record: kilos(almacen.leerRecord()), nuevoRecord });
+	ofrecerGuardado($('fin-ranking'), { registro: juego.registro, puntaje: gramos, alVerRanking: abrirRanking });
+	prepararPartida();
 	juego.estado = 'final';
 	juego.haciaFin = 1.4;
 	$('aviso').hidden = true;
+	pararMusica();
 	sonidos.fin();
 }
 
+function abrirRanking(resaltar = null) {
+	if (juego.estado === 'ranking') return;
+	const pantalla = [...document.querySelectorAll('.pantalla')].find((el) => !el.hidden);
+	juego.antesDelRanking = { estado: juego.estado, pantalla: pantalla?.id ?? null, foco: document.activeElement };
+	juego.estado = 'ranking';
+	mostrar('p-ranking');
+	$('b-ranking-volver').focus();
+	mostrarTop({ tabla: $('ranking-tabla'), estado: $('ranking-estado') }, resaltar);
+}
+
+function cerrarRanking() {
+	if (juego.estado !== 'ranking') return;
+	const { estado, pantalla, foco } = juego.antesDelRanking;
+	juego.estado = estado;
+	mostrar(pantalla);
+	foco?.focus?.();
+}
+
 // Con el dedo, adonde está el dedo; con las flechas, hacia la pared, y al soltarlas, se queda donde está.
-// Así el objetivo cambia poco (el ranking anota solo los cambios).
+// El dedo está en el mundo de 360 y la partida, centrada en él.
 function objetivo(p) {
 	const apoyado = dedo.posicion();
-	if (apoyado) return apoyado.x;
+	if (apoyado) return apoyado.x - (MUNDO.ancho - p.ancho) / 2;
 	const dir = (DERECHA.some((c) => teclas.has(c)) ? 1 : 0) - (IZQUIERDA.some((c) => teclas.has(c)) ? 1 : 0);
 	const antes = juego.ultimaDir;
 	juego.ultimaDir = dir;
-	if (dir) return dir > 0 ? MUNDO.ancho : 0;
+	if (dir) return dir > 0 ? p.ancho : 0;
 	return antes ? p.x : p.objetivo;
 }
 
@@ -231,8 +272,11 @@ function paso(dt) {
 	const antes = p.x;
 	controlar(p, objetivo(p));
 	const pasa = avanzar(p);
+	if (pasa.cruce) juego.registro.eventos.push(['c', p.pasos, p.x]);
 	ef.andar += Math.abs(p.x - antes);
-	if (Math.abs(p.v) > 20) ef.mira = Math.sign(p.v);
+	// Mira hacia donde va el dedo apenas cambia de lado, sin esperar a frenar
+	const hacia = p.objetivo - p.x;
+	if (Math.abs(hacia) > 4) ef.mira = Math.sign(hacia);
 
 	for (const c of pasa.atrapados) {
 		ef.textos.push({ texto: textoDePeso(c.tipo), x: p.x, y: 470, vida: 1, color: c.tipo === 'chocolate' ? lila : fuego });
@@ -281,6 +325,7 @@ const bucle = crearBucle({
 		const ef = juego.ef;
 		// El temblor es solo del dibujo: no toca el modelo
 		if (ef.temblor > 0) ctx.translate((Math.random() - 0.5) * 10 * ef.temblor * 3, (Math.random() - 0.5) * 8 * ef.temblor * 3);
+		if (juego.partida) ubicar(juego.partida);
 		dibujar(ctx, juego.partida, ef, juego.t, juego.camara);
 		if (juego.estado === 'boton') ubicarCartel();
 	},
@@ -308,6 +353,10 @@ lienzo.addEventListener('pointerdown', (e) => {
 });
 
 addEventListener('keydown', (e) => {
+	if (juego.estado === 'ranking') {
+		if (e.code === 'Escape') cerrarRanking();
+		return;
+	}
 	if (e.code === 'Space' && !e.repeat && juego.estado === 'inicio') empezar();
 	else if (e.code === 'Space' && !e.repeat && juego.estado === 'intro') esperarBoton();
 	else if (e.code === 'KeyP' || e.code === 'Escape') juego.estado === 'pausa' ? seguir() : pausar();
@@ -318,6 +367,8 @@ addEventListener('keydown', (e) => {
 });
 
 $('b-jugar').addEventListener('click', empezar);
+$('b-ranking').addEventListener('click', () => abrirRanking());
+$('b-ranking-volver').addEventListener('click', cerrarRanking);
 $('b-presiona').addEventListener('click', presionar);
 $('b-otra-vez').addEventListener('click', empezar);
 $('b-seguir').addEventListener('click', seguir);
