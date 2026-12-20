@@ -7,7 +7,7 @@ import { crearBucle, alOcultar } from '../comun/bucle.js';
 import { mostrar, llenarFin } from '../comun/pantallas.js';
 import { crearAlmacen } from '../comun/guardado.js';
 import { semillaNueva } from '../comun/azar.js';
-import { configurarSonido, activarAudio, alternarSilencio, estaSilenciado, tono, melodia } from '../comun/sonido.js';
+import { configurarSonido, activarAudio, alternarSilencio, estaSilenciado, tono, melodia, tocarMusica, pausarMusica, seguirMusica, pararMusica } from '../comun/sonido.js';
 
 const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
 const $ = (id) => document.getElementById(id);
@@ -51,6 +51,8 @@ addEventListener('blur', soltarTodo);
 const almacen = crearAlmacen('gramonia-subir-al-arbol');
 const silencio = Boolean(almacen.leer().silencio);
 configurarSonido({ preferencias: { efectos: !silencio, musica: !silencio }, volumen: 0.5, alCambiar: ({ efectos }) => almacen.escribir({ silencio: !efectos }) });
+
+const MUSICA = { tema: new URL('./musica/juego.mp3', import.meta.url).href, volumen: 0.4 };
 
 const sonidos = {
 	salto: () => tono(330, 620, 0.1, 'sine', 0.05),
@@ -122,12 +124,14 @@ function empezar() {
 	$('aviso').hidden = true;
 	mostrar(null);
 	actualizarHud();
+	tocarMusica(MUSICA.tema, MUSICA.volumen);
 	bucle.reiniciarReloj();
 }
 
 function pausar() {
 	if (juego.estado !== 'jugando') return;
 	juego.estado = 'pausa';
+	pausarMusica();
 	mostrar('p-pausa');
 	$('b-seguir').focus();
 }
@@ -137,6 +141,7 @@ function seguir() {
 	juego.estado = 'jugando';
 	soltarTodo();
 	mostrar(null);
+	seguirMusica();
 	bucle.reiniciarReloj();
 }
 
@@ -152,6 +157,7 @@ function terminar() {
 	$('fin-metros').textContent = metros(p);
 	$('fin-plumas').textContent = p.plumas;
 	$('fin-tiempo').textContent = reloj(p.t);
+	pararMusica();
 	if (!p.ganado) sonidos.fin();
 	verJuego(false);
 	mostrar('p-fin');
