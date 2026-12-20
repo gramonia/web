@@ -1,2 +1,34 @@
 /* La base (pantallas, carteles, botones, HUD) es la común. Acá, solo lo propio de Los quesos de Kiribiki. */
 @import url("../comun/juego.css");
+
+/* Intro: el cartel que señala el botón rojo del dibujo (principal.js lo ubica arriba del botón) */
+.presiona {
+	position: absolute;
+	translate: -50% calc(-100% - 14px);
+	max-width: min(260px, 80vw);
+	padding: 10px 16px;
+	background: var(--tarjeta);
+	color: var(--fuego);
+	border: 3px solid var(--contorno);
+	border-radius: var(--borde-dibujo);
+	box-shadow: 0 5px 0 var(--contorno);
+	font-family: var(--letra-titulo);
+	font-size: 22px;
+	line-height: 1.1;
+	-webkit-text-stroke: 1px var(--contorno);
+	paint-order: stroke fill;
+	cursor: pointer;
+	animation: entra .35s cubic-bezier(.2, 1.6, .5, 1), latido 1.2s ease-in-out .4s infinite;
+}
+/* La flechita que apunta al botón */
+.presiona::after {
+	content: "";
+	position: absolute;
+	left: calc(50% + var(--flecha, 0px));
+	bottom: -14px;
+	translate: -50% 0;
+	border: 11px solid transparent;
+	border-top-color: var(--contorno);
+	border-bottom: 0;
+}
+.presiona:active { margin-top: 3px; box-shadow: 0 2px 0 var(--contorno); }

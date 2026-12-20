@@ -164,10 +164,10 @@
   {
     "nombre": "Los quesos de Kiribiki",
     "slug": "quesos-de-kiribiki",
-    "descripcion": "Kiribiki quiere juntar todos los quesos que caen del cielo. Atrapalos con la canasta, pero ojo con el barro y las hojas podridas: si agarrás mugre, el queso se ensucia y perdés una vida.",
-    "portada": "/img/juegos/proximamente.webp",
+    "descripcion": "Kiribiki se mete de noche en el tambo y aprieta un botón rojo: una máquina empieza a tirar quesos sin parar. Atrapalos con el bolso, pero ojo con la mugre, las migas y las telarañas: si agarrás algo sucio, el queso se ensucia y perdés una vida.",
+    "portada": "/img/juegos/quesos-de-kiribiki.webp",
     "tipo": "Atrapar",
-    "estado": "Próximamente",
+    "estado": "En desarrollo",
     "categoria": "atrapar",
     "tags": [
       "infinito",
@@ -181,7 +181,8 @@
     ],
     "plataformas": {
       "local": "/jugar/quesos-de-kiribiki/"
-    }
+    },
+    "requisitos": "Se juega en el navegador, mejor en el celular"
   },
   {
     "nombre": "El laberinto de las hormigas",

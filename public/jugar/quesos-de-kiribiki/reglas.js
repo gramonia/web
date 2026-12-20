@@ -47,7 +47,8 @@ export function nuevoEstado({ semilla }) {
 		v: 0,
 		objetivo: MUNDO.ancho / 2,
 		maquina: { x: MUNDO.ancho / 2, dir: 1 },
-		proxima: null, // { tipos: [...], falta } lo próximo que va a soltar la máquina (para que avise antes)
+		cola: [], // las próximas sueltas: { tipos, fase, lado }. La primera es `proxima`, con su `falta`
+		proxima: null,
 		cosas: [],
 		ids: 0,
 		gramos: 0,
@@ -60,7 +61,8 @@ export function nuevoEstado({ semilla }) {
 		vidas: nuevasVidas({ inicio: VIDAS.inicio, max: VIDAS.inicio }),
 		terminado: false,
 	};
-	planear(e, MAQUINA.espera);
+	while (e.cola.length < MAQUINA.cola) e.cola.push(planear(e));
+	siguiente(e, MAQUINA.espera);
 	return e;
 }
 
@@ -75,13 +77,22 @@ export function controlar(e, xObjetivo) {
 // La máquina hace un gesto antes de soltar algo grande
 export const avisando = (e) => e.proxima.falta <= MAQUINA.aviso && e.proxima.tipos.some((t) => ficha(t).grande);
 
-function planear(e, falta) {
+// Las sueltas se planean MAQUINA.cola por adelantado (con el nivel de ese momento), así el estante muestra lo que viene
+function planear(e) {
 	const { rng, nivel } = e;
 	let tipos;
 	if (rng() < probDoble(nivel)) tipos = [elegirPesado(rng, QUESOS), elegirPesado(rng, SUCIOS)];
 	else tipos = [rng() < probSucio(nivel) ? elegirPesado(rng, SUCIOS) : elegirPesado(rng, QUESOS)];
-	e.proxima = { tipos, falta, fase: rng(), lado: rng() < 0.5 ? -1 : 1, avisado: false };
+	return { tipos, fase: rng(), lado: rng() < 0.5 ? -1 : 1 };
 }
+
+// La primera de la cola pasa a ser la próxima, con su tiempo de espera
+function siguiente(e, falta) {
+	e.proxima = { ...e.cola[0], falta, avisado: false };
+}
+
+// Los quesos que vienen, en orden (para el estante)
+export const quesosQueVienen = (e) => e.cola.flatMap((p) => p.tipos.filter((t) => t in QUESOS));
 
 const hamaca = (c) => ficha(c.tipo).hamaca ?? 0;
 
@@ -212,7 +223,9 @@ export function avanzar(e) {
 		if (nuevas.every((n) => nuevas.every((o) => esJusta(n, o)) && e.cosas.every((c) => esJusta(n, c)))) {
 			e.cosas.push(...nuevas);
 			pasa.soltadas.push(...nuevas);
-			planear(e, cadaCuanto(e.nivel));
+			e.cola.shift();
+			e.cola.push(planear(e));
+			siguiente(e, cadaCuanto(e.nivel));
 			if (e.rng() < MAQUINA.probGiro) e.maquina.dir = -e.maquina.dir;
 		}
 	}

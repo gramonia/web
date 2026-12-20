@@ -1,37 +1,105 @@
-// Dibujo de Los quesos de Kiribiki en el canvas, en unidades del mundo (360 × 640). Provisorio, en código, hasta
-// tener los dibujos (temp/kiribiki/). Quesos amarillos y cálidos; lo sucio en grises y marrones apagados, para
-// distinguirlos de un vistazo.
+// Dibujo de Los quesos de Kiribiki en el canvas, en unidades del mundo (360 × 640). Los dibujos salen de
+// temp/kiribiki/ (scripts/sprites-kiribiki.mjs); la máquina, la mugre y los efectos se dibujan en código.
+// Las migas son las de Keimy (../comun/img/migas/), oscurecidas: lo sucio va en grises y marrones, para no
+// confundirlo con un queso.
 import { MUNDO, BOLSO, MAQUINA, QUESOS } from './config.js';
-import { esQueso, avisando, kilos } from './reglas.js';
+import { esQueso, avisando, kilos, quesosQueVienen } from './reglas.js';
 import { paleta, letra } from '../comun/estetica.js';
 
 const { contorno, oro, fuego, resaltado, arcoirisRojo } = paleta();
 const TAU = Math.PI * 2;
 
+// El fondo (el tambo, apaisado) ocupa el alto del mundo; el juego vertical ve el medio
+const FONDO = { anchoOriginal: 2688, altoOriginal: 1512 };
+export const ANCHO_FONDO = (MUNDO.alto * FONDO.anchoOriginal) / FONDO.altoOriginal;
+export const X0_FONDO = MUNDO.ancho / 2 - ANCHO_FONDO / 2;
+const enFondo = (px, py) => ({ x: X0_FONDO + (px / FONDO.anchoOriginal) * ANCHO_FONDO, y: (py / FONDO.altoOriginal) * MUNDO.alto });
+// El botón rojo de la izquierda (sobre el tanque) y el estante de arriba de todo, que en el dibujo está vacío
+export const BOTON = enFondo(293, 1080);
+const ESTANTE = { y: 181, lugares: [82, 140, 218, 276] };
+
+// Kiribiki: unidades del mundo por píxel del dibujo, dónde está la boca del bolso y dónde el cuerpo (en fracción)
+const KIRIBIKI = { escala: 0.45, boca: { x: 0.835, y: 0.45 }, cuerpoTriste: 0.48, tiemblaHasta: 1.1 };
+
 // Colores del dibujo (propios de este juego, no son tokens)
-const PARED = '#e7c48f';
-const TABLA = '#d4a868';
-const PISO = '#b5824c';
-const PISO_LINEA = '#9a6b3a';
-const VIGA = '#8a6a45';
-const NOCHE = '#2d2a5a';
 const QUESO = '#f7c843';
-const QUESO_CLARO = '#fde58e';
-const QUESO_SOMBRA = '#e0a526';
-const CORTEZA = '#e9852b';
-const CHOCOLATE = '#6b3a1f';
+const CHOCOLATE = '#5b2f17';
 const BARRO = '#6b4a2b';
 const BARRO_OSCURO = '#4e3520';
-const MIGA = '#a8977c';
-const TELA = '#ecebf0';
-const TELA_HILO = '#7d7885';
-const RATON = '#b8b2c4';
-const RATON_OSCURO = '#968fa6';
-const ROSA = '#f2a0b0';
-const ARPILLERA = '#d9b07a';
-const ARPILLERA_OSCURA = '#b98d55';
 const MAQUINA_CUERPO = '#c9633b';
 const MAQUINA_METAL = '#8f8a9c';
+
+const ARCHIVOS = ['fondo', 'kiribiki-queso', 'kiribiki-perdio', 'telarana', 'gruyere', 'sardo', 'mardelplata', 'roquefort'];
+const img = {};
+let migas = [];
+let chocolate = null;
+// Para pantallas más altas que el dibujo: el color de arriba (ladrillos) y el de abajo (piso)
+let bordes = { arriba: '#8a5a48', abajo: '#cfc6b8' };
+
+function cargar(src) {
+	return new Promise((listo, error) => {
+		const i = new Image();
+		i.onload = () => listo(i);
+		i.onerror = () => error(new Error(`No se pudo cargar ${src}`));
+		i.src = src;
+	});
+}
+
+function lienzoDe(i) {
+	const c = document.createElement('canvas');
+	c.width = i.naturalWidth;
+	c.height = i.naturalHeight;
+	const g = c.getContext('2d');
+	g.drawImage(i, 0, 0);
+	return [c, g];
+}
+
+// Las migas de Keimy son amarillas (de queso): acá se tiñen de gris marrón
+function oscurecer(i) {
+	const [c, g] = lienzoDe(i);
+	g.globalCompositeOperation = 'source-atop';
+	g.fillStyle = 'rgba(92, 78, 64, 0.72)';
+	g.fillRect(0, 0, c.width, c.height);
+	return c;
+}
+
+// El gruyere del cuento: el mismo gruyere, con cobertura de chocolate
+function conChocolate(i) {
+	const [c, g] = lienzoDe(i);
+	const { width: w, height: h } = c;
+	g.globalCompositeOperation = 'source-atop';
+	g.fillStyle = CHOCOLATE;
+	g.globalAlpha = 0.9;
+	g.beginPath();
+	g.moveTo(0, 0);
+	g.lineTo(w, 0);
+	g.lineTo(w, h * 0.42);
+	for (let k = 6; k > 0; k--) {
+		const x = ((k - 1) / 6) * w;
+		g.quadraticCurveTo(x + w / 12, h * (k % 2 ? 0.66 : 0.44), x, h * 0.44);
+	}
+	g.closePath();
+	g.fill();
+	return c;
+}
+
+export async function cargarDibujos() {
+	const lista = await Promise.all(ARCHIVOS.map((n) => cargar(`img/${n}.webp`)));
+	ARCHIVOS.forEach((n, k) => (img[n] = lista[k]));
+	migas = (await Promise.all(Array.from({ length: 8 }, (_, k) => cargar(`/jugar/comun/img/migas/miga_${k + 1}.webp`)))).map(oscurecer);
+	chocolate = conChocolate(img.gruyere);
+	bordes = { arriba: promedio(img.fondo, 0, 0.03), abajo: promedio(img.fondo, 0.97, 1) };
+}
+
+// El color promedio de una franja horizontal del dibujo (entre dos fracciones del alto)
+function promedio(i, desde, hasta) {
+	const c = document.createElement('canvas');
+	c.width = c.height = 1;
+	const g = c.getContext('2d');
+	g.drawImage(i, 0, i.naturalHeight * desde, i.naturalWidth, i.naturalHeight * (hasta - desde), 0, 0, 1, 1);
+	const [r, v, a] = g.getImageData(0, 0, 1, 1).data;
+	return `rgb(${r}, ${v}, ${a})`;
+}
 
 function trazo(ctx, relleno, dibujarCamino, ancho = 3) {
 	ctx.beginPath();
@@ -66,71 +134,22 @@ function estrella(ctx, x, y, r, color) {
 
 // —— El tambo ——
 
-function fondo(ctx, t) {
-	const X0 = -MUNDO.ancho * 3;
-	const ANCHO = MUNDO.ancho * 7;
-	ctx.fillStyle = PARED;
-	ctx.fillRect(X0, -MUNDO.alto, ANCHO, MUNDO.alto * 2 + MUNDO.piso);
-	ctx.strokeStyle = TABLA;
-	ctx.lineWidth = 2;
-	ctx.beginPath();
-	for (let x = X0; x < X0 + ANCHO; x += 40) {
-		ctx.moveTo(x, -MUNDO.alto);
-		ctx.lineTo(x, MUNDO.piso);
-	}
-	ctx.stroke();
+function fondo(ctx) {
+	// Si la pantalla es más alta que el dibujo, arriba y abajo siguen con su color
+	ctx.fillStyle = bordes.arriba;
+	ctx.fillRect(X0_FONDO, -MUNDO.alto, ANCHO_FONDO, MUNDO.alto + 1);
+	ctx.fillStyle = bordes.abajo;
+	ctx.fillRect(X0_FONDO, MUNDO.alto - 1, ANCHO_FONDO, MUNDO.alto);
+	ctx.drawImage(img.fondo, X0_FONDO, 0, ANCHO_FONDO, MUNDO.alto);
+	// Un velo claro: el tambo está lleno de quesos pintados y lo que cae tiene que resaltar
+	ctx.fillStyle = 'rgba(255, 250, 240, 0.3)';
+	ctx.fillRect(X0_FONDO, -MUNDO.alto, ANCHO_FONDO, MUNDO.alto * 3);
+}
 
-	// Ventana con la noche
-	trazo(ctx, NOCHE, () => ctx.roundRect(28, 170, 74, 84, 10));
-	circulo(ctx, 76, 196, 11, resaltado);
-	circulo(ctx, 82, 192, 9, NOCHE);
-	for (const [x, y] of [[44, 190], [56, 232], [88, 236]]) estrella(ctx, x, y, 4 + Math.sin(t * 2 + x) * 1, resaltado);
-	ctx.strokeStyle = contorno;
-	ctx.lineWidth = 3;
-	ctx.beginPath();
-	ctx.moveTo(65, 170);
-	ctx.lineTo(65, 254);
-	ctx.moveTo(28, 212);
-	ctx.lineTo(102, 212);
-	ctx.stroke();
-
-	// Estante con tarros de leche (grises y apagados: nada amarillo de fondo, para no confundir con un queso)
-	ctx.globalAlpha = 0.5;
-	trazo(ctx, VIGA, () => ctx.rect(236, 404, 110, 8), 2);
-	for (const x of [258, 291, 324]) {
-		trazo(ctx, MAQUINA_METAL, () => {
-			ctx.moveTo(x - 6, 372);
-			ctx.lineTo(x + 6, 372);
-			ctx.lineTo(x + 12, 382);
-			ctx.lineTo(x + 12, 404);
-			ctx.lineTo(x - 12, 404);
-			ctx.lineTo(x - 12, 382);
-			ctx.closePath();
-		}, 2);
-	}
-	ctx.globalAlpha = 1;
-
-	// El piso
-	ctx.fillStyle = PISO;
-	ctx.fillRect(X0, MUNDO.piso, ANCHO, MUNDO.alto);
-	ctx.strokeStyle = PISO_LINEA;
-	ctx.lineWidth = 2;
-	ctx.beginPath();
-	for (let y = MUNDO.piso + 14; y < MUNDO.alto * 2; y += 16) {
-		ctx.moveTo(X0, y);
-		ctx.lineTo(X0 + ANCHO, y);
-	}
-	ctx.stroke();
-	ctx.strokeStyle = contorno;
-	ctx.lineWidth = 3;
-	ctx.beginPath();
-	ctx.moveTo(X0, MUNDO.piso);
-	ctx.lineTo(X0 + ANCHO, MUNDO.piso);
-	ctx.stroke();
-
-	// El riel de la máquina
-	const yRiel = MAQUINA.y - 46;
-	trazo(ctx, VIGA, () => ctx.rect(X0, yRiel - 6, ANCHO, 12));
+// Lo que va a caer espera en el estante de arriba
+function estante(ctx, e) {
+	const vienen = quesosQueVienen(e).slice(0, ESTANTE.lugares.length);
+	vienen.forEach((tipo, k) => queso(ctx, tipo, ESTANTE.lugares[k], ESTANTE.y, 0.8, true));
 }
 
 function manchas(ctx, lista) {
@@ -144,7 +163,7 @@ function manchas(ctx, lista) {
 	ctx.globalAlpha = 1;
 }
 
-// —— La máquina ——
+// —— La máquina, colgada de la viga ——
 
 function maquina(ctx, e, ef, t) {
 	const aviso = e && !e.terminado && avisando(e);
@@ -153,7 +172,6 @@ function maquina(ctx, e, ef, t) {
 	const y = MAQUINA.y;
 	const anda = e && !e.terminado;
 
-	// Ruedas sobre el riel
 	for (const dx of [-24, 24]) {
 		trazo(ctx, MAQUINA_METAL, () => ctx.arc(x + dx, y - 46, 8, 0, TAU), 2.5);
 		const giro = anda ? e.maquina.x / 8 : 0;
@@ -163,7 +181,7 @@ function maquina(ctx, e, ef, t) {
 		ctx.stroke();
 	}
 
-	// Vapor al subir de nivel: sale por los costados (arriba lo taparía el HUD)
+	// Vapor al subir de nivel, por los costados
 	for (let i = 0; i < 3 && ef.vapor > 0; i++) {
 		const sale = (1.2 - ef.vapor) * 60 + i * 14;
 		ctx.globalAlpha = Math.min(1, ef.vapor) * 0.85;
@@ -173,7 +191,6 @@ function maquina(ctx, e, ef, t) {
 	}
 	ctx.globalAlpha = 1;
 
-	// Cuerpo, ventanita con quesos adentro y la boca
 	trazo(ctx, MAQUINA_METAL, () => {
 		ctx.moveTo(x - 18, y - 12);
 		ctx.lineTo(x + 18, y - 12);
@@ -192,63 +209,17 @@ function maquina(ctx, e, ef, t) {
 
 // —— Lo que cae ——
 
-function agujeros(ctx, x, y, r, lista) {
-	ctx.fillStyle = QUESO_SOMBRA;
-	for (const [dx, dy, rr] of lista) {
-		ctx.beginPath();
-		ctx.arc(x + dx * r, y + dy * r, rr * r, 0, TAU);
-		ctx.fill();
+// Un queso centrado en (x, y), o con la base en y (`apoyado`, en el estante)
+function queso(ctx, tipo, x, y, escala = 1, apoyado = false, t = 0) {
+	const dibujo = tipo === 'chocolate' ? chocolate : img[tipo];
+	const ancho = QUESOS[tipo].radio * 2.6 * escala;
+	const alto = (ancho * dibujo.height) / dibujo.width;
+	ctx.drawImage(dibujo, x - ancho / 2, apoyado ? y - alto : y - alto / 2, ancho, alto);
+	if (tipo === 'chocolate' && !apoyado) {
+		const brillo = 1 + Math.sin(t * 9) * 0.3;
+		estrella(ctx, x + ancho * 0.55, y - alto * 0.6, 7 * brillo, oro);
+		estrella(ctx, x - ancho * 0.6, y + alto * 0.4, 5 / brillo, resaltado);
 	}
-}
-
-function porcion(ctx, x, y, r) {
-	trazo(ctx, QUESO, () => {
-		ctx.moveTo(x - r, y + r * 0.6);
-		ctx.lineTo(x + r, y + r * 0.6);
-		ctx.lineTo(x + r * 0.7, y - r * 0.8);
-		ctx.closePath();
-	}, 2.5);
-	agujeros(ctx, x, y, r, [[-0.2, 0.25, 0.16], [0.45, 0.1, 0.13]]);
-}
-
-// Rueda vista de costado: banda y la cara de arriba más clara
-function rueda(ctx, x, y, r, banda, cara) {
-	trazo(ctx, banda, () => {
-		ctx.moveTo(x - r, y - r * 0.2);
-		ctx.lineTo(x - r, y + r * 0.3);
-		ctx.ellipse(x, y + r * 0.3, r, r * 0.4, 0, Math.PI, 0, true);
-		ctx.lineTo(x + r, y - r * 0.2);
-	});
-	trazo(ctx, cara, () => ctx.ellipse(x, y - r * 0.2, r, r * 0.42, 0, 0, TAU));
-}
-
-function gruyere(ctx, x, y, r, conChocolate, t) {
-	trazo(ctx, QUESO_CLARO, () => ctx.roundRect(x - r, y - r * 0.75, r * 2, r * 1.5, 5));
-	agujeros(ctx, x, y, r, [[-0.5, -0.2, 0.2], [0.3, 0.3, 0.24], [0.55, -0.35, 0.14], [-0.35, 0.45, 0.13]]);
-	if (!conChocolate) return;
-	trazo(ctx, CHOCOLATE, () => {
-		ctx.moveTo(x - r, y - r * 0.2);
-		ctx.lineTo(x - r, y - r * 0.5);
-		ctx.quadraticCurveTo(x - r, y - r * 0.75, x - r * 0.7, y - r * 0.75);
-		ctx.lineTo(x + r * 0.7, y - r * 0.75);
-		ctx.quadraticCurveTo(x + r, y - r * 0.75, x + r, y - r * 0.5);
-		ctx.lineTo(x + r, y - r * 0.1);
-		ctx.quadraticCurveTo(x + r * 0.75, y + r * 0.25, x + r * 0.55, y - r * 0.15);
-		ctx.quadraticCurveTo(x + r * 0.2, y + r * 0.1, x - r * 0.1, y - r * 0.2);
-		ctx.quadraticCurveTo(x - r * 0.5, y + r * 0.3, x - r, y - r * 0.2);
-	}, 2.5);
-	const brillo = 1 + Math.sin(t * 9) * 0.3;
-	estrella(ctx, x + r * 1.2, y - r, 7 * brillo, oro);
-	estrella(ctx, x - r * 1.3, y + r * 0.6, 5 / brillo, resaltado);
-}
-
-function quesoDe(ctx, tipo, x, y, r, t) {
-	if (tipo === 'porcion') porcion(ctx, x, y, r);
-	else if (tipo === 'redondo') rueda(ctx, x, y, r, QUESO_SOMBRA, QUESO);
-	else if (tipo === 'horma') {
-		rueda(ctx, x, y, r, CORTEZA, QUESO);
-		trazo(ctx, '#fff7e3', () => ctx.ellipse(x, y - r * 0.2, r * 0.35, r * 0.15, 0, 0, TAU), 2);
-	} else gruyere(ctx, x, y, r, tipo === 'chocolate', t);
 }
 
 function mugre(ctx, x, y, r) {
@@ -261,184 +232,104 @@ function mugre(ctx, x, y, r) {
 	}, 2.5);
 	circulo(ctx, x - r * 0.3, y - r * 0.1, r * 0.22, BARRO_OSCURO);
 	circulo(ctx, x + r * 0.35, y + r * 0.25, r * 0.16, BARRO_OSCURO);
-	// La gota que chorrea
 	trazo(ctx, BARRO, () => ctx.ellipse(x + r * 0.2, y + r * 1.05, r * 0.16, r * 0.25, 0, 0, TAU), 2);
 }
 
-function migas(ctx, c) {
+// Un puñado de migas que se abre en el aire
+function punado(ctx, c) {
 	for (let i = 0; i < 8; i++) {
 		const a = (i / 8) * TAU + c.fase * TAU;
-		const d = c.r * (i % 2 ? 0.85 : 0.5);
-		trazo(ctx, MIGA, () => ctx.arc(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d * 0.7, 3.5 + (i % 3), 0, TAU), 2);
+		const d = c.r * (i % 2 ? 0.85 : 0.45);
+		const lado = 10 + ((i * 7) % 4);
+		ctx.save();
+		ctx.translate(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d * 0.7);
+		ctx.rotate(a + c.edad * 2);
+		ctx.drawImage(migas[i], -lado / 2, -lado / 2, lado, lado);
+		ctx.restore();
 	}
 }
 
+// La telaraña es de hilos finos: se dibuja dos veces sobre una sombra gris, para que se vea al caer
 function telarana(ctx, x, y, r) {
-	ctx.globalAlpha = 0.85;
-	ctx.fillStyle = TELA;
+	const lado = r * 3.2;
+	ctx.fillStyle = 'rgba(80, 76, 92, 0.28)';
 	ctx.beginPath();
-	for (let i = 0; i < 8; i++) ctx.lineTo(x + Math.cos((i / 8) * TAU) * r, y + Math.sin((i / 8) * TAU) * r);
-	ctx.closePath();
+	ctx.arc(x, y, lado * 0.4, 0, TAU);
 	ctx.fill();
-	ctx.globalAlpha = 1;
-	ctx.strokeStyle = TELA_HILO;
-	ctx.lineWidth = 1.6;
-	ctx.beginPath();
-	for (let i = 0; i < 8; i++) {
-		ctx.moveTo(x, y);
-		ctx.lineTo(x + Math.cos((i / 8) * TAU) * r, y + Math.sin((i / 8) * TAU) * r);
-	}
-	for (const k of [0.4, 0.75, 1]) {
-		for (let i = 0; i <= 8; i++) ctx.lineTo(x + Math.cos((i / 8) * TAU) * r * k, y + Math.sin((i / 8) * TAU) * r * k);
-		ctx.moveTo(x + r * (k + 0.35), y);
-	}
-	ctx.stroke();
+	ctx.drawImage(img.telarana, x - lado / 2, y - lado / 2, lado, lado);
+	ctx.drawImage(img.telarana, x - lado / 2, y - lado / 2, lado, lado);
 	// La arañita
-	circulo(ctx, x, y, 4.5, contorno);
-	circulo(ctx, x - 1.5, y - 1, 1.2, '#ffffff');
-	circulo(ctx, x + 1.5, y - 1, 1.2, '#ffffff');
+	circulo(ctx, x, y, 4, contorno);
+	circulo(ctx, x - 1.4, y - 1, 1.1, '#ffffff');
+	circulo(ctx, x + 1.4, y - 1, 1.1, '#ffffff');
 }
 
 function cosa(ctx, c, t) {
-	if (esQueso(c)) quesoDe(ctx, c.tipo, c.x, c.y, c.r, t);
+	if (esQueso(c)) queso(ctx, c.tipo, c.x, c.y, 1, false, t);
 	else if (c.tipo === 'mugre') mugre(ctx, c.x, c.y, c.r);
-	else if (c.tipo === 'migas') migas(ctx, c);
+	else if (c.tipo === 'migas') punado(ctx, c);
 	else telarana(ctx, c.x, c.y, c.r);
 }
 
 // —— Kiribiki ——
 
-function bolso(ctx, x, y, e, iman, t) {
-	// Lo que asoma: el bolso nunca se llena, pero se ve que tiene queso
-	if (e.gramos > 0) {
-		trazo(ctx, QUESO, () => ctx.ellipse(x - 8, y - 2, 13, 8, 0, Math.PI, 0), 2);
-		if (e.gramos >= 5000) trazo(ctx, QUESO_CLARO, () => ctx.ellipse(x + 12, y - 1, 10, 7, 0, Math.PI, 0), 2);
-	}
-	trazo(ctx, ARPILLERA, () => {
-		ctx.moveTo(x - BOLSO.ancho / 2, y);
-		ctx.bezierCurveTo(x - BOLSO.ancho / 2 - 4, y + 20, x - 20, y + 32, x, y + 32);
-		ctx.bezierCurveTo(x + 20, y + 32, x + BOLSO.ancho / 2 + 4, y + 20, x + BOLSO.ancho / 2, y);
-	});
-	trazo(ctx, ARPILLERA_OSCURA, () => ctx.ellipse(x, y, BOLSO.ancho / 2, 7, 0, 0, TAU));
-	if (e.manchado > 0) {
-		circulo(ctx, x - 14, y + 15, 7, BARRO);
-		circulo(ctx, x + 9, y + 22, 6, BARRO);
-		circulo(ctx, x + 19, y + 11, 4, BARRO_OSCURO);
-	}
-	if (iman > 0) {
-		ctx.globalAlpha = Math.min(1, iman) * (0.5 + Math.sin(t * 12) * 0.2);
-		ctx.strokeStyle = oro;
-		ctx.lineWidth = 4;
-		for (const k of [1, 1.4]) {
-			ctx.beginPath();
-			ctx.ellipse(x, y, (BOLSO.ancho / 2) * k + 6, 14 * k, 0, Math.PI, 0);
-			ctx.stroke();
-		}
-		ctx.globalAlpha = 1;
-	}
-}
-
-function cabeza(ctx, x, y, f, cara) {
-	trazo(ctx, RATON, () => ctx.arc(x - f * 4, y - 12, 10, 0, TAU), 2.5); // oreja
-	circulo(ctx, x - f * 4, y - 12, 5, ROSA);
-	trazo(ctx, RATON, () => {
-		ctx.ellipse(x, y, 13, 12, 0, 0, TAU);
-		ctx.moveTo(x + f * 10, y - 6);
-		ctx.quadraticCurveTo(x + f * 26, y + 2, x + f * 10, y + 8);
-	}, 2.5);
-	circulo(ctx, x + f * 24, y + 1, 3.5, ROSA);
-	ctx.strokeStyle = contorno;
-	ctx.lineWidth = 1.5;
-	ctx.beginPath();
-	ctx.moveTo(x + f * 20, y + 4);
-	ctx.lineTo(x + f * 32, y + 1);
-	ctx.moveTo(x + f * 20, y + 6);
-	ctx.lineTo(x + f * 31, y + 8);
-	ctx.stroke();
-	ctx.lineWidth = 2.5;
-	const ox = x + f * 8;
-	if (cara === 'asco') {
-		ctx.beginPath();
-		ctx.moveTo(ox - 3, y - 6);
-		ctx.lineTo(ox + 2, y - 3);
-		ctx.lineTo(ox - 3, y);
-		ctx.stroke();
-		trazo(ctx, ROSA, () => ctx.ellipse(x + f * 14, y + 9, 3, 4, 0, 0, TAU), 1.5);
-	} else if (cara === 'triste') {
-		circulo(ctx, ox, y - 2, 2.5, contorno);
-		trazo(ctx, '#bfe6ff', () => ctx.ellipse(ox + f * 1, y + 6, 2, 3.5, 0, 0, TAU), 1.5);
-	} else if (cara === 'feliz') {
-		ctx.beginPath();
-		ctx.arc(ox, y - 1, 3.5, Math.PI * 1.1, Math.PI * 1.9);
-		ctx.stroke();
-	} else {
-		circulo(ctx, ox, y - 3, 3, contorno);
-		circulo(ctx, ox + 1, y - 4, 1, '#ffffff');
-	}
+// El dibujo mira a la derecha; para la izquierda se espeja alrededor de `x`
+function espejado(ctx, x, f, dibujar) {
+	ctx.save();
+	ctx.translate(x, 0);
+	ctx.scale(f, 1);
+	dibujar();
+	ctx.restore();
 }
 
 function kiribiki(ctx, e, ef, t) {
-	const x = e.x;
 	const f = ef.mira;
-	const piso = MUNDO.piso;
 	if (e.invulnerable > 0 && !e.terminado && Math.floor(t * 14) % 2) ctx.globalAlpha = 0.45;
 
 	if (e.terminado && !ef.festeja) {
-		// Sentado, triste, con el bolso tirado al lado
-		ctx.save();
-		ctx.translate(x + f * 60, piso - 18);
-		ctx.rotate(-f * Math.PI / 2);
-		ctx.scale(0.6, 0.6);
-		bolso(ctx, 0, -16, e, 0, t);
-		ctx.restore();
-		trazo(ctx, RATON, () => ctx.ellipse(x, piso - 14, 20, 14, 0, 0, TAU));
-		trazo(ctx, RATON_OSCURO, () => ctx.ellipse(x + f * 12, piso - 3, 9, 4, 0, 0, TAU), 2);
-		cabeza(ctx, x + f * 6, piso - 34, f, 'triste');
+		const d = img['kiribiki-perdio'];
+		const ancho = d.naturalWidth * KIRIBIKI.escala;
+		const alto = d.naturalHeight * KIRIBIKI.escala;
+		espejado(ctx, e.x, f, () => ctx.drawImage(d, -ancho * KIRIBIKI.cuerpoTriste, MUNDO.piso + 2 - alto, ancho, alto));
 		ctx.globalAlpha = 1;
 		return;
 	}
 
-	const salto = ef.festeja ? Math.abs(Math.sin(t * 7)) * 18 : 0;
-	const andar = ef.andar;
-	const yb = piso - salto;
-	// Cola
-	ctx.strokeStyle = contorno;
-	ctx.lineWidth = 5;
-	ctx.beginPath();
-	ctx.moveTo(x - f * 14, yb - 12);
-	ctx.quadraticCurveTo(x - f * 40, yb - 8, x - f * 34, yb - 32 + Math.sin(t * 5) * 3);
-	ctx.stroke();
-	ctx.strokeStyle = ROSA;
-	ctx.lineWidth = 2.5;
-	ctx.stroke();
-	// Patas
-	for (const k of [-1, 1]) {
-		const paso = Math.sin(andar / 7 + (k > 0 ? Math.PI : 0)) * 5;
-		trazo(ctx, RATON_OSCURO, () => ctx.ellipse(x + k * 7 + paso, yb - 3, 7, 4, 0, 0, TAU), 2);
-	}
-	// Cuerpo
-	const balanceo = Math.abs(Math.sin(andar / 7)) * 2;
-	trazo(ctx, RATON, () => ctx.ellipse(x, yb - 22 - balanceo, 15, 17, 0, 0, TAU));
-	// Brazos levantados sosteniendo el bolso
-	const yBolso = BOLSO.y - salto;
-	for (const k of [-1, 1]) {
-		ctx.strokeStyle = contorno;
-		ctx.lineWidth = 7;
-		ctx.beginPath();
-		ctx.moveTo(x + k * 10, yb - 30 - balanceo);
-		ctx.lineTo(x + k * 27, yBolso + 20);
-		ctx.stroke();
-		ctx.strokeStyle = RATON;
-		ctx.lineWidth = 3.5;
-		ctx.stroke();
-	}
-	cabeza(ctx, x + f * 4, yb - 52 - balanceo, f, ef.festeja ? 'feliz' : e.manchado > 0 ? 'asco' : 'normal');
-	bolso(ctx, x, yBolso, e, e.iman, t);
-	if (ef.festeja) {
-		estrella(ctx, x - 40, yBolso - 20 + Math.sin(t * 6) * 6, 9, oro);
-		estrella(ctx, x + 44, yBolso - 6 + Math.cos(t * 5) * 6, 7, fuego);
-	}
+	const d = img['kiribiki-queso'];
+	const ancho = d.naturalWidth * KIRIBIKI.escala;
+	const alto = d.naturalHeight * KIRIBIKI.escala;
+	// Un solo dibujo: al caminar se hamaca un poco; al festejar, salta; con asco, se sacude
+	const salto = ef.festeja ? Math.abs(Math.sin(t * 7)) * 18 : Math.abs(Math.sin(ef.andar / 9)) * 4;
+	const giro = ef.festeja ? 0 : Math.sin(ef.andar / 9) * 0.03;
+	const sacude = e.manchado > KIRIBIKI.tiemblaHasta ? Math.sin(t * 60) * 2 : 0;
+	const arriba = BOLSO.y - alto * KIRIBIKI.boca.y - salto;
+	espejado(ctx, e.x + sacude, f, () => {
+		ctx.rotate(giro);
+		ctx.drawImage(d, -ancho * KIRIBIKI.boca.x, arriba, ancho, alto);
+	});
 	ctx.globalAlpha = 1;
+	if (e.manchado > 0) {
+		ctx.globalAlpha = Math.min(1, e.manchado * 2);
+		circulo(ctx, e.x - 8, BOLSO.y + 14 - salto, 6, BARRO);
+		circulo(ctx, e.x + 7, BOLSO.y + 22 - salto, 5, BARRO);
+		circulo(ctx, e.x + 12, BOLSO.y + 9 - salto, 3.5, BARRO_OSCURO);
+		ctx.globalAlpha = 1;
+	}
+	if (e.iman > 0) {
+		ctx.globalAlpha = Math.min(1, e.iman) * (0.5 + Math.sin(t * 12) * 0.2);
+		ctx.strokeStyle = oro;
+		ctx.lineWidth = 4;
+		for (const k of [1, 1.5]) {
+			ctx.beginPath();
+			ctx.ellipse(e.x, BOLSO.y - salto, (BOLSO.ancho / 2) * k + 6, 12 * k, 0, Math.PI, 0);
+			ctx.stroke();
+		}
+		ctx.globalAlpha = 1;
+	}
+	if (ef.festeja) {
+		estrella(ctx, e.x - 50, BOLSO.y - 40 + Math.sin(t * 6) * 6, 9, oro);
+		estrella(ctx, e.x + 40, BOLSO.y - 20 + Math.cos(t * 5) * 6, 7, fuego);
+	}
 }
 
 function textos(ctx, lista) {
@@ -457,27 +348,57 @@ function textos(ctx, lista) {
 	ctx.globalAlpha = 1;
 }
 
-// El texto que flota al atrapar un queso
-export const textoDePeso = (tipo) => {
-	const g = QUESOS[tipo].gramos;
-	return g < 1000 ? `+${g} g` : `+${kilos(g).replace(',0', '')} kg`;
-};
+// —— La intro: el tambo a oscuras ——
 
-// `ef`: lo que es solo del dibujo (manchas, textos, vapor, destello, hacia dónde mira, festejo)
-export function dibujar(ctx, e, ef, t) {
-	fondo(ctx, t);
+function oscuridad(ctx, ef, t) {
+	if (ef.oscuro <= 0) return;
+	ctx.fillStyle = `rgba(12, 10, 24, ${ef.oscuro * 0.9})`;
+	ctx.fillRect(X0_FONDO - MUNDO.ancho, -MUNDO.alto, ANCHO_FONDO + MUNDO.ancho * 2, MUNDO.alto * 3);
+	if (ef.ojos) {
+		const parpadeo = Math.floor(t * 2.3) % 7 === 0 ? 0.2 : 1;
+		for (const dx of [-7, 7]) {
+			ctx.fillStyle = '#ffffff';
+			ctx.beginPath();
+			ctx.ellipse(ef.ojos.x + dx, ef.ojos.y, 4, 5.5 * parpadeo, 0, 0, TAU);
+			ctx.fill();
+			circulo(ctx, ef.ojos.x + dx + 1.5, ef.ojos.y, 2, contorno);
+		}
+	}
+	// El botón rojo brilla en la oscuridad
+	if (ef.boton) {
+		const pulso = 1 + Math.sin(t * 5) * 0.15;
+		const g = ctx.createRadialGradient(BOTON.x, BOTON.y, 2, BOTON.x, BOTON.y, 34 * pulso);
+		g.addColorStop(0, 'rgba(255, 90, 60, 0.95)');
+		g.addColorStop(0.35, 'rgba(229, 56, 59, 0.55)');
+		g.addColorStop(1, 'rgba(229, 56, 59, 0)');
+		ctx.fillStyle = g;
+		ctx.beginPath();
+		ctx.arc(BOTON.x, BOTON.y, 34 * pulso, 0, TAU);
+		ctx.fill();
+	}
+}
+
+// El texto que flota al atrapar un queso
+export const textoDePeso = (tipo) => `+${kilos(QUESOS[tipo].gramos).replace(',0', '')} kg`;
+
+// `ef`: lo que es solo del dibujo (manchas, textos, vapor, destello, oscuridad, ojitos, hacia dónde mira, festejo).
+// `camara`: cuánto se corre la vista en x (la intro mira el botón rojo y después va hasta los estantes).
+export function dibujar(ctx, e, ef, t, camara = 0) {
+	ctx.translate(-camara, 0);
+	fondo(ctx);
 	manchas(ctx, ef.manchas);
+	if (e) estante(ctx, e);
 	maquina(ctx, e, ef, t);
 	if (e) {
-		ctx.lineJoin = 'round';
 		for (const c of e.cosas) cosa(ctx, c, t);
 		kiribiki(ctx, e, ef, t);
 	}
 	textos(ctx, ef.textos);
+	oscuridad(ctx, ef, t);
 	if (ef.destello > 0) {
 		ctx.globalAlpha = ef.destello * 0.9;
 		ctx.fillStyle = BARRO;
-		ctx.fillRect(-MUNDO.ancho * 3, -MUNDO.alto, MUNDO.ancho * 7, MUNDO.alto * 3);
+		ctx.fillRect(X0_FONDO, -MUNDO.alto, ANCHO_FONDO, MUNDO.alto * 3);
 		ctx.globalAlpha = 1;
 	}
 }

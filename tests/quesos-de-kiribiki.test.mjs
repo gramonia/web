@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-	nuevoEstado, avanzar, controlar, esQueso, esSucio, esJusta, avisando, kilos, tiempo,
+	nuevoEstado, avanzar, controlar, esQueso, esSucio, esJusta, avisando, kilos, tiempo, quesosQueVienen,
 	velocidadCaida, cadaCuanto, probSucio, probDoble, BOLSO_MIN, BOLSO_MAX,
 } from '../public/jugar/quesos-de-kiribiki/reglas.js';
 import { PASO, MUNDO, BOLSO, KIRIBIKI, QUESOS, SUCIOS, NIVEL, IMAN, VIDAS, MAQUINA, JUSTICIA } from '../public/jugar/quesos-de-kiribiki/config.js';
@@ -71,12 +71,12 @@ test('con la misma semilla y los mismos movimientos sale la misma partida', () =
 	assert.notDeepEqual(a.soltadas.map((c) => c.tipo), c.soltadas.map((c) => c.tipo));
 });
 
-test('los quesos salen con su frecuencia: la porción es la más común y el de chocolate el más raro', () => {
+test('los quesos salen con su frecuencia: el roquefort es el más común y el de chocolate el más raro', () => {
 	const cuenta = {};
 	for (const semilla of [1, 2, 3, 4]) {
 		for (const c of jugar(semilla, 400, malo, { inmortal: true }).soltadas) cuenta[c.tipo] = (cuenta[c.tipo] ?? 0) + 1;
 	}
-	const orden = ['porcion', 'redondo', 'gruyere', 'horma', 'chocolate'];
+	const orden = ['roquefort', 'mardelplata', 'gruyere', 'sardo', 'chocolate'];
 	for (let i = 1; i < orden.length; i++) assert.ok(cuenta[orden[i - 1]] > cuenta[orden[i]], JSON.stringify(cuenta));
 	assert.ok(cuenta.chocolate > 0);
 	for (const t of Object.keys(SUCIOS)) assert.ok(cuenta[t] > 0, `nunca cayó ${t}`);
@@ -109,24 +109,24 @@ test('regla de justicia: nunca un queso y una cosa sucia imposibles de separar (
 });
 
 test('esJusta: pegados es injusto; separados de costado o en el tiempo, justo', () => {
-	const q = { tipo: 'redondo', x0: 100, llegada: 3 };
+	const q = { tipo: 'mardelplata', x0: 100, llegada: 3 };
 	assert.equal(esJusta(q, { tipo: 'mugre', x0: 120, llegada: 3.1 }), false);
 	assert.equal(esJusta(q, { tipo: 'mugre', x0: 160, llegada: 3.1 }), true);
 	assert.equal(esJusta(q, { tipo: 'mugre', x0: 100, llegada: 3.5 }), true);
 	// La telaraña se hamaca: lo que alcanza para la mugre no alcanza para ella
 	assert.equal(esJusta(q, { tipo: 'telarana', x0: 160, llegada: 3.1 }), false);
-	assert.equal(esJusta(q, { tipo: 'redondo', x0: 100, llegada: 3 }), true);
+	assert.equal(esJusta(q, { tipo: 'mardelplata', x0: 100, llegada: 3 }), true);
 });
 
 test('un queso en el bolso suma su peso en gramos', () => {
 	const e = nuevoEstado({ semilla: 1 });
-	e.cosas.push({ tipo: 'horma', x0: e.x, x: e.x, y: BOLSO.y - 1, v: 200, r: 26, edad: 0, fase: 0 });
+	e.cosas.push({ tipo: 'sardo', x0: e.x, x: e.x, y: BOLSO.y - 1, v: 200, r: 24, edad: 0, fase: 0 });
 	const pasa = avanzar(e);
 	assert.equal(pasa.atrapados.length, 1);
 	assert.equal(e.gramos, 5000);
 	assert.ok(Number.isInteger(e.gramos));
 	assert.equal(kilos(12400), '12,4');
-	assert.equal(kilos(200), '0,2');
+	assert.equal(kilos(500), '0,5');
 	assert.equal(kilos(0), '0,0');
 });
 
@@ -150,7 +150,7 @@ test('algo sucio en el bolso mancha, cuesta una vida y da 1 s sin perder otra', 
 
 test('un queso que cae al piso se aplasta y no cuesta nada', () => {
 	const e = nuevoEstado({ semilla: 1 });
-	e.cosas.push({ tipo: 'redondo', x0: 20, x: 20, y: MUNDO.piso - 17, v: 200, r: 16, edad: 0, fase: 0 });
+	e.cosas.push({ tipo: 'mardelplata', x0: 20, x: 20, y: MUNDO.piso - 17, v: 200, r: 16, edad: 0, fase: 0 });
 	e.x = e.objetivo = BOLSO_MAX;
 	const pasa = avanzar(e);
 	assert.equal(pasa.aplastados.length, 1);
@@ -224,7 +224,7 @@ test('el gruyere con chocolate prende el imán: atrae quesos cercanos, no la mug
 	e.cosas.push({ tipo: 'chocolate', x0: e.x, x: e.x, y: BOLSO.y - 1, v: 200, r: 17, edad: 0, fase: 0 });
 	assert.equal(avanzar(e).iman, true);
 	assert.equal(e.iman, IMAN.duracion);
-	const queso = { tipo: 'redondo', x0: e.x + 100, x: e.x + 100, y: 200, v: 1, r: 16, edad: 0, fase: 0 };
+	const queso = { tipo: 'mardelplata', x0: e.x + 100, x: e.x + 100, y: 200, v: 1, r: 16, edad: 0, fase: 0 };
 	const mugre = { tipo: 'mugre', x0: e.x - 100, x: e.x - 100, y: 200, v: 1, r: 16, edad: 0, fase: 0 };
 	e.cosas = [queso, mugre];
 	for (let i = 0; i < segundos(0.2); i++) avanzar(e);
@@ -253,7 +253,7 @@ test('la telaraña se hamaca sin pasarse y las migas se abren en el aire', () =>
 	assert.equal(m.r, SUCIOS.migas.radio);
 });
 
-test('antes de soltar una horma o un gruyere con chocolate, la máquina avisa', () => {
+test('antes de soltar un sardo o un gruyere con chocolate, la máquina avisa', () => {
 	let avisos = 0;
 	let grandes = 0;
 	const e = nuevoEstado({ semilla: 11 });
@@ -283,4 +283,16 @@ test('simulación: el jugador bueno junta mucho más queso y en promedio dura m�
 	const promedio = (i) => resultados.reduce((s, r) => s + r[i][1], 0) / resultados.length;
 	assert.ok(promedio('bueno') > promedio('malo') * 1.3, JSON.stringify(resultados));
 	assert.ok(resultados.every((r) => r.malo[1] < 300), JSON.stringify(resultados));
+});
+
+test('los quesos del estante son los que la máquina suelta después, en orden', () => {
+	const e = nuevoEstado({ semilla: 21 });
+	const anunciados = [...quesosQueVienen(e)];
+	assert.ok(anunciados.length > 0);
+	const soltados = [];
+	for (let i = 0; i < segundos(60) && soltados.length < 30; i++) {
+		e.vidas.quedan = 3;
+		for (const c of avanzar(e).soltadas) if (esQueso(c)) soltados.push(c.tipo);
+	}
+	assert.deepEqual(soltados.slice(0, anunciados.length), anunciados);
 });

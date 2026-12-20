@@ -11,28 +11,30 @@ export const KIRIBIKI = {
 	aceleracion: 2600, // la inercia: no cambia de golpe de dirección
 	seguimiento: 9, // qué tan rápido quiere llegar al dedo (velocidad deseada = distancia × seguimiento)
 };
-export const BOLSO = { y: 500, ancho: 70 };
+// La boca del bolso: Kiribiki lo lleva a la altura del pecho (img/kiribiki-queso.webp)
+export const BOLSO = { y: 518, ancho: 48 };
 
-// La máquina va y viene por el techo; lo que suelta sale de su boca
+// La máquina va y viene colgada de la viga del tambo; lo que suelta sale de su boca
 export const MAQUINA = {
-	y: 96, // la boca; más arriba la taparía el HUD
+	y: 146, // la boca
 	min: 44,
 	max: 316,
 	velocidad: 90,
 	velocidadPorNivel: 12,
 	velocidadMax: 200,
 	probGiro: 0.3, // al soltar algo, a veces cambia de dirección
-	aviso: 0.6, // antes de soltar una horma o un gruyere con chocolate, hace un gesto durante este tiempo
+	aviso: 0.6, // antes de soltar un sardo o un gruyere con chocolate, hace un gesto durante este tiempo
 	espera: 1.2, // al empezar, tarda esto en soltar lo primero
+	cola: 4, // cuántas sueltas se planean por adelantado (los quesos de la cola se ven en el estante de arriba)
 };
 
 // Quesos: el puntaje es el peso. `frecuencia` es relativa entre quesos; `velocidad` multiplica la del nivel.
 export const QUESOS = {
-	porcion: { gramos: 200, radio: 12, velocidad: 0.75, frecuencia: 40 },
-	redondo: { gramos: 1000, radio: 16, velocidad: 1, frecuencia: 30 },
+	roquefort: { gramos: 500, radio: 14, velocidad: 0.75, frecuencia: 40 },
+	mardelplata: { gramos: 1000, radio: 17, velocidad: 1, frecuencia: 30 },
 	gruyere: { gramos: 2000, radio: 17, velocidad: 1.15, frecuencia: 16 },
-	horma: { gramos: 5000, radio: 26, velocidad: 1.3, frecuencia: 5, grande: true },
-	chocolate: { gramos: 10000, radio: 17, velocidad: 1.5, frecuencia: 1.2, grande: true, iman: true },
+	sardo: { gramos: 5000, radio: 24, velocidad: 1.3, frecuencia: 5, grande: true },
+	chocolate: { gramos: 10000, radio: 17, velocidad: 1.5, frecuencia: 1.2, grande: true, iman: true }, // el gruyere del cuento
 };
 
 // Cosas sucias: si entran al bolso, se pierde una vida. `radio` es el ancho que llega a ocupar.
