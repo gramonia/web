@@ -58,8 +58,8 @@ const nuevosEfectos = () => ({ manchas: [], textos: [], vapor: 0, destello: 0, t
 // estado: cargando → inicio → intro (ojitos en lo oscuro, solo la primera vez) → boton → luz → jugando → final → fin
 const juego = { estado: 'cargando', partida: null, abriendo: null, registro: null, antesDelRanking: null, t: 0, ef: nuevosEfectos(), aviso: null, haciaFin: 0, ultimaDir: 0, camara: 0, intro: { t: 0, desde: 0, pasos: 0 } };
 const INTRO = { caminata: 2.4, apagar: 0.5, paneo: 1.2, esperaPaneo: 0.5 };
-// Un tramo de 49 s del tema, cortado para que empalme con su principio (ver CLAUDE.md)
-const MUSICA = { archivo: 'musica/juego.mp3', volumen: 0.42 };
+// "Fichines": un tramo de 65 s cortado para que empalme con su principio (ver CLAUDE.md). La usa también Subir al Árbol
+const MUSICA = { archivo: 'musica/fichines.mp3', volumen: 0.42 };
 
 function actualizarHud() {
 	const p = juego.partida;

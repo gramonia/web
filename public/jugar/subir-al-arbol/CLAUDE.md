@@ -46,7 +46,7 @@ Si cambiás `FISICA`, `DIFICULTAD`, `CAMINO` o `TRONCO`, esos tests te dicen si 
   - el pasto (`img/pasto.webp`), centrado en el tronco y repetido a los costados, espejado de a uno;
   - el negro del final (`negro`) y las escenas al pie del árbol (`escena`).
 - `principal.js`: bucle, controles, HUD, pantallas, ranking, las escenas del sueño y los atajos de debug, sobre `../comun/` (ver `../comun/README.md`).
-- `musica/juego.mp3` ("Path Through the Ferns", convertida con `scripts/musica.mjs`: mono 64 kbps, 1,3 MB): suena en loop desde que Sofía se duerme hasta el final, se pausa con la pausa y se corta en la pantalla final. M la silencia.
+- Música: "Fichines", la misma de Los quesos de Kiribiki, desde `../quesos-de-kiribiki/musica/fichines.mp3` (un tramo de 65 s que empalma consigo mismo, 0,49 MB; ver el `CLAUDE.md` de ese juego): suena en loop desde que Sofía se duerme hasta el final, se pausa con la pausa y se corta en la pantalla final. M la silencia.
 - `index.html`: HUD (vidas, metros, plumas), botones en pantalla (`#controles`) y pantallas (`p-inicio`, `p-catam`, `p-pausa`, `p-fin` con el formulario del ranking, `p-ranking`). `ranking.js`: el ranking común con el slug del juego y el último apodo. `estilos.css`: importa `../comun/juego.css`.
 - Dibujos (originales en `temp/arbol/`, se exportan a mano):
   - `scripts/sprites-arbol.mjs`: corta `tronco_largo.png` en dos piezas: el tramo que se repite y la base. Las primeras filas del tramo se funden con lo que sigue debajo en el original, así no se ve la costura y la última fila empalma con la base. Las imágenes van a 2 px por unidad con el tronco centrado.

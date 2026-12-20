@@ -54,7 +54,8 @@ const almacen = crearAlmacen('gramonia-subir-al-arbol');
 const silencio = Boolean(almacen.leer().silencio);
 configurarSonido({ preferencias: { efectos: !silencio, musica: !silencio }, volumen: 0.5, alCambiar: ({ efectos }) => almacen.escribir({ silencio: !efectos }) });
 
-const MUSICA = { tema: new URL('./musica/juego.mp3', import.meta.url).href, volumen: 0.4 };
+// La misma de Los quesos de Kiribiki, desde su carpeta (no se copia)
+const MUSICA = { tema: new URL('../quesos-de-kiribiki/musica/fichines.mp3', import.meta.url).href, volumen: 0.4 };
 
 const sonidos = {
 	salto: () => tono(330, 620, 0.1, 'sine', 0.05),
