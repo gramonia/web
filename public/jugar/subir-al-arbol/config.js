@@ -77,7 +77,26 @@ export const RESCATE = { altura: 160, largo: 110 }; // rama que aparece al perde
 // unidades por segundo; se agarran tocándolas (`radio`).
 export const PLUMAS = { probabilidad: 0.3, separacion: 400, alto: [90, 240], margen: 40, caida: 32, vaiven: 22, radio: 16 };
 
+// En el espacio. El casco: espera en la primera rama común del camino desde que empieza el espacio y se agarra
+// tocándolo; si Sofía lo deja atrás (o se va de la pantalla por abajo), vuela solo hasta ella a `vuelo` unidades
+// por segundo. Con el casco puesto, Sofía usa su dibujo de astronauta hasta el final.
+export const CASCO = { radio: 18, vuelo: 320, dejado: 60 };
+
+// Estrellas fugaces: adorno que cruza la pantalla de costado, subiendo un poco, sin chocar con nada. Salen de la
+// semilla con su propio azar (el árbol y las plumas son los mismos que sin ellas), cada `separacion` unidades de
+// altura en el espacio, y arrancan al entrar en la pantalla (a `entra` del borde de arriba). Tocar una da `plumas`
+// plumas, que suman al puntaje pero no a las vidas (cada 3 plumas cuenta solo las que caen).
+export const ESTRELLAS = {
+	separacion: [350, 700],
+	entra: 120,
+	subida: 0.3, // lo que sube por cada unidad de costado (la inclinación del dibujo)
+	chica: { radio: 10, velocidad: [150, 210] },
+	grande: { radio: 17, velocidad: [90, 140] },
+	grandes: 0.4,
+	plumas: 2,
+};
+
 // Puntaje = metros + plumas × 5 + vidas que quedan × 10
-export const PUNTAJE = { pluma: 5, vida: 10 };
+export const PUNTAJE = { pluma: 5, vida: 10 }; // la pluma de una estrella vale lo mismo
 
 export const PASO = 1 / 120; // pasos fijos: el Worker repetiría la partida igual

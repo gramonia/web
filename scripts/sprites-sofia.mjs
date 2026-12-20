@@ -1,4 +1,5 @@
-// Exporta los dibujos de "Subir al Árbol" que no son tronco ni rama: Sofía, la nube, la copa y el pasto.
+// Exporta los dibujos de "Subir al Árbol" que no son tronco ni rama: Sofía, la nube, la copa, el pasto, el casco y
+// la estrella fugaz.
 //
 //   node scripts/sprites-sofia.mjs [carpeta]      (por defecto temp/arbol)
 //
@@ -6,7 +7,7 @@
 // en JPEG con fondo blanco, que se saca desde los bordes): se recorta cada pose a lo dibujado y todas van a la misma
 // escala, la que deja a Sofía parada de ALTO_PARADA px. Salen en img/sofia/<pose>.webp (el juego las apoya por
 // abajo al medio).
-// La nube y la copa van enteras, achicadas: el juego las ubica con proporciones medidas sobre el dibujo
+// La nube y la copa van enteras, achicadas; el casco y la estrella fugaz, recortados a lo dibujado: el juego las ubica con proporciones medidas sobre el dibujo
 // (ver NUBE_ARTE y COPA_ARTE en dibujo.js). El pasto (fondo_pasto.psd) va con lo que se ve del lienzo del PSD (la
 // capa es más alta), a PASTO_ANCHO px, y el borde de arriba se desvanece unos px para que no quede una línea dura
 // contra el cielo.
@@ -31,6 +32,7 @@ const POSES = {
 	duerme: 'sofia_duerme.jpeg',
 	despierta: 'sofia despierta.jpeg',
 	pluma: 'sofia_pluma.jpeg',
+	casco: 'sofia_casco.png',
 };
 
 // Saca el fondo blanco conectado a los bordes (el blanco de adentro, como los ojos, queda) y suaviza el contorno
@@ -90,6 +92,17 @@ for (const [pose, { data, info, caja }] of Object.entries(poses)) {
 
 for (const [nombre, ancho] of [['nube', 360], ['copa', 1000]]) {
 	const r = await sharp(path.join(carpeta, `${nombre}.png`)).resize({ width: ancho }).webp({ quality: 86, alphaQuality: 90 }).toFile(path.join(destino, `${nombre}.webp`));
+	console.log(`${nombre}.webp: ${r.width}×${r.height} (${(r.size / 1024).toFixed(0)} KB)`);
+}
+
+// Recortados a lo dibujado. La estrella: la cabeza va a la derecha y la estela hacia abajo a la izquierda
+for (const [nombre, archivo, ancho] of [['casco', 'casco.png', 160], ['estrella', 'estrella_fugaz.png', 480]]) {
+	const { data, info } = await sharp(path.join(carpeta, archivo)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+	const r = await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } })
+		.extract(recorte(data, info.width, info.height))
+		.resize({ width: ancho })
+		.webp({ quality: 86, alphaQuality: 90 })
+		.toFile(path.join(destino, `${nombre}.webp`));
 	console.log(`${nombre}.webp: ${r.width}×${r.height} (${(r.size / 1024).toFixed(0)} KB)`);
 }
 

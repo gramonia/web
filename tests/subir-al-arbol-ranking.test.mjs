@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nuevoEstado, avanzar, controlar, puntaje, metros, arbolCompleto } from '../public/jugar/subir-al-arbol/reglas.js';
-import { PASO, COPA } from '../public/jugar/subir-al-arbol/config.js';
+import { PASO, COPA, ESTRELLAS } from '../public/jugar/subir-al-arbol/config.js';
 import { anotarPaso } from '../public/jugar/subir-al-arbol/registro.js';
 import { verificarPartida, PASOS_POR_SEGUNDO } from '../public/jugar/subir-al-arbol/verificar-partida.js';
 import { puntajeMaximo } from '../public/jugar/subir-al-arbol/puntaje-maximo.js';
@@ -73,10 +73,26 @@ test('se verifican las plumas: cuentan en el puntaje y en las vidas, y no se inv
 	rechaza([['p', 5, eventos.findLast((ev) => ev[0] === 'p')[2]], ...eventos], 'una pluma de arriba de todo al empezar');
 });
 
-test('el máximo: metros, todas las plumas que se pudieron ver y todas las vidas', () => {
+test('se verifican las estrellas fugaces: 2 plumas cada una, sin vidas, y no se inventan', () => {
+	const { e, eventos } = partida(11, golosa());
+	const tocadas = eventos.filter((ev) => ev[0] === 'e');
+	assert.ok(tocadas.length >= 2, `${tocadas.length} estrellas`);
+	const r = verificar(11, eventos);
+	assert.deepEqual(r, { puntaje: puntaje(e), nivel: COPA }, r.error);
+	const sinEstrellas = eventos.filter((ev) => ev[0] !== 'e');
+	assert.equal(verificar(11, sinEstrellas).puntaje, r.puntaje - tocadas.length * ESTRELLAS.plumas * 5, 'cada una, 2 plumas');
+	const fin = eventos.at(-1);
+	const sinFin = eventos.slice(0, -1);
+	const rechaza = (lista, motivo) => assert.ok('error' in verificar(11, lista), motivo);
+	rechaza([...sinFin, ['e', fin[1], tocadas[0][2]], fin], 'la misma estrella dos veces');
+	rechaza([...sinFin, ['e', fin[1], 999999], fin], 'una estrella que no existe');
+	rechaza([['e', 5, tocadas[0][2]], ...eventos], 'una estrella del espacio al empezar');
+});
+
+test('el máximo: metros, todas las plumas y estrellas que se pudieron ver y todas las vidas', () => {
 	assert.ok(puntajeMaximo(100) > 100);
 	for (const semilla of [1, 2, 3]) {
-		const { plumas } = arbolCompleto(semilla);
-		assert.ok(puntajeMaximo(COPA) >= COPA + plumas.length * 5 + 5 * 10);
+		const { plumas, estrellas } = arbolCompleto(semilla);
+		assert.ok(puntajeMaximo(COPA) >= COPA + (plumas.length + estrellas.length * ESTRELLAS.plumas) * 5 + 5 * 10);
 	}
 });

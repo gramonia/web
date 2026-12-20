@@ -1,7 +1,7 @@
 // Modelo de Subir al Árbol: trepar el Árbol Mágico saltando de rama en rama hasta la copa. Las ramas salen del
 // tronco, a la izquierda o a la derecha, y se pisan desde arriba. Sin DOM: lo usan el juego, los tests y (con el
 // ranking) el Worker. Con la misma semilla y los mismos controles sale siempre lo mismo.
-import { MUNDO, METRO, COPA, TRONCO, PERSONAJE, FISICA, TIPOS, CAIDA, GOLPE, CAMINO, DIFICULTAD, FRAGILES, DESCANSO, ETAPAS, VIDAS, INVULNERABLE, RESCATE, PLUMAS, PUNTAJE } from './config.js';
+import { MUNDO, METRO, COPA, TRONCO, PERSONAJE, FISICA, TIPOS, CAIDA, GOLPE, CAMINO, DIFICULTAD, FRAGILES, DESCANSO, ETAPAS, VIDAS, INVULNERABLE, RESCATE, PLUMAS, CASCO, ESTRELLAS, PUNTAJE } from './config.js';
 import { generadorDeSemilla, entre } from '../comun/azar.js';
 import { nuevasVidas, perderVida, sinVidas, ganarVida } from '../comun/vidas.js';
 
@@ -12,11 +12,12 @@ export const BORDE_TRONCO = { [-1]: (MUNDO.ancho - TRONCO.ancho) / 2, [1]: (MUND
 const ESPACIO_AL_COSTADO = (MUNDO.ancho - TRONCO.ancho) / 2 - CAMINO.bordePantalla;
 
 export const etapaDe = (m) => ETAPAS.findLast((et) => m >= et.desde);
+export const ALTURA_ESPACIO = ETAPAS.find((et) => et.id === 'espacio').desde * METRO;
 export const metros = (e) => Math.min(COPA, Math.floor(e.maxima / METRO));
 
 export const puntaje = (e) => metros(e) + e.plumas * PUNTAJE.pluma + e.vidas.quedan * PUNTAJE.vida;
 
-/** Cada `VIDAS.porPlumas` plumas, una vida más (hasta el máximo). Lo usan el modelo y la verificación del ranking. */
+/** Cada `VIDAS.porPlumas` plumas de las que caen (no las de las estrellas), una vida más (hasta el máximo). Lo usan el modelo y la verificación del ranking. */
 export const vidaPorPluma = (vidas, plumas) => plumas % VIDAS.porPlumas === 0 && ganarVida(vidas);
 
 export const gravedadEn = (y) => FISICA.gravedad * (y >= etapaDe(1e9).desde * METRO ? FISICA.gravedadEspacio : 1);
@@ -131,7 +132,24 @@ function siguienteDelCamino(e) {
 		const y = u.y + entre(e.rngRamas, 45, dy - 45);
 		agregar(e, deTronco(lado, largoExtra, y, conFragiles(e, y / METRO, e.rngRamas() < 0.5 ? 'gruesa' : 'fina')));
 	}
+	if (!e.casco && rama.y >= ALTURA_ESPACIO && !esFragil(rama)) e.casco = { x: rama.x, y: rama.y + CASCO.radio, vuela: false, puesto: false };
 	e.cadena = rama;
+}
+
+// Las estrellas fugaces de todo el espacio, de abajo hacia arriba. `dir`: hacia dónde va (1, a la derecha); sale de
+// afuera de la pantalla por ese costado.
+function crearEstrellas(semilla) {
+	const rng = generadorDeSemilla((semilla ^ 0x27d4eb2d) >>> 0 || 1);
+	const estrellas = [];
+	for (let y = ALTURA_ESPACIO + entre(rng, ...ESTRELLAS.separacion); y < ALTURA_COPA - MUNDO.alto / 2; y += entre(rng, ...ESTRELLAS.separacion)) {
+		const grande = rng() < ESTRELLAS.grandes;
+		const tam = grande ? ESTRELLAS.grande : ESTRELLAS.chica;
+		const dir = rng() < 0.5 ? -1 : 1;
+		const v = entre(rng, ...tam.velocidad);
+		const x0 = dir > 0 ? -tam.radio * 3 : MUNDO.ancho + tam.radio * 3;
+		estrellas.push({ id: estrellas.length, y0: y, x0, x: x0, y, dir, v, grande, radio: tam.radio, vuela: undefined });
+	}
+	return estrellas;
 }
 
 function crecer(e) {
@@ -164,6 +182,9 @@ export function nuevoEstado({ semilla }) {
 		copaPuesta: false,
 		plumasEnElAire: [],
 		plumasCreadas: 0,
+		plumasQueCaen: 0, // las agarradas de las que caen: las que cuentan para las vidas
+		estrellas: crearEstrellas(semilla),
+		casco: null,
 		ultimaPluma: -Infinity,
 		vidas: nuevasVidas({ inicio: VIDAS.inicio, max: VIDAS.max }),
 		plumas: 0,
@@ -304,19 +325,63 @@ function moverPlumas(e, dt, pasa) {
 		p.cayendo += dt;
 		p.y = p.y0 - PLUMAS.caida * p.cayendo;
 		p.x = p.x0 + Math.sin(p.cayendo * 1.6 + p.fase) * PLUMAS.vaiven;
-		const toca = Math.abs(p.x - e.x) <= PERSONAJE.ancho / 2 + PLUMAS.radio && p.y >= e.y - PLUMAS.radio && p.y <= e.y + PERSONAJE.alto + PLUMAS.radio;
-		if (!toca || e.terminado) continue;
+		if (!toca(e, p.x, p.y, PLUMAS.radio) || e.terminado) continue;
 		p.agarrada = true;
 		e.plumas++;
+		e.plumasQueCaen++;
 		pasa.pluma = p;
-		if (vidaPorPluma(e.vidas, e.plumas)) pasa.vidaExtra = true;
+		if (vidaPorPluma(e.vidas, e.plumasQueCaen)) pasa.vidaExtra = true;
 	}
 	e.plumasEnElAire = e.plumasEnElAire.filter((p) => !p.agarrada && p.y > e.camara - PLUMAS.radio * 4);
 }
 
-// Avanza dt segundos. Devuelve lo que pasó: { rama (la primera vez que se pisa), apoyo (cada vez que se apoya), salto, quiebre, desaparece, pluma, caida, vidaExtra, etapa, copa, fin }
+const toca = (e, x, y, radio) => Math.abs(x - e.x) <= PERSONAJE.ancho / 2 + radio && y >= e.y - radio && y <= e.y + PERSONAJE.alto + radio;
+
+// Las estrellas arrancan al entrar en la pantalla y la cruzan de costado; tocar una da plumas
+function moverEstrellas(e, dt, pasa) {
+	if (!e.estrellas.length || e.estrellas[0].y0 > e.camara + MUNDO.alto) return;
+	const arriba = e.camara + MUNDO.alto - ESTRELLAS.entra;
+	for (const s of e.estrellas) {
+		if (s.vuela === undefined) {
+			if (s.y0 > arriba) break;
+			s.vuela = 0;
+		}
+		s.vuela += dt;
+		s.x = s.x0 + s.dir * s.v * s.vuela;
+		s.y = s.y0 + ESTRELLAS.subida * s.v * s.vuela;
+		if (e.terminado || !toca(e, s.x, s.y, s.radio)) continue;
+		s.agarrada = true;
+		e.plumas += ESTRELLAS.plumas;
+		pasa.estrella = s;
+	}
+	const margen = MUNDO.ancho / 2 + 120;
+	e.estrellas = e.estrellas.filter((s) => s.vuela === undefined || (!s.agarrada && Math.abs(s.x - MUNDO.ancho / 2) < margen && s.y > e.camara - 60));
+}
+
+// El casco espera en su rama; si Sofía lo deja atrás, vuela hasta ella
+function moverCasco(e, dt, pasa) {
+	const c = e.casco;
+	if (!c || c.puesto || e.terminado) return;
+	if (!c.vuela) {
+		if (toca(e, c.x, c.y, CASCO.radio)) return ponerCasco(c, pasa);
+		if (e.y > c.y + CASCO.dejado || c.y < e.camara + CASCO.radio) c.vuela = true;
+		else return;
+	}
+	const hx = e.x - c.x, hy = e.y + PERSONAJE.alto * 0.8 - c.y;
+	const d = Math.hypot(hx, hy), avance = CASCO.vuelo * dt;
+	if (d <= avance) return ponerCasco(c, pasa);
+	c.x += (hx / d) * avance;
+	c.y += (hy / d) * avance;
+}
+
+function ponerCasco(c, pasa) {
+	c.puesto = true;
+	pasa.casco = true;
+}
+
+// Avanza dt segundos. Devuelve lo que pasó: { rama (la primera vez que se pisa), apoyo (cada vez que se apoya), salto, quiebre, desaparece, pluma, estrella, casco, caida, vidaExtra, etapa, copa, fin }
 export function avanzar(e, dt) {
-	const pasa = { rama: null, apoyo: null, salto: false, quiebre: false, desaparece: false, pluma: null, caida: false, vidaExtra: false, etapa: null, copa: false, fin: false };
+	const pasa = { rama: null, apoyo: null, salto: false, quiebre: false, desaparece: false, pluma: null, estrella: null, casco: false, caida: false, vidaExtra: false, etapa: null, copa: false, fin: false };
 	if (e.terminado) return pasa;
 	e.t += dt;
 	e.invulnerable = Math.max(0, e.invulnerable - dt);
@@ -355,6 +420,8 @@ export function avanzar(e, dt) {
 	e.ramas = e.ramas.filter((r) => r.y > e.camara - 150 || r === e.apoyo);
 	crecer(e);
 	moverPlumas(e, dt, pasa);
+	moverEstrellas(e, dt, pasa);
+	moverCasco(e, dt, pasa);
 
 	// Caerse por abajo o salirse por un costado es caerse del árbol
 	const afuera = e.x < 0 || e.x > MUNDO.ancho;
@@ -369,7 +436,7 @@ export function avanzar(e, dt) {
 	return pasa;
 }
 
-/** Todas las ramas y las plumas que salen de la semilla, hasta la copa (para verificar una partida sin jugarla). */
+/** Todas las ramas, las plumas y las estrellas que salen de la semilla, hasta la copa (para verificar una partida sin jugarla). */
 export function arbolCompleto(semilla) {
 	const e = nuevoEstado({ semilla });
 	const ramas = [...e.ramas];
@@ -379,7 +446,7 @@ export function arbolCompleto(semilla) {
 		crecer(e);
 		ramas.push(...e.ramas.slice(antes));
 	}
-	return { ramas, plumas: e.plumasEnElAire };
+	return { ramas, plumas: e.plumasEnElAire, estrellas: crearEstrellas(semilla) };
 }
 
 export { MUNDO };

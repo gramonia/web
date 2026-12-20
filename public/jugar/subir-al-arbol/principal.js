@@ -63,6 +63,8 @@ const sonidos = {
 	quiebre: () => tono(700, 160, 0.15, 'square', 0.05),
 	desaparece: () => tono(900, 400, 0.25, 'sine', 0.06),
 	pluma: () => melodia([880, 1175], 0.06, 'sine', 0.15),
+	estrella: () => melodia([1047, 1319, 1568, 2093], 0.05, 'sine', 0.14),
+	casco: () => melodia([523, 784, 1047], 0.08, 'triangle', 0.18),
 	caida: () => tono(220, 90, 0.3, 'sawtooth', 0.15),
 	vida: () => melodia([523, 659, 784], 0.07, 'sine', 0.2),
 	etapa: () => melodia([392, 523, 659, 784], 0.09, 'triangle', 0.18),
@@ -264,6 +266,14 @@ function paso(dt) {
 	if (pasa.quiebre) sonidos.quiebre();
 	if (pasa.desaparece) sonidos.desaparece();
 	if (pasa.pluma) sonidos.pluma();
+	if (pasa.estrella) {
+		sonidos.estrella();
+		avisar('¡+2 plumas!', 1.2);
+	}
+	if (pasa.casco) {
+		sonidos.casco();
+		avisar('¡Casco de astronauta!');
+	}
 	if (pasa.caida) {
 		sonidos.caida();
 		if (!pasa.fin) avisar('¡Tené más cuidado!');
@@ -277,7 +287,7 @@ function paso(dt) {
 		sonidos.etapa();
 		avisar(pasa.etapa.nombre);
 	}
-	if (metros(p) !== antes || pasa.caida || pasa.vidaExtra || pasa.pluma) actualizarHud();
+	if (metros(p) !== antes || pasa.caida || pasa.vidaExtra || pasa.pluma || pasa.estrella) actualizarHud();
 	if (pasa.copa) empezarFinal();
 	else if (pasa.fin) terminar();
 }
