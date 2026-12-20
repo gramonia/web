@@ -36,9 +36,14 @@ export function alcanceDeCostado(y, dy, velocidad = PERSONAJE.velocidad) {
 // Para cruzar al otro lado: desde el borde de una rama hasta el de la otra, por delante del tronco
 export const DISTANCIA_CRUCE = TRONCO.ancho - PIES;
 
+// Depende solo de la gravedad (dos valores): se calcula una vez por cada una
+const cruces = new Map();
 export function maximoParaCruzar(y) {
+	const g = gravedadEn(y);
+	if (cruces.has(g)) return cruces.get(g);
 	let dy = alturaDeSalto(y) * CAMINO.margenSalto;
 	while (dy > 0 && alcanceDeCostado(y, dy) * CAMINO.margenCostado < DISTANCIA_CRUCE) dy -= 2;
+	cruces.set(g, dy);
 	return dy;
 }
 
@@ -66,6 +71,13 @@ function nuevaRama(lado, desde, largo, y, tipo, extra = {}) {
 	return { lado, x, ancho: largo, y, tipo, cae: false, vy: 0, giro: 0, golpe: 0, pisada: undefined, ...extra };
 }
 
+// Cada rama que sale de la semilla lleva un número fijo (`id`, en el orden en que se genera): es lo que anota el
+// ranking al apoyarse. La de rescate no tiene: no sale de la semilla.
+function agregar(e, rama) {
+	rama.id = e.creadas++;
+	e.ramas.push(rama);
+}
+
 const deTronco = (lado, largo, y, tipo, extra) => nuevaRama(lado, BORDE_TRONCO[lado], Math.min(largo, ESPACIO_AL_COSTADO), y, tipo, extra);
 const enDescanso = (m) => m >= DESCANSO.desde && m < DESCANSO.hasta && m % DESCANSO.cada < DESCANSO.largo;
 
@@ -77,7 +89,7 @@ function ponerPunta(e, rama, d) {
 	const lugar = rama.lado < 0 ? punta - CAMINO.bordePantalla : MUNDO.ancho - CAMINO.bordePantalla - punta;
 	const largo = Math.min(entre(e.rngRamas, PUNTA.largo[0], PUNTA.largo[1]), lugar);
 	if (largo < PUNTA.largo[0] * 0.75) return;
-	e.ramas.push(nuevaRama(rama.lado, punta, largo, rama.y, tipo, { padre: rama }));
+	agregar(e, nuevaRama(rama.lado, punta, largo, rama.y, tipo, { padre: rama }));
 }
 
 // Una rama más del camino: siempre al alcance de un salto desde la anterior (regla de oro)
@@ -85,7 +97,7 @@ function siguienteDelCamino(e) {
 	const u = e.cadena;
 	const alto = alturaDeSalto(u.y) * CAMINO.margenSalto;
 	if (ALTURA_COPA - u.y <= alto) {
-		e.ramas.push(nuevaRama(0, 30, MUNDO.ancho - 60, ALTURA_COPA, 'copa', { camino: true }));
+		agregar(e, nuevaRama(0, 30, MUNDO.ancho - 60, ALTURA_COPA, 'copa', { camino: true }));
 		e.copaPuesta = true;
 		return;
 	}
@@ -99,7 +111,7 @@ function siguienteDelCamino(e) {
 	const largo = descanso ? DESCANSO.largoRama : entre(e.rngRamas, d.largo[0], d.largo[1]);
 	const tipo = descanso ? 'gruesa' : elegirPorPeso(e.rngRamas, d.camino);
 	const rama = deTronco(lado, largo, u.y + dy, tipo, { camino: true });
-	e.ramas.push(rama);
+	agregar(e, rama);
 	if (!descanso) {
 		ponerPunta(e, rama, d);
 		// Rama de más (sólida), entre esta y la anterior: si se cae sobre ella, desde ahí también se sigue
@@ -108,7 +120,7 @@ function siguienteDelCamino(e) {
 			const largoExtra = entre(e.rngRamas, d.largo[0], d.largo[1]);
 			const y = u.y + entre(e.rngRamas, 45, dy - 45);
 			const extra = deTronco(lado, largoExtra, y, e.rngRamas() < 0.5 ? 'gruesa' : 'fina');
-			e.ramas.push(extra);
+			agregar(e, extra);
 			ponerPunta(e, extra, d);
 		}
 	}
@@ -120,7 +132,7 @@ function crecer(e) {
 }
 
 export function nuevoEstado({ semilla }) {
-	const piso = nuevaRama(0, 0, MUNDO.ancho, 0, 'gruesa', { piso: true, camino: true });
+	const piso = nuevaRama(0, 0, MUNDO.ancho, 0, 'gruesa', { piso: true, camino: true, id: 0 });
 	const e = {
 		rngRamas: generadorDeSemilla(semilla),
 		t: 0,
@@ -140,6 +152,7 @@ export function nuevoEstado({ semilla }) {
 		camara: -PERSONAJE.abajo, // altura del borde de abajo de la pantalla: al empezar, el pasto se ve
 		ramas: [piso],
 		cadena: piso,
+		creadas: 1,
 		copaPuesta: false,
 		vidas: nuevasVidas(VIDAS),
 		plumas: 0,
@@ -204,6 +217,7 @@ function marcarPisada(e, r, pasa) {
 
 function pisar(e, r, pasa) {
 	e.apoyo = r;
+	pasa.apoyo = r;
 	e.y = r.y;
 	e.vy = 0;
 	e.subiendo = false;
@@ -236,6 +250,7 @@ function seguirApoyada(e, pasa) {
 	const otra = superficie(e, r.y - 2, r.y + 2);
 	if (otra) {
 		e.apoyo = otra;
+		pasa.apoyo = otra;
 		e.y = otra.y;
 		marcarPisada(e, otra, pasa);
 		return;
@@ -265,9 +280,9 @@ export function rescatar(e) {
 	e.triste = INVULNERABLE;
 }
 
-// Avanza dt segundos. Devuelve lo que pasó: { rama, salto, quiebre, suelta, caida, vidaExtra, etapa, copa, fin }
+// Avanza dt segundos. Devuelve lo que pasó: { rama (la primera vez que se pisa), apoyo (cada vez que se apoya), salto, quiebre, suelta, caida, vidaExtra, etapa, copa, fin }
 export function avanzar(e, dt) {
-	const pasa = { rama: null, salto: false, quiebre: false, suelta: false, caida: false, vidaExtra: false, etapa: null, copa: false, fin: false };
+	const pasa = { rama: null, apoyo: null, salto: false, quiebre: false, suelta: false, caida: false, vidaExtra: false, etapa: null, copa: false, fin: false };
 	if (e.terminado) return pasa;
 	e.t += dt;
 	e.invulnerable = Math.max(0, e.invulnerable - dt);
@@ -320,6 +335,19 @@ export function avanzar(e, dt) {
 		} else rescatar(e);
 	}
 	return pasa;
+}
+
+/** Todas las ramas que salen de la semilla, hasta la copa (para verificar una partida sin jugarla). */
+export function arbolCompleto(semilla) {
+	const e = nuevoEstado({ semilla });
+	const todas = [...e.ramas];
+	while (!e.copaPuesta) {
+		e.camara = e.cadena.y;
+		const antes = e.ramas.length;
+		crecer(e);
+		todas.push(...e.ramas.slice(antes));
+	}
+	return todas;
 }
 
 export { MUNDO };

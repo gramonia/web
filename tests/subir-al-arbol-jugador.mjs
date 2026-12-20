@@ -1,0 +1,28 @@
+// Jugador perfecto de Subir al Árbol para los tests (no es un test: node --test solo corre *.test.mjs).
+import { BORDE_TRONCO } from '../public/jugar/subir-al-arbol/reglas.js';
+import { PERSONAJE } from '../public/jugar/subir-al-arbol/config.js';
+
+// Conoce el camino: parada, va hasta donde conviene saltar hacia la rama del camino que sigue; en el aire, mantiene
+// el salto mientras sube y va hacia el lugar donde caer
+export function perfecto() {
+	let meta = null;
+	const hacia = (e, x) => {
+		const falta = x - e.x;
+		if (Math.abs(falta) < 2) return 0;
+		if (Math.sign(falta) === Math.sign(e.vx) && Math.abs(falta) <= (e.vx * e.vx) / (2 * PERSONAJE.frenado)) return 0;
+		return Math.sign(falta);
+	};
+	return (e) => {
+		if (!e.apoyo) return [meta ? hacia(e, meta) : 0, e.vy > 0];
+		const s = e.apoyo;
+		const t = e.ramas.filter((r) => r.camino && !r.cae && r.y > s.y + 1).reduce((a, r) => (!a || r.y < a.y ? r : a), null);
+		if (!t) return [0, false];
+		const adentro = (r) => (r.lado === 0 ? e.x : BORDE_TRONCO[r.lado] + r.lado * 12);
+		const cruza = s.lado !== 0 && t.lado !== 0 && s.lado !== t.lado;
+		const desde = cruza ? BORDE_TRONCO[s.lado] - s.lado * 5 : t.lado === 0 ? e.x : adentro(t);
+		meta = adentro(t);
+		const listo = Math.abs(e.x - desde) < 3 && !e.saltarAntes;
+		return [listo ? 0 : hacia(e, desde), listo];
+	};
+}
+

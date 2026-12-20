@@ -63,6 +63,7 @@
 				<p class="ayuda">Récord: <span id="record-inicio">0</span> puntos</p>
 				<div class="acciones-pantalla">
 					<button type="button" class="boton" id="b-jugar">▶ Jugar</button>
+					<button type="button" class="boton claro" id="b-ranking">🏆 Ranking</button>
 					<a class="boton claro" href="/mapa/">Volver al mapa</a>
 				</div>
 			</div>
@@ -85,9 +86,26 @@
 				<p class="ayuda">Subiste <span id="fin-metros">0</span> m · Plumas: <span id="fin-plumas">0</span> · Tiempo: <span id="fin-tiempo">0:00</span></p>
 				<p class="nuevo-record" data-fin="nuevo-record" hidden>¡Récord nuevo!</p>
 				<p class="ayuda">Récord: <span data-fin="record">0</span> puntos</p>
+				<div id="fin-ranking" data-sin-salto hidden></div>
 				<div class="acciones-pantalla">
 					<button type="button" class="boton" id="b-otra-vez">Jugar otra vez</button>
 					<a class="boton claro" href="/mapa/">Volver al mapa</a>
+				</div>
+			</div>
+		</section>
+		<section id="p-ranking" class="pantalla" data-sin-salto hidden>
+			<div class="cartel" role="dialog" aria-modal="true" aria-labelledby="ranking-titulo">
+				<h2 id="ranking-titulo">Ranking</h2>
+				<p class="ayuda">Los 20 mejores puntajes de Subir al Árbol, con hasta dónde llegó cada uno.</p>
+				<p id="ranking-estado" class="ayuda" role="status"></p>
+				<div class="ranking-caja">
+					<table id="ranking-tabla" class="ranking-tabla" hidden>
+						<thead><tr><th scope="col">#</th><th scope="col">Apodo</th><th scope="col">Llegó a</th><th scope="col">Puntos</th></tr></thead>
+						<tbody></tbody>
+					</table>
+				</div>
+				<div class="acciones-pantalla">
+					<button id="b-ranking-volver" class="boton" type="button">Volver</button>
 				</div>
 			</div>
 		</section>

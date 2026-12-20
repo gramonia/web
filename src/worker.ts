@@ -10,6 +10,7 @@
 // Los errores son { error: "<código>", mensaje: "<texto en castellano>" }.
 //
 // nivel (caperucita): 0 tutorial, 1 a 7 colores, 8 tramo final, 9 + (día − 1) volando con el Rocanón.
+// nivel (subir-al-arbol): metros alcanzados (2500 = llegó a la copa).
 // Privacidad: en el ranking solo se guarda juego, apodo, puntaje, nivel y fecha. Una partida guarda su id al azar,
 // la semilla, la hora en que empezó y si ya se usó (nada de quien juega), y se borra al día siguiente.
 // La IP no se guarda: para los límites de envíos se usa un hash de la IP que cambia cada día, y solo vive en
@@ -17,6 +18,12 @@
 import { validarApodo } from '../public/jugar/comun/apodos.js';
 import { puntajeMaximo, NIVEL_INICIAL_MAX } from '../public/jugar/caperucita/puntaje-maximo.js';
 import { verificarPartida, EVENTOS_MAX } from '../public/jugar/caperucita/verificar-partida.js';
+import { puntajeMaximo as maximoArbol } from '../public/jugar/subir-al-arbol/puntaje-maximo.js';
+import {
+	verificarPartida as verificarArbol,
+	EVENTOS_MAX as EVENTOS_MAX_ARBOL,
+	NIVEL_INICIAL_MAX as NIVEL_INICIAL_MAX_ARBOL,
+} from '../public/jugar/subir-al-arbol/verificar-partida.js';
 
 // ---------- Tipos mínimos del runtime (para no sumar dependencias) ----------
 interface D1Result<T> { results: T[] }
@@ -45,8 +52,10 @@ type Verificador = (datos: { semilla: number; nivelInicial: number; eventos: unk
 	| { puntaje: number; nivel: number }
 	| { error: string };
 
-const JUEGOS: Record<string, { maximo: (nivel: number) => number; verificar: Verificador; eventosMax: number }> = {
-	caperucita: { maximo: puntajeMaximo, verificar: verificarPartida as Verificador, eventosMax: EVENTOS_MAX },
+// Cada juego tiene su ranking: los puntajes se guardan y se listan con su slug y no se mezclan
+const JUEGOS: Record<string, { maximo: (nivel: number) => number; verificar: Verificador; eventosMax: number; nivelInicialMax: number }> = {
+	caperucita: { maximo: puntajeMaximo, verificar: verificarPartida as Verificador, eventosMax: EVENTOS_MAX, nivelInicialMax: NIVEL_INICIAL_MAX },
+	'subir-al-arbol': { maximo: maximoArbol, verificar: verificarArbol as Verificador, eventosMax: EVENTOS_MAX_ARBOL, nivelInicialMax: NIVEL_INICIAL_MAX_ARBOL },
 };
 
 const TOP = 20;
@@ -196,8 +205,9 @@ function validar(c: Record<string, unknown>): Envio | { error: string; codigo?: 
 	const { juego, partida, nivelInicial, eventos, apodo, token } = c;
 	if (typeof juego !== 'string' || !(juego in JUEGOS)) return { error: '"juego" falta o no tiene ranking.' };
 	if (typeof partida !== 'string' || !UUID.test(partida)) return { error: '"partida" falta o no es válida.' };
-	if (typeof nivelInicial !== 'number' || !Number.isInteger(nivelInicial) || nivelInicial < 0 || nivelInicial > NIVEL_INICIAL_MAX)
-		return { error: `"nivelInicial" tiene que ser un entero de 0 a ${NIVEL_INICIAL_MAX}.` };
+	const nivelMax = JUEGOS[juego].nivelInicialMax;
+	if (typeof nivelInicial !== 'number' || !Number.isInteger(nivelInicial) || nivelInicial < 0 || nivelInicial > nivelMax)
+		return { error: `"nivelInicial" tiene que ser un entero de 0 a ${nivelMax}.` };
 	if (!Array.isArray(eventos) || eventos.length === 0 || eventos.length > JUEGOS[juego].eventosMax)
 		return { error: '"eventos" tiene que ser la lista de lo que pasó en la partida.' };
 	// Apodo libre: largo, caracteres, números y palabras feas (apodos.js y palabras-prohibidas.js)

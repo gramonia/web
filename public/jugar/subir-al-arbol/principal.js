@@ -7,6 +7,8 @@ import { crearBucle, alOcultar } from '../comun/bucle.js';
 import { mostrar, llenarFin } from '../comun/pantallas.js';
 import { crearAlmacen } from '../comun/guardado.js';
 import { semillaNueva } from '../comun/azar.js';
+import { anotarPaso } from './registro.js';
+import { ofrecerGuardado, mostrarTop, prepararPartida, tomarPartida } from './ranking.js';
 import { configurarSonido, activarAudio, alternarSilencio, estaSilenciado, tono, melodia, tocarMusica, pausarMusica, seguirMusica, pararMusica } from '../comun/sonido.js';
 
 const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
@@ -70,7 +72,7 @@ const sonidos = {
 // Tiempos de Regina y las flores; el vuelo, más largo para verlo irse.
 const FINAL = { destino: 120, paso: 110, baja: 2.6, abrazo: 2.4, subida: 1.6, vuelo: 2.4 };
 
-const juego = { estado: 'cargando', partida: null, aviso: null, sprites: null, verCajas: false, final: null, reloj: 0 };
+const juego = { estado: 'cargando', partida: null, aviso: null, sprites: null, verCajas: false, final: null, reloj: 0, pasos: 0, registro: null, antesDelRanking: null };
 
 function vidasHtml(v) {
 	return Array.from({ length: v.max }, (_, i) => `<span${i < v.quedan ? '' : ' class="vacia"'}>♥</span>`).join('');
@@ -112,11 +114,18 @@ function irAlInicio() {
 	$('record-inicio').textContent = almacen.leerRecord();
 	verJuego(false);
 	mostrar('p-inicio');
+	prepararPartida();
 }
 
-function empezar() {
+// La semilla la da el servidor (para el ranking); sin red, se juega igual con una propia y esa partida no se guarda
+async function empezar() {
+	if (juego.estado === 'empezando') return;
 	activarAudio();
-	juego.partida = nuevoEstado({ semilla: semillaNueva() });
+	juego.estado = 'empezando';
+	const abierta = await tomarPartida();
+	juego.registro = { partida: abierta?.partida ?? null, nivelInicial: 0, eventos: [], prueba: DEBUG };
+	juego.pasos = 0;
+	juego.partida = nuevoEstado({ semilla: abierta?.semilla ?? semillaNueva() });
 	juego.final = null;
 	juego.estado = 'jugando';
 	soltarTodo();
@@ -161,7 +170,27 @@ function terminar() {
 	if (!p.ganado) sonidos.fin();
 	verJuego(false);
 	mostrar('p-fin');
+	ofrecerGuardado($('fin-ranking'), { registro: juego.registro, puntaje: puntos, alVerRanking: abrirRanking });
+	prepararPartida();
 	$('b-otra-vez').focus();
+}
+
+function abrirRanking(resaltar = null) {
+	if (juego.estado === 'ranking') return;
+	const pantalla = [...document.querySelectorAll('.pantalla')].find((p) => !p.hidden);
+	juego.antesDelRanking = { estado: juego.estado, pantalla: pantalla?.id ?? null, foco: document.activeElement };
+	juego.estado = 'ranking';
+	mostrar('p-ranking');
+	$('b-ranking-volver').focus();
+	mostrarTop({ tabla: $('ranking-tabla'), estado: $('ranking-estado') }, resaltar);
+}
+
+function cerrarRanking() {
+	if (juego.estado !== 'ranking') return;
+	const { estado, pantalla, foco } = juego.antesDelRanking;
+	juego.estado = estado;
+	mostrar(pantalla);
+	foco?.focus?.();
 }
 
 function empezarFinal() {
@@ -208,11 +237,15 @@ function paso(dt) {
 	controlar(p, apretado('izquierda'), apretado('derecha'), apretado('saltar'));
 	const antes = metros(p);
 	const pasa = avanzar(p, dt);
+	anotarPaso(juego.registro.eventos, pasa, p, ++juego.pasos);
 	if (pasa.salto) sonidos.salto();
 	else if (pasa.rama) sonidos.pisar();
 	if (pasa.quiebre) sonidos.quiebre();
 	if (pasa.suelta) sonidos.suelta();
-	if (pasa.caida) sonidos.caida();
+	if (pasa.caida) {
+		sonidos.caida();
+		if (!pasa.fin) avisar('¡Tené más cuidado!');
+	}
 	if (pasa.vidaExtra) {
 		sonidos.vida();
 		avisar('¡Una vida más!');
@@ -250,6 +283,10 @@ function saltarA(metro) {
 }
 
 addEventListener('keydown', (e) => {
+	if (juego.estado === 'ranking') {
+		if (e.code === 'Escape') cerrarRanking();
+		return;
+	}
 	if (e.code === 'Space' && juego.estado === 'inicio' && !e.repeat) empezar();
 	else if (e.code === 'KeyP' || e.code === 'Escape') juego.estado === 'pausa' ? seguir() : pausar();
 	else if (e.code === 'KeyM') {
@@ -267,6 +304,8 @@ addEventListener('keydown', (e) => {
 $('b-jugar').addEventListener('click', empezar);
 $('b-otra-vez').addEventListener('click', empezar);
 $('b-seguir').addEventListener('click', seguir);
+$('b-ranking').addEventListener('click', () => abrirRanking());
+$('b-ranking-volver').addEventListener('click', cerrarRanking);
 $('b-pausa').addEventListener('click', pausar);
 $('b-sonido').addEventListener('click', () => {
 	activarAudio();

@@ -19,7 +19,8 @@ description: Ranking de los juegos web de Gramonia: partidas con semilla abierta
 
 ## Sumar ranking a un juego
 1. Modelo determinista con semilla y paso fijo; `verificar-partida.js` y `puntaje-maximo.js` (ver los de Caperucita) con sus tests.
-2. En `src/worker.ts`, sumar el juego a `JUEGOS` con `maximo`, `verificar` y `eventosMax`. El `juego` es el slug; `nivel` es un entero que documenta cada juego.
+2. En `src/worker.ts`, sumar el juego a `JUEGOS` con `maximo`, `verificar`, `eventosMax` y `nivelInicialMax`. El `juego` es el slug: cada juego tiene su ranking y no se mezclan. `nivel` es un entero que documenta cada juego.
+   - La verificación corre en el Worker: que no repita la física paso a paso si es cara (unos ms de CPU como mucho). Caperucita y Subir al Árbol comprueban eventos contra el mundo de la semilla (ver sus `verificar-partida.js`).
 3. En el juego, `crearRanking` y las pantallas del formulario y el top (estilos en `comun/juego.css`).
 4. `tests/worker.test.mjs` carga el Worker: si un import se rompe, falla. En CI también corre `wrangler deploy --dry-run`.
 
