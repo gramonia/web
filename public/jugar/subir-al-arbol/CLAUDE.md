@@ -1,16 +1,42 @@
 # Subir al Árbol (`/jugar/subir-al-arbol/`)
 
-- **Categoría**: Escalada · **Zona**: Árbol Mágico · **Estado**: En desarrollo (con botón "Jugar" en el catálogo; sigue con `noindex` y fuera del sitemap). Fases 1, 2 y 2b hechas: ramas, hojas y tronco con arte de PixelLab; Regina, el cielo y lo demás siguen con formas.
-- **Mecánica**: rebote automático; quien juega solo elige el costado. Hay que llegar a la **copa, a 2500 m** (1 m = 20 unidades), y quien llega, gana. Ramas (`TIPOS`): gruesa, fina (rebota 0,9 y se dobla), ramita (un rebote y se quiebra), hoja (no rebota: aguanta 0,4 s y se cae con Regina), mece (va y viene) y luz. La generación usa una cadena de ramas del **camino** (`r.camino`): cada una queda al alcance de la anterior (salto × 0,85, y de costado a 0,7 de la velocidad). Las otras ramas no pueden quedar arriba de la rama del camino de abajo. La dificultad sale de `DIFICULTAD` (por metros, interpolada), con descansos cada 250 m. En el espacio (desde 1800 m) la gravedad es 0,7. Los bordes frenan: no se pasa al otro lado. Al caer por debajo de la cámara se pierde una vida, Regina se pone triste (`e.triste`), aparece una rama de rescate y tiene 1,5 s de invulnerabilidad. 3 vidas, una más cada 250 m (máximo 5). `puntaje(e)` = metros + plumas × 5 + bonus si llega a la copa (baja con el tiempo).
-- **Controles**: tocar o mantener la mitad izquierda o derecha (en la compu, ← → o A D). Al modelo solo le llega `controlar(e, izquierda, derecha)`: eso es lo que anotaría el ranking. Espacio empieza, P pausa, M sonido. Con `?debug=1`, U sube 100 m (para ver las etapas de arriba) y C muestra las colisiones: superficie pisable en rojo, la tolerancia de los pies en rosa y el ancho del dibujo en celeste.
-- **Tests**: un jugador perfecto (que va a la siguiente rama del camino) llega a la copa con 100 semillas, sin perder vidas y en 1 a 4 minutos. Si cambiás `FISICA`, `DIFICULTAD` o `CAMINO`, ese test te dice si se rompió la regla de oro o el ritmo.
+- **Categoría**: Escalada · **Zona**: Árbol Mágico · **Estado**: En desarrollo (con botón "Jugar" en el catálogo; sigue con `noindex` y fuera del sitemap). Hechas las fases 1 y 2 y los arreglos después de jugarla. Se dejó el pixel art y se usa el dibujo de Regina y las flores. PixelLab y la fase 2b quedan en pausa.
+- **Mecánica**: Regina trepa el Árbol Mágico saltando de rama en rama hasta la **copa, a 2500 m** (1 m = 20 unidades), donde la busca el Rocanón. El **tronco** va al medio (`TRONCO.ancho`), es fondo y no se pisa. Las **ramas** salen de sus costados (`lado` -1 o 1, con la base pegada al tronco) y se pisan solo desde arriba. Las que se rompen van montadas en la punta de otra rama (`padre`), nunca sueltas:
+  - **ramita**: se quiebra 0,6 s después de pisarla, o al saltar desde ella;
+  - **hoja**: se suelta 0,4 s después de pisarla y cae con Regina, que puede saltar mientras tanto.
+
+  Las ramas sólidas son gruesa, fina (se curva al pisarla, solo en el dibujo) y luz (en el espacio).
+- **Generación**: una cadena de ramas del **camino** (`r.camino`). Cada una queda al alcance de la anterior: salto × 0,85 del mismo lado y, para cruzar al otro lado del tronco, además, de costado a 0,7 de la velocidad (`maximoParaCruzar`). Hay ramas de más, sólidas, entre medio. La dificultad sale de `DIFICULTAD` (por metros, interpolada), con descansos cada 250 m. En el espacio (desde 1800 m) la gravedad es 0,7.
+- **Vidas**: caerse por debajo de la cámara o salirse de la pantalla por un costado es caerse del árbol. Se pierde una vida, Regina se pone triste (`e.triste`), aparece una rama de rescate y tiene 1,5 s de invulnerabilidad. 3 vidas, una más cada 250 m (máximo 5). La cámara solo sube.
+- **Puntaje**: `puntaje(e)` = metros + plumas × 5 + bonus si llega a la copa (baja con el tiempo). El récord guarda el puntaje.
+- **Etapas** (`ETAPAS`): mañana, tarde, noche, nubes de noche (cielo de noche con estrellas-pluma, nubes en dos capas a distinta velocidad y unas pocas transparentes delante del tronco), espacio y la copa.
+- **Final**: en la copa no hay control. Regina camina hasta su lugar, el Rocanón baja, se abrazan, ella se sube y se van volando (`pasoFinal` en `principal.js`, con los sheets de `/img/personajes/rocanon/`). Después viene la pantalla de victoria con puntos, metros, plumas y tiempo.
+
+## Controles
+- **Celu**: botones ◀ ▶ abajo a la izquierda y **Saltar** abajo a la derecha, semitransparentes (solo con pantalla táctil). **Compu**: ← → o A D para moverse; ↑, W o Espacio para saltar. Espacio empieza desde el menú, P pausa, M sonido.
+- **Salto**: solo parada en una rama, sin doble salto. Coyote de 0,1 s, salto anticipado de 0,1 s y altura variable: soltar antes corta la subida (`FISICA.corte`). Con el botón apretado sube ~233 unidades.
+- Al modelo solo le llega `controlar(e, izquierda, derecha, saltar)`: eso es lo que anotaría el ranking. El `verificar-partida.js` y el `puntaje-maximo.js` de este juego se hacen en la fase del ranking (los de Caperucita no se tocan).
+- **Con `?debug=1`**:
+  - U sube 100 m, N pasa a la etapa siguiente y K lleva cerca de la copa, para ver el final (dejan a Regina en una rama de rescate);
+  - C muestra las colisiones: la superficie pisable en rojo, la tolerancia de los pies en rosa y la caja de Regina.
+
+## Tests
+`tests/subir-al-arbol.test.mjs` prueba:
+- un jugador perfecto con el control nuevo: camina hasta donde conviene y salta. Llega a la copa con 100 semillas, sin perder vidas y en 1 a 4 minutos (hoy, de 210 a 227 s);
+- que las ramas salgan del tronco, que ramitas y hojas vayan en la punta y que se cumpla la regla de oro;
+- el salto (variable, coyote, anticipado, sin doble salto), la ramita, la hoja, los costados, las vidas y las etapas.
+
+Si cambiás `FISICA`, `DIFICULTAD`, `CAMINO` o `TRONCO`, esos tests te dicen si se rompió algo.
 
 ## Archivos
-- `config.js`: todo lo ajustable. `reglas.js`: modelo sin DOM (lo testea `tests/subir-al-arbol.test.mjs`).
-- `pixeles.js`: lienzo chico de 180 px de ancho para la columna, agrandado por un entero sin suavizar; con la pantalla acostada manda el alto (mínimo 320 px) y la columna queda centrada.
-- `img/ramas.webp` + `ramas.json`: los arma `scripts/sprites-arbol.mjs` con los originales de `temp/arbol/` (cuadros, `superficie` y tramo pisable). Las ramas que se estiran (gruesa, fina, mece, luz, copa) son base + centros + punta de 16 px; la ramita (32 px) y la hoja (24 px) tienen medida fija. `PIEZAS` en `config.js` copia esas medidas, y `medidas(tipo, ancho)` da el ancho pisable y el del dibujo; un test compara `PIEZAS` con `ramas.json`. Si rehacés el arte, corré el script y ajustá `PIEZAS`.
-- `dibujo.js`: dibuja en píxeles enteros (1 px = 2 unidades). La gruesa se hunde 1 px al pisarla, la fina se curva por tramos (`GOLPE`) y del lado izquierdo del tronco las ramas van en espejo. La ramita pasa por sus 3 cuadros en `TIPOS.ramita.quiebre` y sus mitades caen girando; la hoja muestra firme, suelta (al pisarla) e inclinada (al caer). `principal.js`: une todo con `../comun/` (ver `../comun/README.md`).
-- `index.html`: HUD (vidas, metros, plumas) y pantallas (`p-inicio`, `p-pausa`, `p-fin` con plumas y tiempo). `estilos.css`: importa `../comun/juego.css`.
+- `config.js`: todo lo ajustable. `reglas.js`: modelo sin DOM.
+- `dibujo.js`: dibuja en unidades del mundo (360 × 640 con `crearVista`, DPR hasta 2, suavizado normal):
+  - Regina con sus sprites (`quieta` = frente, `caminar`/`correr` sobre la rama, cuadros 3 y 10 de `correr` en el aire, `triste` al perder una vida) a escala 0,4;
+  - el tronco desde `img/tronco.webp`, repetido hacia arriba;
+  - ramas, ramitas, hojas y la copa provisoria en código (marrones, contorno `#3b2a14`, puntas redondeadas y hojitas verdes). Cuando esté el dibujo de la copa: `ARTE_COPA = 'img/copa.webp'`.
+- `principal.js`: bucle, controles, HUD, pantallas, el final y los atajos de debug, sobre `../comun/` (ver `../comun/README.md`).
+- `index.html`: HUD (vidas, metros, plumas), botones en pantalla (`#controles`) y pantallas (`p-inicio`, `p-pausa`, `p-fin`). `estilos.css`: importa `../comun/juego.css`.
+- `scripts/sprites-arbol.mjs`: exporta `temp/arbol/tronco.psd` con ag-psd a `img/tronco.webp`. Usa la imagen compuesta, saca el cielo de los costados y funde arriba con abajo para que se repita sin costura. Informa cuánto se notaba la costura (hoy, de 52,7 a 4,5). El PSD también trae la capa `nido_rocanron`, una ilustración con cielo de fondo que todavía no se usa.
 
 ## Para publicarlo
 Cambiar `estado` en `src/data/juegos.json`, sacar el `noindex` de `index.html`, sumarlo a `customPages` del sitemap (`astro.config.mjs`), portada e imagen para compartir.
