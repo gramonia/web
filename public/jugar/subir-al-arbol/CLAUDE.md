@@ -35,7 +35,7 @@ Si cambiás `FISICA`, `DIFICULTAD`, `CAMINO` o `TRONCO`, esos tests te dicen si 
   - el tronco: `img/tronco-base.webp` una vez, con las raíces en el pasto, y arriba `img/tronco.webp` repetido hasta la copa (las imágenes miden el doble de ancho que el tronco);
   - ramas, ramitas, hojas y la copa provisoria en código (marrones, contorno `#3b2a14`, puntas redondeadas y hojitas verdes). Cuando esté el dibujo de la copa: `ARTE_COPA = 'img/copa.webp'`.
 - `principal.js`: bucle, controles, HUD, pantallas, el final y los atajos de debug, sobre `../comun/` (ver `../comun/README.md`).
-- `musica/juego.mp3` ("Path Through the Ferns"): suena en loop durante la partida y el final, se pausa con la pausa y se corta en la pantalla final. M la silencia.
+- `musica/juego.mp3` ("Path Through the Ferns", convertida con `scripts/musica.mjs`: mono 64 kbps, 1,3 MB): suena en loop durante la partida y el final, se pausa con la pausa y se corta en la pantalla final. M la silencia.
 - `index.html`: HUD (vidas, metros, plumas), botones en pantalla (`#controles`) y pantallas (`p-inicio`, `p-pausa`, `p-fin`). `estilos.css`: importa `../comun/juego.css`.
 - `scripts/sprites-arbol.mjs`: corta `temp/arbol/tronco_largo.png` (fondo transparente) en dos piezas: el tramo recto que se repite y la base. Las primeras filas del tramo se funden con lo que sigue debajo en el original, así no se ve la costura y la última fila empalma con la base. Informa cuánto se notaba la costura (hoy, de 30,6 a 5,2). `tronco.psd` y `tronco_ramas_hojas.png` (tronco con ramas lilas pintadas) no se usan: las ramas pintadas en el fondo se confundirían con las que se pisan.
 

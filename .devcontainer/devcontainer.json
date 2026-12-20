@@ -22,9 +22,10 @@
     "4321": { "label": "Astro dev", "onAutoForward": "openBrowser" }
   },
 
+  // ffmpeg: para scripts/musica.mjs y scripts/sonidos-keimy.mjs.
   // La feature de Claude Code se instala como root: le damos el npm global a "node"
   // para que el auto-update funcione, y actualizamos al crear el contenedor.
-  "postCreateCommand": "sudo chown -R node:node /home/node/.claude && sudo chown -R node:npm /usr/local/share/npm-global && npm install -g @anthropic-ai/claude-code@latest && if [ -f package.json ]; then npm install; fi",
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y ffmpeg && sudo chown -R node:node /home/node/.claude && sudo chown -R node:npm /usr/local/share/npm-global && npm install -g @anthropic-ai/claude-code@latest && if [ -f package.json ]; then npm install; fi",
 
   "customizations": {
     "vscode": {
