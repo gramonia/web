@@ -42,6 +42,14 @@
 
 		<p id="aviso" class="anuncio" aria-live="polite" hidden></p>
 
+		<div id="controles" hidden>
+			<div class="controles-grupo">
+				<button type="button" class="control" data-control="izquierda" aria-label="Izquierda">◀</button>
+				<button type="button" class="control" data-control="derecha" aria-label="Derecha">▶</button>
+			</div>
+			<button type="button" class="control saltar" data-control="saltar">Saltar</button>
+		</div>
+
 		<section id="p-cargando" class="pantalla">
 			<div class="cartel"><p>Cargando…</p></div>
 		</section>
@@ -49,10 +57,10 @@
 		<section id="p-inicio" class="pantalla" data-sin-salto hidden>
 			<div class="cartel">
 				<h1>Subir al Árbol</h1>
-				<p class="bajada">Rebotá de rama en rama y subí todo lo que puedas. Ojo con las ramitas, que se quiebran, y con las hojas, que se caen.</p>
-				<p class="ayuda">Tocá la mitad izquierda o derecha de la pantalla para ir para ese lado. Llegá a la copa, a 2500 metros.</p>
-				<p class="ayuda teclado">En la compu: ← → para moverte, Espacio para empezar, P para pausa, M para el sonido.</p>
-				<p class="ayuda">Récord: <span id="record-inicio">0</span> m</p>
+				<p class="bajada">Saltá de rama en rama y llegá a la copa, a 2500 metros, donde te espera el Rocanón. Ojo con las ramitas, que se quiebran, y con las hojas, que se caen.</p>
+				<p class="ayuda tactil">Movete con ◀ ▶ y saltá con el botón Saltar. Si lo mantenés apretado, saltás más alto.</p>
+				<p class="ayuda teclado">En la compu: ← → para moverte, ↑ o Espacio para saltar (más tiempo, más alto), P para pausa, M para el sonido.</p>
+				<p class="ayuda">Récord: <span id="record-inicio">0</span> puntos</p>
 				<div class="acciones-pantalla">
 					<button type="button" class="boton" id="b-jugar">▶ Jugar</button>
 					<a class="boton claro" href="/mapa/">Volver al mapa</a>
@@ -73,10 +81,10 @@
 		<section id="p-fin" class="pantalla" data-sin-salto hidden>
 			<div class="cartel">
 				<h2 id="fin-titulo">¡Se terminó!</h2>
-				<p class="puntaje-final">Subiste <strong data-fin="puntos">0</strong> metros</p>
-				<p class="ayuda">Plumas: <span id="fin-plumas">0</span> · Tiempo: <span id="fin-tiempo">0:00</span></p>
+				<p class="puntaje-final"><strong data-fin="puntos">0</strong> puntos</p>
+				<p class="ayuda">Subiste <span id="fin-metros">0</span> m · Plumas: <span id="fin-plumas">0</span> · Tiempo: <span id="fin-tiempo">0:00</span></p>
 				<p class="nuevo-record" data-fin="nuevo-record" hidden>¡Récord nuevo!</p>
-				<p class="ayuda">Récord: <span data-fin="record">0</span> m</p>
+				<p class="ayuda">Récord: <span data-fin="record">0</span> puntos</p>
 				<div class="acciones-pantalla">
 					<button type="button" class="boton" id="b-otra-vez">Jugar otra vez</button>
 					<a class="boton claro" href="/mapa/">Volver al mapa</a>

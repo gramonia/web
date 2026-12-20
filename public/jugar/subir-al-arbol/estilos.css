@@ -1,9 +1,6 @@
 /* La base (pantallas, carteles, botones, HUD) es la común. Acá, solo lo propio de Subir al Árbol. */
 @import url("../comun/juego.css");
 
-/* El lienzo de pixel art se agranda sin suavizar (ver pixeles.js) */
-#lienzo { image-rendering: pixelated; }
-
 .vidas span { color: var(--arcoiris-rojo); }
 .vidas .vacia { color: var(--suave); opacity: .45; }
 .vidas { font-size: 18px; letter-spacing: 1px; }
@@ -11,3 +8,51 @@
 /* Tres pastillas y dos botones en 360 px: más chicas, y si no entran, bajan */
 #hud .hud-grupo:first-child { flex-wrap: wrap; gap: 6px; }
 #hud .pastilla { font-size: 17px; padding: 1px 8px; }
+
+/* Botones en pantalla: grandes y semitransparentes, abajo, para no tapar las ramas de arriba de Regina */
+#controles {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-end;
+	padding: 0 12px calc(12px + env(safe-area-inset-bottom));
+	pointer-events: none;
+}
+.controles-grupo { display: flex; gap: 10px; }
+.control {
+	pointer-events: auto;
+	width: 68px;
+	height: 68px;
+	border: 3px solid var(--contorno);
+	border-radius: var(--borde-boton);
+	background: rgb(255 255 255 / .38);
+	color: var(--contorno);
+	font: 800 26px/1 var(--letra-texto);
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+	-webkit-tap-highlight-color: transparent;
+}
+.control.saltar {
+	width: 96px;
+	height: 96px;
+	background: rgb(255 214 102 / .5);
+	font: 20px/1 var(--letra-titulo);
+}
+.control.apretado { background: rgb(255 255 255 / .7); transform: scale(.94); }
+.control.saltar.apretado { background: rgb(255 214 102 / .85); }
+
+/* En la compu se juega con el teclado */
+@media (hover: hover) and (pointer: fine) {
+	#controles { display: none; }
+	.tactil { display: none; }
+}
+/* Celu acostado: más chicos */
+@media (max-height: 430px) {
+	.control { width: 54px; height: 54px; font-size: 22px; }
+	.control.saltar { width: 76px; height: 76px; font-size: 17px; }
+}
