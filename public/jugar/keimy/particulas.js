@@ -73,7 +73,7 @@ export function dibujar(ctx) {
 	for (const p of lista) {
 		const f = p.vida / p.total;
 		ctx.globalAlpha = Math.min(1, f * 1.5);
-		const miga = p.variante ? imagen(`efectos/miga_${p.variante}`) : null;
+		const miga = p.variante ? imagen(`/jugar/comun/img/migas/miga_${p.variante}.webp`) : null;
 		if (miga) {
 			const lado = p.tam * 3.2;
 			ctx.save();

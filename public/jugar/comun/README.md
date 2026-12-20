@@ -19,3 +19,7 @@ Módulos ES sin build y sin dependencias, que usan todos los juegos de `public/j
 | `tokens.css` | Colores, letras, bordes y sombras de Gramonia (`--contorno`, `--oro`, `--letra-titulo`, `--borde-dibujo`…). Los usan el sitio y todos los juegos. Guía: `docs/estetica.md`. |
 | `estetica.js` | Los tokens para el canvas: `paleta()` → `{ contorno, oro, fuego, … }` ya resueltos, `token(nombre)`, `letra('titulo', 24)` para `ctx.font`. |
 | `juego.css` | Estilos base de pantallas, carteles, botones, HUD y `.anuncio` (aviso breve durante la partida) de la plantilla (importa `tokens.css`). |
+
+## Dibujos compartidos (`img/`)
+
+- `img/migas/miga_1.webp` … `miga_8.webp`: migas sueltas (de `scripts/sprites-keimy.mjs`). Keimy las usa como partículas al limpiar y Los quesos de Kiribiki como el puñado de migas que cae (oscurecidas, para que no se confundan con queso). Se cargan con una ruta absoluta (`/jugar/comun/img/migas/…`); los instalables ya guardan toda la carpeta `comun/`.

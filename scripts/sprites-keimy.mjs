@@ -309,7 +309,7 @@ async function migasSueltas() {
 		const left = Math.max(0, m.x0 - margen), top = Math.max(0, m.y0 - margen);
 		const width = Math.min(hoja.ancho - left, m.x1 - m.x0 + 1 + 2 * margen), height = Math.min(hoja.alto - top, m.y1 - m.y0 + 1 + 2 * margen);
 		const recorte = await crudo(hoja.px, hoja.ancho, hoja.alto).extract({ left, top, width, height }).png().toBuffer();
-		await guardar(sharp(recorte).resize(MAXIMO.miga, MAXIMO.miga, { fit: 'inside', withoutEnlargement: true }), `efectos/miga_${++n}.webp`);
+		await guardar(sharp(recorte).resize(MAXIMO.miga, MAXIMO.miga, { fit: 'inside', withoutEnlargement: true }), `../../comun/img/migas/miga_${++n}.webp`);
 	}
 }
 
