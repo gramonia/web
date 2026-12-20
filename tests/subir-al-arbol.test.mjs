@@ -59,32 +59,51 @@ test('un jugador perfecto llega a la copa con 100 semillas, sin perder vidas y e
 	assert.ok(Math.min(...tiempos) >= 60 && Math.max(...tiempos) <= 240, `tiempos de ${Math.min(...tiempos).toFixed(0)} a ${Math.max(...tiempos).toFixed(0)} s`);
 });
 
-test('el árbol: las ramas salen del tronco, lo que se rompe va en la punta y el camino respeta la regla de oro', () => {
+test('el árbol: las ramas salen del tronco y el camino respeta la regla de oro', () => {
 	for (const semilla of [3, 9, 27]) {
 		const ramas = arbolEntero(semilla);
 		for (const r of ramas) {
 			const izquierda = r.x - r.ancho / 2, derecha = r.x + r.ancho / 2;
 			assert.ok(izquierda >= -0.001 && derecha <= MUNDO.ancho + 0.001, `rama fuera de la pantalla en ${r.y}`);
-			if (r.lado === 0) continue;
+			if (r.lado === 0 || r.rescate) continue;
 			const base = r.lado < 0 ? derecha : izquierda;
-			if (r.tipo === 'ramita' || r.tipo === 'nube') {
-				assert.ok(r.padre, `${r.tipo} suelta en ${r.y}`);
-				assert.equal(r.y, r.padre.y);
-				assert.ok(Math.abs(base - (r.padre.x + (r.lado * r.padre.ancho) / 2)) < 1e-6, 'la punta empieza donde termina la rama');
-			} else if (!r.rescate) assert.ok(Math.abs(base - BORDE_TRONCO[r.lado]) < 1e-6, `rama que no sale del tronco en ${r.y}`);
+			assert.ok(Math.abs(base - BORDE_TRONCO[r.lado]) < 1e-6, `rama que no sale del tronco en ${r.y}`);
 		}
 		const camino = ramas.filter((r) => r.camino);
 		assert.equal(camino.at(-1).tipo, 'copa');
 		assert.equal(camino.at(-1).y, ALTURA_COPA);
 		for (let i = 1; i < camino.length; i++) {
 			const [u, r] = [camino[i - 1], camino[i]];
-			assert.notEqual(r.tipo, 'nube');
-			assert.notEqual(r.tipo, 'ramita');
 			const dy = r.y - u.y;
 			assert.ok(dy > 0 && dy <= alturaDeSalto(u.y) * CAMINO.margenSalto + 1e-6, `salto de ${dy.toFixed(0)} en ${u.y.toFixed(0)}`);
-			if (u.lado !== 0 && r.lado !== 0 && u.lado !== r.lado) assert.ok(dy <= maximoParaCruzar(u.y) + 1e-6, `cruce de ${dy.toFixed(0)} en ${u.y.toFixed(0)}`);
+			if (u.lado !== 0 && r.lado !== 0 && u.lado !== r.lado) {
+				assert.ok(dy <= maximoParaCruzar(u.y) + 1e-6, `cruce de ${dy.toFixed(0)} en ${u.y.toFixed(0)}`);
+				assert.ok(!['seca', 'nube'].includes(u.tipo), `cruce desde una ${u.tipo} en ${u.y.toFixed(0)}`);
+			}
 		}
 	}
+});
+
+test('ramas secas y nubes según la altura: nada hasta 200 m, cada vez más, y sin comunes en los últimos 100 m', () => {
+	const tramos = [[0, 200], [200, 500], [500, 1500], [1500, 2000], [2000, 2400], [2400, 2500]].map(([desde, hasta]) => ({ desde, hasta, seca: 0, nube: 0, total: 0 }));
+	for (let semilla = 1; semilla <= 20; semilla++) {
+		for (const r of arbolCompleto(semilla).ramas) {
+			const m = r.y / METRO;
+			const t = tramos.find((t) => m >= t.desde && m < t.hasta);
+			if (!t || r.piso || r.tipo === 'copa') continue;
+			t.total++;
+			if (r.tipo === 'seca' || r.tipo === 'nube') t[r.tipo]++;
+		}
+	}
+	const parte = (t, tipo) => t[tipo] / t.total;
+	const [hasta200, hasta500, hasta1500, hasta2000, hasta2400, ultimos] = tramos;
+	assert.equal(hasta200.seca + hasta200.nube, 0);
+	assert.equal(hasta500.nube, 0);
+	assert.ok(parte(hasta500, 'seca') > 0.04 && parte(hasta500, 'seca') < 0.16, `${parte(hasta500, 'seca')}`);
+	assert.ok(parte(hasta1500, 'seca') > 0.14 && parte(hasta1500, 'seca') < 0.26 && parte(hasta1500, 'nube') > 0.02 && parte(hasta1500, 'nube') < 0.09);
+	assert.ok(parte(hasta2000, 'seca') > 0.4 && parte(hasta2000, 'nube') > 0.08);
+	assert.ok(1 - parte(hasta2400, 'seca') - parte(hasta2400, 'nube') < 0.2, 'de 2000 a 2400, casi todas se rompen');
+	assert.equal(ultimos.total, ultimos.seca + ultimos.nube, 'en los últimos 100 m no hay ramas comunes');
 });
 
 // Estado de prueba: parada en el medio de una rama propia, lejos del piso
@@ -165,9 +184,9 @@ test('salto anticipado: apretar justo antes de apoyarse salta al apoyarse', () =
 	assert.ok(e.vy > 0);
 });
 
-test('la ramita se quiebra un momento después de pisarla', () => {
-	const { e, rama } = enRama('ramita');
-	pasos(e, TIPOS.ramita.quiebre - 0.05);
+test('la rama seca se quiebra un momento después de pisarla', () => {
+	const { e, rama } = enRama('seca');
+	pasos(e, TIPOS.seca.quiebre - 0.05);
 	assert.equal(rama.cae, false);
 	const lista = pasos(e, 0.1);
 	assert.ok(lista.some((p) => p.quiebre));
@@ -175,8 +194,8 @@ test('la ramita se quiebra un momento después de pisarla', () => {
 	assert.equal(e.apoyo, null);
 });
 
-test('la ramita también se quiebra al saltar desde ella', () => {
-	const { e, rama } = enRama('ramita');
+test('la rama seca también se quiebra al saltar desde ella', () => {
+	const { e, rama } = enRama('seca');
 	const p = pasos(e, PASO, false, false, true);
 	assert.equal(p[0].salto, true);
 	assert.equal(rama.cae, true);
@@ -195,7 +214,7 @@ test('la nube desaparece a los 0,4 s y Sofía se cae, salvo que salte antes', ()
 	pasos(e, 0.3);
 	assert.equal(rama.y, y, 'la nube no se cae: desaparece');
 	assert.ok(e.y < y);
-	assert.ok(TIPOS.nube.desaparece < TIPOS.ramita.quiebre, 'la ramita dura más que la nube');
+	assert.ok(TIPOS.nube.desaparece < TIPOS.seca.quiebre, 'la seca dura más que la nube');
 	const otra = enRama('nube');
 	pasos(otra.e, 0.2);
 	assert.equal(pasos(otra.e, PASO, false, false, true)[0].salto, true);

@@ -1,7 +1,7 @@
 // Modelo de Subir al Árbol: trepar el Árbol Mágico saltando de rama en rama hasta la copa. Las ramas salen del
 // tronco, a la izquierda o a la derecha, y se pisan desde arriba. Sin DOM: lo usan el juego, los tests y (con el
 // ranking) el Worker. Con la misma semilla y los mismos controles sale siempre lo mismo.
-import { MUNDO, METRO, COPA, TRONCO, PERSONAJE, FISICA, TIPOS, CAIDA, GOLPE, CAMINO, DIFICULTAD, PUNTA, DESCANSO, ETAPAS, VIDAS, INVULNERABLE, RESCATE, PLUMAS, PUNTAJE } from './config.js';
+import { MUNDO, METRO, COPA, TRONCO, PERSONAJE, FISICA, TIPOS, CAIDA, GOLPE, CAMINO, DIFICULTAD, FRAGILES, DESCANSO, ETAPAS, VIDAS, INVULNERABLE, RESCATE, PLUMAS, PUNTAJE } from './config.js';
 import { generadorDeSemilla, entre } from '../comun/azar.js';
 import { nuevasVidas, perderVida, sinVidas, ganarVida } from '../comun/vidas.js';
 
@@ -65,7 +65,7 @@ function elegirPorPeso(rng, pesos) {
 }
 
 // `lado`: -1 izquierda, 1 derecha (0: atraviesa todo, como el piso o la copa). `desde`: de dónde sale (el borde
-// del tronco o la punta de otra rama). La rama va de `desde` hacia afuera, `largo` unidades.
+// del tronco). La rama va de `desde` hacia afuera, `largo` unidades.
 function nuevaRama(lado, desde, largo, y, tipo, extra = {}) {
 	const x = desde + ((lado || 1) * largo) / 2;
 	return { lado, x, ancho: largo, y, tipo, cae: false, vy: 0, giro: 0, golpe: 0, pisada: undefined, ...extra };
@@ -81,15 +81,13 @@ function agregar(e, rama) {
 const deTronco = (lado, largo, y, tipo, extra) => nuevaRama(lado, BORDE_TRONCO[lado], Math.min(largo, ESPACIO_AL_COSTADO), y, tipo, extra);
 const enDescanso = (m) => m >= DESCANSO.desde && m < DESCANSO.hasta && m % DESCANSO.cada < DESCANSO.largo;
 
-// Una ramita o una nube montada en la punta de la rama, si entra antes del borde de la pantalla
-function ponerPunta(e, rama, d) {
-	if (e.rngRamas() >= d.punta) return;
-	const tipo = elegirPorPeso(e.rngRamas, d.enPunta);
-	const punta = rama.x + (rama.lado * rama.ancho) / 2;
-	const lugar = rama.lado < 0 ? punta - CAMINO.bordePantalla : MUNDO.ancho - CAMINO.bordePantalla - punta;
-	const largo = Math.min(entre(e.rngRamas, PUNTA.largo[0], PUNTA.largo[1]), lugar);
-	if (largo < PUNTA.largo[0] * 0.75) return;
-	agregar(e, nuevaRama(rama.lado, punta, largo, rama.y, tipo, { padre: rama }));
+export const esFragil = (r) => r.tipo === 'seca' || r.tipo === 'nube';
+
+// Seca, nube o (el resto) la común que se pase, según FRAGILES
+function conFragiles(e, m, comun) {
+	const f = FRAGILES.findLast((f) => m >= f.desde);
+	const r = e.rngRamas();
+	return r < f.seca ? 'seca' : r < f.seca + f.nube ? 'nube' : comun;
 }
 
 // Una pluma sobre la rama del camino, a veces. Con su propio azar, así el árbol es el mismo que sin plumas.
@@ -116,26 +114,22 @@ function siguienteDelCamino(e) {
 	const m = u.y / METRO;
 	const d = dificultad(m);
 	const descanso = enDescanso(m);
-	const cruza = u.lado !== 0 && !descanso && e.rngRamas() < d.cruce;
+	// Desde una seca o una nube no se cruza al otro lado: no da el tiempo de ir hasta el tronco
+	const cruza = u.lado !== 0 && !descanso && !esFragil(u) && e.rngRamas() < d.cruce;
 	const lado = u.lado === 0 ? (e.rngRamas() < 0.5 ? -1 : 1) : cruza ? -u.lado : u.lado;
 	const tope = cruza ? Math.min(alto, maximoParaCruzar(u.y)) : alto;
 	const dy = Math.max(40, Math.min(tope, descanso ? DESCANSO.sep : entre(e.rngRamas, d.sep[0], d.sep[1])));
 	const largo = descanso ? DESCANSO.largoRama : entre(e.rngRamas, d.largo[0], d.largo[1]);
-	const tipo = descanso ? 'gruesa' : elegirPorPeso(e.rngRamas, d.camino);
+	const tipo = descanso ? 'gruesa' : conFragiles(e, (u.y + dy) / METRO, elegirPorPeso(e.rngRamas, d.camino));
 	const rama = deTronco(lado, largo, u.y + dy, tipo, { camino: true });
 	agregar(e, rama);
 	ponerPluma(e, rama);
-	if (!descanso) {
-		ponerPunta(e, rama, d);
-		// Rama de más (sólida), entre esta y la anterior: si se cae sobre ella, desde ahí también se sigue
-		if (dy > 90 && e.rngRamas() < d.extras) {
-			const lado = e.rngRamas() < 0.5 ? -1 : 1;
-			const largoExtra = entre(e.rngRamas, d.largo[0], d.largo[1]);
-			const y = u.y + entre(e.rngRamas, 45, dy - 45);
-			const extra = deTronco(lado, largoExtra, y, e.rngRamas() < 0.5 ? 'gruesa' : 'fina');
-			agregar(e, extra);
-			ponerPunta(e, extra, d);
-		}
+	// Rama de más entre esta y la anterior: si se cae sobre ella, desde ahí también se sigue
+	if (!descanso && dy > 90 && e.rngRamas() < d.extras) {
+		const lado = e.rngRamas() < 0.5 ? -1 : 1;
+		const largoExtra = entre(e.rngRamas, d.largo[0], d.largo[1]);
+		const y = u.y + entre(e.rngRamas, 45, dy - 45);
+		agregar(e, deTronco(lado, largoExtra, y, conFragiles(e, y / METRO, e.rngRamas() < 0.5 ? 'gruesa' : 'fina')));
 	}
 	e.cadena = rama;
 }
@@ -202,7 +196,10 @@ function moverDeCostado(e, dt) {
 function quebrar(r, pasa) {
 	if (r.cae) return;
 	r.cae = true;
-	if (r.tipo === 'ramita') pasa.quiebre = true;
+	if (r.tipo === 'seca') {
+		r.quebrada = r.y; // para el dibujo: ahí queda el pedazo pegado al tronco
+		pasa.quiebre = true;
+	}
 	if (r.tipo === 'nube') pasa.desaparece = true;
 }
 
@@ -218,7 +215,7 @@ function moverRamas(e, dt, pasa) {
 		}
 		if (r.pisada === undefined) continue;
 		const pasado = e.t - r.pisada;
-		if (r.tipo === 'ramita' && pasado >= TIPOS.ramita.quiebre) quebrar(r, pasa);
+		if (r.tipo === 'seca' && pasado >= TIPOS.seca.quiebre) quebrar(r, pasa);
 		if (r.tipo === 'nube') {
 			if (pasado >= TIPOS.nube.desaparece) quebrar(r, pasa);
 			else r.y -= TIPOS.nube.hundimiento * dt;
@@ -258,7 +255,7 @@ function superficie(e, abajo, arriba) {
 	return mejor;
 }
 
-// Parada: si se sale de la rama, pasa a la de al lado (la punta montada) o queda en el aire con tiempo de coyote
+// Parada: si se sale de la rama, pasa a otra a la misma altura (si hay) o queda en el aire con tiempo de coyote
 function seguirApoyada(e, pasa) {
 	const r = e.apoyo;
 	if (!r.cae && pisa(e.x, r)) {
@@ -280,7 +277,7 @@ function seguirApoyada(e, pasa) {
 
 function saltar(e, pasa) {
 	const desde = e.apoyo;
-	if (desde?.tipo === 'ramita') quebrar(desde, pasa);
+	if (desde?.tipo === 'seca') quebrar(desde, pasa);
 	e.apoyo = null;
 	e.vy = FISICA.salto;
 	e.subiendo = true;

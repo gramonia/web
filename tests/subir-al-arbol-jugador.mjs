@@ -21,17 +21,20 @@ export function perfecto() {
 		const cruza = s.lado !== 0 && t.lado !== 0 && s.lado !== t.lado;
 		const desde = cruza ? BORDE_TRONCO[s.lado] - s.lado * 5 : t.lado === 0 ? e.x : adentro(t);
 		meta = adentro(t);
-		const listo = Math.abs(e.x - desde) < 3 && !e.saltarAntes;
+		// En una seca o una nube no hay tiempo de acomodarse: salta ya y se acomoda en el aire
+		const apurada = (s.tipo === 'seca' || s.tipo === 'nube') && !cruza;
+		const listo = (apurada || Math.abs(e.x - desde) < 3) && !e.saltarAntes;
 		return [listo ? 0 : hacia(e, desde), listo];
 	};
 }
 
 
 // Como la perfecta, pero si hay una pluma cayendo cerca, se queda quieta en la rama esperándola si le va a caer encima
+// (salvo en una seca o una nube, que no aguantan)
 export function golosa() {
 	const camino = perfecto();
 	return (e) => {
-		if (e.apoyo) {
+		if (e.apoyo && e.apoyo.tipo !== 'seca' && e.apoyo.tipo !== 'nube') {
 			const cerca = e.plumasEnElAire.find((p) => p.cayendo > 0 && p.y > e.y && p.y < e.y + 300 && Math.abs(p.x0 - e.x) < 30);
 			if (cerca) return [0, false];
 		}

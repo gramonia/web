@@ -1,5 +1,11 @@
 {
-	"superficie": 0.5002,
-	"pisableHasta": 0.6201,
-	"quiebre": 0.3702
+	"comun": {
+		"superficie": 0.5675,
+		"pisableHasta": 0.5932
+	},
+	"seca": {
+		"superficie": 0.5002,
+		"pisableHasta": 0.6201,
+		"quiebre": 0.3702
+	}
 }

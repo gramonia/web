@@ -42,17 +42,18 @@ const aqui = (ruta) => new URL(ruta, import.meta.url).href;
 
 /** Sofía, el tronco, las ramas, la nube y la copa. */
 export async function cargarSprites() {
-	const [sofia, tronco, troncoBase, rama, ramaRota, ramaDatos, nube, copa] = await Promise.all([
+	const [sofia, tronco, troncoBase, rama, ramaSeca, ramaSecaRota, ramaDatos, nube, copa] = await Promise.all([
 		Promise.all(SOFIA.poses.map((p) => cargarImagen(aqui(`./img/sofia/${p}.webp`)))).then((imgs) => Object.fromEntries(SOFIA.poses.map((p, i) => [p, imgs[i]]))),
 		cargarImagen(aqui('./img/tronco.webp')),
 		cargarImagen(aqui('./img/tronco-base.webp')),
 		cargarImagen(aqui('./img/rama.webp')),
-		cargarImagen(aqui('./img/rama-rota.webp')),
+		cargarImagen(aqui('./img/rama-seca.webp')),
+		cargarImagen(aqui('./img/rama-seca-rota.webp')),
 		fetch(aqui('./img/rama.json')).then((r) => r.json()),
 		cargarImagen(aqui('./img/nube.webp')),
 		cargarImagen(aqui('./img/copa.webp')),
 	]);
-	return { sofia, tronco, troncoBase, rama, ramaRota, ramaDatos, nube, copa };
+	return { sofia, tronco, troncoBase, rama, ramaSeca, ramaSecaRota, ramaDatos, nube, copa };
 }
 
 const azar = (n) => Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1; // solo para el dibujo: siempre igual
@@ -181,21 +182,13 @@ function piso(ctx, aPantalla, ancho) {
 	}
 }
 
-// Las ramas donde se para Sofía son el dibujo de img/rama.webp (scripts/sprites-rama.mjs): nace contra el tronco y
-// el lomo, plano, queda en la superficie que se pisa (`superficie` en rama.json). Lo pisable del dibujo (de la base
-// hasta `pisableHasta`) mide lo mismo que la rama; lo que sigue (ramitas) asoma más allá de la punta.
-// Si lleva una ramita en la punta, la rama y la ramita son las dos partes de img/rama-rota.webp, cortada en la
-// rajadura (`quiebre`). Si lleva una nube, el dibujo se corta en la punta para no encimarse.
+// Las ramas son dibujos (scripts/sprites-rama.mjs): las comunes, img/rama.webp (con follaje); las secas,
+// img/rama-seca.webp. Nacen contra el tronco y el lomo, plano, queda en la superficie que se pisa (`superficie` en
+// rama.json). Lo pisable del dibujo (de la base hasta `pisableHasta`) mide lo mismo que la rama; lo que sigue
+// (ramitas y follaje) asoma más allá de la punta. Al partirse, la seca pasa a img/rama-seca-rota.webp: el pedazo
+// de adentro queda en el tronco y el de afuera (desde `quiebre`) se cae girando.
 const BASE_ADENTRO = 0.11; // parte del dibujo que queda sobre el tronco: más que lo que se desvanece (FUNDIDO_BASE en sprites-rama.mjs)
 const FINA = 0.8; // la fina, más delgada
-
-// Unidades por ancho de imagen y alto del dibujo de una rama (la ramita usa las de su rama)
-function medidas(s, r) {
-	const { pisableHasta, quiebre } = s.ramaDatos;
-	const conRamita = r.punta?.tipo === 'ramita';
-	const escala = r.ancho / ((conRamita ? quiebre : pisableHasta) - BASE_ADENTRO);
-	return { escala, alto: (s.rama.height / s.rama.width) * escala * (r.tipo === 'fina' ? FINA : 1) };
-}
 
 // Una parte de la imagen (de `desde` a `hasta`, en fracciones del ancho), con `desde` en x = `x0` (hacia afuera)
 function tramo(ctx, img, desde, hasta, x0, escala, alto, superficie) {
@@ -204,10 +197,14 @@ function tramo(ctx, img, desde, hasta, x0, escala, alto, superficie) {
 }
 
 function ramaDibujada(ctx, s, r, aPantalla, t) {
-	const { superficie, quiebre } = s.ramaDatos;
-	const { escala, alto } = medidas(s, r);
+	const seca = r.tipo === 'seca';
+	const img = seca ? (r.cae ? s.ramaSecaRota : s.ramaSeca) : s.rama;
+	const { superficie, pisableHasta, quiebre } = s.ramaDatos[seca ? 'seca' : 'comun'];
+	const escala = r.ancho / (pisableHasta - BASE_ADENTRO);
+	const alto = (img.height / img.width) * escala * (r.tipo === 'fina' ? FINA : 1);
 	const base = r.x - (r.lado * r.ancho) / 2;
 	const y = aPantalla(r.y) + (r.tipo === 'fina' ? r.golpe * 4 : r.tipo === 'gruesa' ? r.golpe * 1.5 : 0);
+	const espejo = r.lado < 0 ? -1 : 1;
 	ctx.save();
 	if (r.tipo === 'luz') {
 		ctx.globalAlpha = 0.3 + 0.15 * Math.sin(t * 3 + r.y);
@@ -217,36 +214,23 @@ function ramaDibujada(ctx, s, r, aPantalla, t) {
 		ctx.fill();
 		ctx.globalAlpha = 1;
 	}
-	ctx.translate(base, y);
-	ctx.scale(r.lado < 0 ? -1 : 1, 1);
-	if (r.punta?.tipo === 'ramita') tramo(ctx, s.ramaRota, 0, quiebre, -BASE_ADENTRO * escala, escala, alto, superficie);
-	else {
-		if (r.punta) {
-			ctx.beginPath();
-			ctx.rect(-r.ancho, -alto, r.ancho * 2, alto * 2);
-			ctx.clip();
-		}
-		tramo(ctx, s.rama, 0, 1, -BASE_ADENTRO * escala, escala, alto, superficie);
+	if (!r.cae) {
+		ctx.translate(base, y);
+		ctx.scale(espejo, 1);
+		tramo(ctx, img, 0, 1, -BASE_ADENTRO * escala, escala, alto, superficie);
+		return ctx.restore();
 	}
-	ctx.restore();
-}
-
-// La ramita: la parte de afuera de la rama quebrada. Al partirse, se cae girando.
-function ramita(ctx, s, r, aPantalla) {
-	const { superficie, pisableHasta, quiebre } = s.ramaDatos;
-	const { alto } = medidas(s, r.padre);
-	const escala = r.ancho / (pisableHasta - quiebre);
-	const base = r.x - (r.lado * r.ancho) / 2;
-	const y = aPantalla(r.y);
+	// Partida: el pedazo de adentro sigue en el tronco y el de afuera se cae girando
 	ctx.save();
-	if (r.cae) {
-		ctx.translate(r.x, y);
-		ctx.rotate(r.lado * r.giro * 0.5);
-		ctx.translate(-r.x, -y);
-	}
-	ctx.translate(base, y);
-	ctx.scale(r.lado < 0 ? -1 : 1, 1);
-	tramo(ctx, s.ramaRota, quiebre, 1, 0, escala, alto, superficie);
+	ctx.translate(base, aPantalla(r.quebrada));
+	ctx.scale(espejo, 1);
+	tramo(ctx, img, 0, quiebre, -BASE_ADENTRO * escala, escala, alto, superficie);
+	ctx.restore();
+	const corte = base + espejo * (quiebre - BASE_ADENTRO) * escala;
+	ctx.translate(corte, y);
+	ctx.rotate(espejo * r.giro * 0.5);
+	ctx.scale(espejo, 1);
+	tramo(ctx, img, quiebre, 1, 0, escala, alto, superficie);
 	ctx.restore();
 }
 
@@ -373,11 +357,9 @@ export function dibujar(ctx, vista, preparar, s, e, { verCajas = false, escena =
 	piso(ctx, aPantalla, ancho);
 	if (e && !despierta) {
 		// De abajo hacia arriba: las ramitas de una rama no tapan la de arriba
-		for (const r of e.ramas) if (r.padre) r.padre.punta = r;
 		const visibles = e.ramas.filter((r) => !r.piso && r.tipo !== 'copa' && aPantalla(r.y) > -160 && aPantalla(r.y) < MUNDO.alto + 160).sort((a, b) => a.y - b.y);
 		for (const r of visibles) {
 			if (r.tipo === 'nube') nube(ctx, s, r, aPantalla, e.t);
-			else if (r.tipo === 'ramita') ramita(ctx, s, r, aPantalla);
 			else ramaDibujada(ctx, s, r, aPantalla, t);
 		}
 		for (const p of e.plumasEnElAire) if (p.cayendo) plumaQueCae(ctx, p, aPantalla, t);
