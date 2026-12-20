@@ -1,11 +1,15 @@
 // Puntaje máximo creíble según los metros alcanzados (el `nivel` del ranking). Lo usa el Worker (src/worker.ts)
 // para rechazar puntajes imposibles, además de verificar la partida.
 //
-//   máximo(metros) = metros + bonusCopa si llegó a la copa (el bonus baja con el tiempo: este es el de tiempo 0)
+//   máximo(metros) = metros + todas las plumas que pueden haberse visto × 5 + todas las vidas × 10
 //
-// Cuando haya plumas (fase 4), sumar las que entran en esos metros.
-import { COPA, PUNTAJE } from './config.js';
+// Las plumas van separadas al menos PLUMAS.separacion en altura y se ven hasta una pantalla (y un salto) más
+// arriba de lo alcanzado.
+import { METRO, MUNDO, PLUMAS, PUNTAJE, VIDAS } from './config.js';
+
+const SALTO_MAXIMO = 400; // unidades: más que el salto más alto (en el espacio)
 
 export function puntajeMaximo(nivel) {
-	return nivel + (nivel >= COPA ? PUNTAJE.bonusCopa : 0);
+	const plumas = Math.floor((nivel * METRO + SALTO_MAXIMO + MUNDO.alto) / PLUMAS.separacion) + 1;
+	return nivel + plumas * PUNTAJE.pluma + VIDAS.max * PUNTAJE.vida;
 }

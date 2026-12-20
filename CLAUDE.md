@@ -11,7 +11,7 @@ Astro estático en un Cloudflare Worker con assets (`wrangler.jsonc` sirve `./di
 
 ## Carpetas
 ```
-src/pages/           inicio, cuentos, juegos (buscador), mapa, categorias/[categoria], zonas/[zona], quienes-somos, estetica (muestrario, noindex)
+src/pages/           inicio, cuentos, juegos (buscador) y juegos/ranking (top por juego), mapa, categorias/[categoria], zonas/[zona], quienes-somos, estetica (muestrario, noindex)
 src/data/            juegos.json (catálogo), categorias.json, tags.json, zonas.json, sinonimos.json
 src/lib/             catalogo.ts (datos para las páginas), mapa.mjs (zonas del SVG → links)
 src/mapa/mapa.svg    zonas del mapa; lo genera scripts/mapa.mjs con la imagen (ver docs/mapa.md)

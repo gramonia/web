@@ -1,33 +1,19 @@
 // Dibujo de Subir al Árbol en unidades del mundo (360 de ancho, ver comun/lienzo.js). La altura del modelo crece
-// hacia arriba; en pantalla, hacia abajo. Regina y el Rocanón son los sprites de Regina y las flores; el tronco sale
-// de img/tronco.webp y tronco-base.webp (scripts/sprites-arbol.mjs) y las ramas, las hojas y la copa se dibujan acá.
-import { MUNDO, PERSONAJE, TRONCO, ETAPAS } from './config.js';
+// hacia arriba; en pantalla, hacia abajo. Sofía, el tronco, las ramas, la nube y la copa son dibujos (img/, ver
+// scripts/sprites-sofia.mjs, sprites-arbol.mjs y sprites-rama.mjs); el cielo y las plumas se dibujan acá.
+import { MUNDO, PERSONAJE, ETAPAS, TIPOS, TRONCO } from './config.js';
 import { etapaDe, metros, PIES, ALTURA_COPA } from './reglas.js';
 import { paleta } from '../comun/estetica.js';
 
 const { contorno } = paleta();
 
-// Sprites de Regina: píxeles del sheet → unidades (el sheet de correr mide 180 px: Regina queda de ~70 de alto)
-const REGINA = {
-	carpeta: '/img/personajes/regina/',
-	escala: 0.4,
-	correr: { sheet: 'correr', ancla: [0.5, 0.985] },
-	caminar: { sheet: 'caminar', ancla: [0.5, 0.985] },
-	saltar: { sheet: 'correr', cuadros: [3, 10], ancla: [0.5, 0.985] }, // [subiendo, cayendo]
-	quieta: { sheet: 'frente', ancla: [0.5, 0.99] },
-	triste: { sheet: 'triste', ancla: [0.5, 0.99] },
-};
-// El Rocanón con las medidas de Regina y las flores, achicado como Regina (0,4 en vez de 0,5)
-const ACHIQUE = REGINA.escala / 0.5;
-export const ROCANON = {
-	carpeta: '/img/personajes/rocanon/',
-	escala: 0.9 * ACHIQUE,
-	escalaMontada: 0.85 * ACHIQUE,
-	escena: { escala: 0.73 * ACHIQUE, ancla: { abrazo: [0.33, 0.845], subiendo: [0.325, 0.845] } },
-	llegada: { dx: 75 * ACHIQUE, dy: 125 * ACHIQUE },
-	montada: { dx: 55 * ACHIQUE, dy: 115 * ACHIQUE },
-};
-const ARTE_COPA = null; // 'img/copa.webp' cuando esté el dibujo de la copa (mientras tanto, se dibuja en código)
+// Sofía: los dibujos van a 2 px por unidad (parada mide ~75 unidades). Las poses sentadas, un poco más chicas.
+const SOFIA = { escala: 0.5, sentada: 0.42, poses: ['parada', 'salta', 'herida', 'duerme', 'despierta', 'pluma'] };
+// La copa, medida sobre el dibujo: el nido (donde termina el árbol) a `nido` del alto y `centro` del ancho; el
+// tronco del dibujo ocupa `tronco` del ancho, y se lo hace coincidir con el del juego.
+const COPA_ARTE = { nido: 0.558, centro: 0.506, tronco: 0.235 };
+// La nube, medida sobre el dibujo: lo dibujado ocupa `ancho` del ancho de la imagen y se pisa a `superficie` del alto
+const NUBE_ARTE = { ancho: 0.762, superficie: 0.25 };
 
 // Colores del escenario, propios de este juego: cielo de arriba y de abajo por etapa
 const CIELOS = {
@@ -38,15 +24,10 @@ const CIELOS = {
 	espacio: ['#07061a', '#1f1b45'],
 };
 const TRANSICION = 60; // metros en los que un cielo pasa al siguiente
-const MADERA = { gruesa: ['#8a5a32', '#6d4424'], fina: ['#9c6a3a', '#7a4e2b'], ramita: ['#b08050', '#8a6038'], rescate: ['#8a5a32', '#6d4424'] };
-const LUZ = ['#f3d27a', '#c9962f'];
-const VERDES = ['#5aa04a', '#3e7a35', '#7cc35e'];
-const HOJA = ['#69b552', '#3f8a3a'];
-const LILAS = ['#9d86d1', '#b9a6e0', '#e4daf7'];
 const PASTO = ['#5aa04a', '#3e7a35'];
 const NUBE = '#cfc6f0';
 const ESTRELLA = '#fff6c8';
-const CORAZON = '#e5383b';
+const PLUMA = ['#ffd27a', '#f08a24', '#c2410c']; // la pluma naranja del dibujo de Sofía
 
 function cargarImagen(src) {
 	return new Promise((listo, error) => {
@@ -57,41 +38,23 @@ function cargarImagen(src) {
 	});
 }
 
-async function cargarSheets(carpeta) {
-	const defs = await fetch(carpeta + 'cuadros.json').then((r) => r.json());
-	const sheets = {};
-	await Promise.all(
-		Object.entries(defs)
-			.filter(([, d]) => d?.imagen)
-			.map(async ([nombre, d]) => (sheets[nombre] = { ...d, img: await cargarImagen(carpeta + d.imagen) })),
-	);
-	return sheets;
-}
+const aqui = (ruta) => new URL(ruta, import.meta.url).href;
 
-/** Regina, el Rocanón y el tronco. */
+/** Sofía, el tronco, las ramas, la nube y la copa. */
 export async function cargarSprites() {
-	const [regina, rocanon, tronco, troncoBase, rama, ramaDatos, copa] = await Promise.all([
-		cargarSheets(REGINA.carpeta),
-		cargarSheets(ROCANON.carpeta),
-		cargarImagen(new URL('./img/tronco.webp', import.meta.url).href),
-		cargarImagen(new URL('./img/tronco-base.webp', import.meta.url).href),
-		cargarImagen(new URL('./img/rama.webp', import.meta.url).href),
-		fetch(new URL('./img/rama.json', import.meta.url)).then((r) => r.json()),
-		ARTE_COPA ? cargarImagen(new URL(ARTE_COPA, import.meta.url).href) : null,
+	const [sofia, tronco, troncoBase, rama, ramaRota, ramaDatos, nube, copa] = await Promise.all([
+		Promise.all(SOFIA.poses.map((p) => cargarImagen(aqui(`./img/sofia/${p}.webp`)))).then((imgs) => Object.fromEntries(SOFIA.poses.map((p, i) => [p, imgs[i]]))),
+		cargarImagen(aqui('./img/tronco.webp')),
+		cargarImagen(aqui('./img/tronco-base.webp')),
+		cargarImagen(aqui('./img/rama.webp')),
+		cargarImagen(aqui('./img/rama-rota.webp')),
+		fetch(aqui('./img/rama.json')).then((r) => r.json()),
+		cargarImagen(aqui('./img/nube.webp')),
+		cargarImagen(aqui('./img/copa.webp')),
 	]);
-	return { regina, rocanon, tronco, troncoBase, rama, ramaDatos, copa };
+	return { sofia, tronco, troncoBase, rama, ramaRota, ramaDatos, nube, copa };
 }
 
-function sprite(ctx, sheet, cuadro, ancla, x, y, escala, espejo = false) {
-	const w = sheet.ancho * escala, h = sheet.alto * escala;
-	ctx.save();
-	ctx.translate(x, y);
-	if (espejo) ctx.scale(-1, 1);
-	ctx.drawImage(sheet.img, cuadro * sheet.ancho, 0, sheet.ancho, sheet.alto, -ancla[0] * w, -ancla[1] * h, w, h);
-	ctx.restore();
-}
-
-const cuadroDe = (sheet, t) => Math.floor(t * sheet.fps) % sheet.cuadros;
 const azar = (n) => Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1; // solo para el dibujo: siempre igual
 
 function mezclar(a, b, f) {
@@ -151,7 +114,7 @@ function pluma(ctx, x, y, largo, angulo) {
 	ctx.restore();
 }
 
-function nube(ctx, x, y, tam) {
+function nubeDeFondo(ctx, x, y, tam) {
 	ctx.beginPath();
 	ctx.ellipse(x, y, tam, tam * 0.38, 0, 0, Math.PI * 2);
 	ctx.ellipse(x - tam * 0.45, y + tam * 0.05, tam * 0.5, tam * 0.3, 0, 0, Math.PI * 2);
@@ -171,7 +134,7 @@ function nubes(ctx, v, camara, mo, t, delante) {
 			const vuelta = v.ancho + c.tam * 3;
 			const x = ((azar(c.sem + i) * vuelta + t * c.vel * (i % 2 ? 1 : 0.7)) % vuelta) - c.tam * 1.5;
 			const y = ((azar(c.sem + i + 50) * (v.alto + 120) + camara * c.par) % (v.alto + 120)) - 60;
-			nube(ctx, delante ? MUNDO.ancho / 2 + (x - v.ancho / 2) * 0.4 : x, y, c.tam * (0.8 + azar(c.sem + i + 20) * 0.4));
+			nubeDeFondo(ctx, delante ? MUNDO.ancho / 2 + (x - v.ancho / 2) * 0.4 : x, y, c.tam * (0.8 + azar(c.sem + i + 20) * 0.4));
 		}
 	}
 	ctx.globalAlpha = 1;
@@ -189,9 +152,16 @@ function tronco(ctx, s, aPantalla, camara) {
 	const inicio = altoBase - RAICES;
 	if (camara < inicio) ctx.drawImage(s.troncoBase, x, aPantalla(inicio), ancho, altoBase);
 	const desde = inicio + Math.max(0, Math.floor((camara - inicio) / alto)) * alto;
+	// Termina en el nido: más arriba, solo la copa
+	ctx.save();
+	ctx.beginPath();
+	const tope = Math.max(0, aPantalla(ALTURA_COPA));
+	ctx.rect(x, tope, ancho, MUNDO.alto - tope);
+	ctx.clip();
 	for (let y = desde; y < Math.min(camara + MUNDO.alto, ALTURA_COPA); y += alto) {
 		ctx.drawImage(s.tronco, x, aPantalla(y + alto), ancho, alto + 0.5);
 	}
+	ctx.restore();
 }
 
 function piso(ctx, aPantalla, ancho) {
@@ -211,90 +181,34 @@ function piso(ctx, aPantalla, ancho) {
 	}
 }
 
-// Una rama de la base (en el tronco o en otra rama) a la punta, con el lomo en la superficie que se pisa
-const GROSOR = { gruesa: 15, fina: 10, luz: 10, ramita: 6 };
-
-function hojita(ctx, x, y, tam, angulo, color) {
-	ctx.save();
-	ctx.translate(x, y);
-	ctx.rotate(angulo);
-	ctx.fillStyle = color;
-	ctx.beginPath();
-	ctx.ellipse(0, -tam / 2, tam * 0.35, tam / 2, 0, 0, Math.PI * 2);
-	ctx.fill();
-	ctx.stroke();
-	ctx.restore();
-}
-
-function rama(ctx, r, aPantalla, t) {
-	const base = r.x - (r.lado * r.ancho) / 2;
-	const punta = r.x + (r.lado * r.ancho) / 2;
-	const y = aPantalla(r.y);
-	const g = GROSOR[r.tipo];
-	const curva = r.tipo === 'fina' ? r.golpe * 7 : r.tipo === 'gruesa' ? r.golpe * 1.5 : 0;
-	const [claro, oscuro] = r.tipo === 'luz' ? LUZ : MADERA[r.rescate ? 'rescate' : r.tipo];
-	ctx.save();
-	if (r.cae) {
-		ctx.translate(r.x, y);
-		ctx.rotate(r.lado * r.giro);
-		ctx.translate(-r.x, -y);
-	}
-	ctx.lineWidth = 2.5;
-	ctx.strokeStyle = contorno;
-	ctx.lineJoin = 'round';
-	const fin = g * 0.55;
-	ctx.beginPath();
-	ctx.moveTo(base - r.lado * 4, y - 1);
-	ctx.quadraticCurveTo((base + punta) / 2, y + curva * 0.6, punta, y + curva);
-	ctx.arc(punta, y + curva + fin / 2, fin / 2, -Math.PI / 2, Math.PI / 2, r.lado < 0);
-	ctx.quadraticCurveTo((base + punta) / 2, y + g + curva * 0.6, base - r.lado * 4, y + g + 2);
-	ctx.closePath();
-	const grad = ctx.createLinearGradient(0, y, 0, y + g);
-	grad.addColorStop(0, claro);
-	grad.addColorStop(1, oscuro);
-	ctx.fillStyle = grad;
-	ctx.fill();
-	ctx.stroke();
-	if (r.tipo === 'luz') {
-		ctx.globalAlpha = 0.25 + 0.15 * Math.sin(t * 3 + r.y);
-		ctx.fillStyle = ESTRELLA;
-		ctx.beginPath();
-		ctx.ellipse(r.x, y + g / 2, r.ancho / 2 + 8, g, 0, 0, Math.PI * 2);
-		ctx.fill();
-		ctx.globalAlpha = 1;
-	}
-	// Unas hojitas de adorno, siempre las mismas para cada rama, colgando por debajo para no tapar dónde se pisa
-	ctx.lineWidth = 1.5;
-	const n = r.tipo === 'ramita' ? 1 : 2 + Math.floor(azar(r.y) * 2);
-	for (let i = 0; i < n; i++) {
-		const f = 0.3 + 0.6 * azar(r.y + i * 7);
-		const x = base + (punta - base) * f;
-		hojita(ctx, x, y + g * 0.8 + curva * f, 9, Math.PI + r.lado * (0.4 + azar(r.y + i) * 0.6), VERDES[i % 3]);
-	}
-	ctx.restore();
-}
-
-// La hoja grande: plana arriba (ahí se pisa), con la nervadura y el cabito pegado a la punta de la rama
-// Las ramas donde se para Regina son el dibujo de img/rama.webp (scripts/sprites-rama.mjs): nace contra el tronco y
+// Las ramas donde se para Sofía son el dibujo de img/rama.webp (scripts/sprites-rama.mjs): nace contra el tronco y
 // el lomo, plano, queda en la superficie que se pisa (`superficie` en rama.json). Lo pisable del dibujo (de la base
-// hasta `pisableHasta`) mide lo mismo que la rama; lo que sigue (ramitas y hojas) asoma más allá de la punta.
-// Si la rama lleva una ramita o una hoja montada en la punta, el dibujo se corta ahí para no encimarse.
+// hasta `pisableHasta`) mide lo mismo que la rama; lo que sigue (ramitas) asoma más allá de la punta.
+// Si lleva una ramita en la punta, la rama y la ramita son las dos partes de img/rama-rota.webp, cortada en la
+// rajadura (`quiebre`). Si lleva una nube, el dibujo se corta en la punta para no encimarse.
 const BASE_ADENTRO = 0.11; // parte del dibujo que queda sobre el tronco: más que lo que se desvanece (FUNDIDO_BASE en sprites-rama.mjs)
 const FINA = 0.8; // la fina, más delgada
 
-function ramaDibujada(ctx, s, r, aPantalla, t, conPunta) {
-	const { superficie, pisableHasta } = s.ramaDatos;
-	const ancho = r.ancho / (pisableHasta - BASE_ADENTRO);
-	const alto = (s.rama.height / s.rama.width) * ancho * (r.tipo === 'fina' ? FINA : 1);
+// Unidades por ancho de imagen y alto del dibujo de una rama (la ramita usa las de su rama)
+function medidas(s, r) {
+	const { pisableHasta, quiebre } = s.ramaDatos;
+	const conRamita = r.punta?.tipo === 'ramita';
+	const escala = r.ancho / ((conRamita ? quiebre : pisableHasta) - BASE_ADENTRO);
+	return { escala, alto: (s.rama.height / s.rama.width) * escala * (r.tipo === 'fina' ? FINA : 1) };
+}
+
+// Una parte de la imagen (de `desde` a `hasta`, en fracciones del ancho), con `desde` en x = `x0` (hacia afuera)
+function tramo(ctx, img, desde, hasta, x0, escala, alto, superficie) {
+	const sx = desde * img.width, sw = (hasta - desde) * img.width;
+	ctx.drawImage(img, sx, 0, sw, img.height, x0, -superficie * alto, (hasta - desde) * escala, alto);
+}
+
+function ramaDibujada(ctx, s, r, aPantalla, t) {
+	const { superficie, quiebre } = s.ramaDatos;
+	const { escala, alto } = medidas(s, r);
 	const base = r.x - (r.lado * r.ancho) / 2;
 	const y = aPantalla(r.y) + (r.tipo === 'fina' ? r.golpe * 4 : r.tipo === 'gruesa' ? r.golpe * 1.5 : 0);
 	ctx.save();
-	if (conPunta) {
-		ctx.beginPath();
-		const punta = r.x + (r.lado * r.ancho) / 2;
-		ctx.rect(Math.min(base, punta) - (r.lado < 0 ? 0 : ancho), y - alto, Math.abs(punta - base) + ancho, alto * 2);
-		ctx.clip();
-	}
 	if (r.tipo === 'luz') {
 		ctx.globalAlpha = 0.3 + 0.15 * Math.sin(t * 3 + r.y);
 		ctx.fillStyle = ESTRELLA;
@@ -305,154 +219,115 @@ function ramaDibujada(ctx, s, r, aPantalla, t, conPunta) {
 	}
 	ctx.translate(base, y);
 	ctx.scale(r.lado < 0 ? -1 : 1, 1);
-	ctx.drawImage(s.rama, -BASE_ADENTRO * ancho, -superficie * alto, ancho, alto);
+	if (r.punta?.tipo === 'ramita') tramo(ctx, s.ramaRota, 0, quiebre, -BASE_ADENTRO * escala, escala, alto, superficie);
+	else {
+		if (r.punta) {
+			ctx.beginPath();
+			ctx.rect(-r.ancho, -alto, r.ancho * 2, alto * 2);
+			ctx.clip();
+		}
+		tramo(ctx, s.rama, 0, 1, -BASE_ADENTRO * escala, escala, alto, superficie);
+	}
 	ctx.restore();
 }
 
-function hoja(ctx, r, aPantalla) {
-	const y = aPantalla(r.y);
+// La ramita: la parte de afuera de la rama quebrada. Al partirse, se cae girando.
+function ramita(ctx, s, r, aPantalla) {
+	const { superficie, pisableHasta, quiebre } = s.ramaDatos;
+	const { alto } = medidas(s, r.padre);
+	const escala = r.ancho / (pisableHasta - quiebre);
 	const base = r.x - (r.lado * r.ancho) / 2;
+	const y = aPantalla(r.y);
 	ctx.save();
 	if (r.cae) {
 		ctx.translate(r.x, y);
-		ctx.rotate(Math.sin(r.giro * 2) * 0.5);
+		ctx.rotate(r.lado * r.giro * 0.5);
 		ctx.translate(-r.x, -y);
 	}
-	ctx.lineWidth = 2.5;
-	ctx.strokeStyle = contorno;
+	ctx.translate(base, y);
+	ctx.scale(r.lado < 0 ? -1 : 1, 1);
+	tramo(ctx, s.ramaRota, quiebre, 1, 0, escala, alto, superficie);
+	ctx.restore();
+}
+
+// La nube: al pisarla se va volviendo invisible y, cuando desaparece, no se dibuja más
+function nube(ctx, s, r, aPantalla, t) {
+	if (r.cae) return;
+	const ancho = (r.ancho + 24) / NUBE_ARTE.ancho;
+	const alto = (s.nube.height / s.nube.width) * ancho;
+	const pasado = r.pisada === undefined ? 0 : t - r.pisada;
+	ctx.globalAlpha = Math.max(0.1, 1 - pasado / TIPOS.nube.desaparece);
+	ctx.drawImage(s.nube, r.x - ancho / 2, aPantalla(r.y) - NUBE_ARTE.superficie * alto, ancho, alto);
+	ctx.globalAlpha = 1;
+}
+
+// La copa del árbol: el dibujo, con el nido a la altura de la copa y su tronco sobre el del juego
+function copa(ctx, s, aPantalla) {
+	const ancho = TRONCO.ancho / COPA_ARTE.tronco;
+	const alto = (s.copa.height / s.copa.width) * ancho;
+	const y = aPantalla(ALTURA_COPA) - COPA_ARTE.nido * alto;
+	if (y > MUNDO.alto || y + alto < 0) return;
+	ctx.drawImage(s.copa, MUNDO.ancho / 2 - COPA_ARTE.centro * ancho, y, ancho, alto);
+}
+
+// Pluma que cae: naranja, como la del dibujo de Sofía, con un brillo alrededor
+function plumaQueCae(ctx, p, aPantalla, t) {
+	const x = p.x, y = aPantalla(p.y);
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 5 + p.id);
+	ctx.fillStyle = ESTRELLA;
 	ctx.beginPath();
-	ctx.moveTo(base, y);
-	ctx.lineTo(r.x + (r.lado * r.ancho) / 2, y);
-	ctx.quadraticCurveTo(r.x + (r.lado * r.ancho) / 2, y + 12, r.x, y + 15);
-	ctx.quadraticCurveTo(base, y + 12, base, y);
+	ctx.arc(0, 0, 17, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.globalAlpha = 1;
+	ctx.rotate(0.6 + Math.sin(p.cayendo * 1.6 + p.fase) * 0.45);
+	const g = ctx.createLinearGradient(0, -13, 0, 13);
+	g.addColorStop(0, PLUMA[0]);
+	g.addColorStop(0.5, PLUMA[1]);
+	g.addColorStop(1, PLUMA[2]);
+	ctx.fillStyle = g;
+	ctx.strokeStyle = contorno;
+	ctx.lineWidth = 1.5;
+	ctx.beginPath();
+	ctx.moveTo(0, -14);
+	ctx.quadraticCurveTo(8, -6, 5, 6);
+	ctx.quadraticCurveTo(2, 11, 0, 12);
+	ctx.quadraticCurveTo(-2, 11, -5, 6);
+	ctx.quadraticCurveTo(-8, -6, 0, -14);
 	ctx.closePath();
-	const grad = ctx.createLinearGradient(0, y, 0, y + 15);
-	grad.addColorStop(0, HOJA[0]);
-	grad.addColorStop(1, HOJA[1]);
-	ctx.fillStyle = grad;
 	ctx.fill();
 	ctx.stroke();
-	ctx.lineWidth = 1.2;
 	ctx.beginPath();
-	ctx.moveTo(base, y + 3);
-	ctx.lineTo(r.x + (r.lado * r.ancho) / 2 - r.lado * 4, y + 3);
+	ctx.moveTo(0, -11);
+	ctx.lineTo(0, 16);
 	ctx.stroke();
 	ctx.restore();
 }
 
-// Copa provisoria: follaje lila detrás y un nido ancho donde se para Regina
-function copaAtras(ctx, s, aPantalla) {
-	const y = aPantalla(ALTURA_COPA);
-	if (y < -400) return;
-	if (s.copa) {
-		const ancho = MUNDO.ancho + 80;
-		const alto = (s.copa.height / s.copa.width) * ancho;
-		ctx.drawImage(s.copa, -40, y - alto * 0.8, ancho, alto);
-		return;
-	}
-	ctx.lineWidth = 2.5;
-	ctx.strokeStyle = contorno;
-	for (let i = 0; i < 18; i++) {
-		const x = 20 + azar(i + 400) * (MUNDO.ancho - 40);
-		const yy = y - 30 - azar(i + 420) * 230;
-		const r = 40 + azar(i + 440) * 35;
-		ctx.fillStyle = LILAS[i % 3];
-		ctx.beginPath();
-		ctx.arc(x, yy, r, 0, Math.PI * 2);
-		ctx.fill();
-		ctx.stroke();
-	}
-	ctx.fillStyle = ESTRELLA;
-	for (let i = 0; i < 14; i++) {
-		ctx.globalAlpha = 0.7;
-		pluma(ctx, 30 + azar(i + 470) * 300, y - 40 - azar(i + 480) * 220, 3, 0);
-	}
-	ctx.globalAlpha = 1;
-}
-
-function copaDelante(ctx, r, aPantalla) {
-	if (ARTE_COPA) return;
-	const y = aPantalla(r.y);
-	const izq = r.x - r.ancho / 2, der = r.x + r.ancho / 2;
-	ctx.lineWidth = 2.5;
-	ctx.strokeStyle = contorno;
-	ctx.fillStyle = '#9c6a3a';
-	ctx.beginPath();
-	ctx.moveTo(izq, y);
-	ctx.lineTo(der, y);
-	ctx.quadraticCurveTo(der, y + 34, r.x, y + 36);
-	ctx.quadraticCurveTo(izq, y + 34, izq, y);
-	ctx.closePath();
-	ctx.fill();
-	ctx.stroke();
-	ctx.strokeStyle = '#6d4424';
-	ctx.lineWidth = 2;
-	for (let i = 0; i < 9; i++) {
-		ctx.beginPath();
-		ctx.moveTo(izq + 10 + i * 32, y + 4);
-		ctx.quadraticCurveTo(izq + 26 + i * 32, y + 22, izq + 46 + i * 32, y + 6);
-		ctx.stroke();
-	}
+function pose(ctx, s, nombre, x, y, espejo = false) {
+	const img = s.sofia[nombre];
+	const escala = ['parada', 'salta'].includes(nombre) ? SOFIA.escala : SOFIA.sentada;
+	const w = img.width * escala, h = img.height * escala;
+	ctx.save();
+	ctx.translate(x, y);
+	if (espejo) ctx.scale(-1, 1);
+	ctx.drawImage(img, -w / 2, -h, w, h);
+	ctx.restore();
 }
 
 let mirando = 1;
 
-function regina(ctx, s, e, aPantalla, t) {
+// Parada mientras no saltó (o quieta en una rama), saltando en el aire y herida un rato al perder una vida
+function sofia(ctx, s, e, aPantalla, t) {
 	if (Math.abs(e.vx) > 15) mirando = Math.sign(e.vx);
-	const espejo = mirando < 0;
-	const x = e.x, y = aPantalla(e.y);
-	if (e.invulnerable > 0 && Math.floor(t * 10) % 2 && e.triste <= 0) return;
-	if (e.triste > 0) return sprite(ctx, s.regina[REGINA.triste.sheet], 0, REGINA.triste.ancla, x, y, REGINA.escala, espejo);
-	if (!e.apoyo) {
-		const a = REGINA.saltar;
-		return sprite(ctx, s.regina[a.sheet], a.cuadros[e.vy > 0 ? 0 : 1], a.ancla, x, y, REGINA.escala, espejo);
-	}
-	if (Math.abs(e.vx) > 20) {
-		const a = Math.abs(e.vx) > PERSONAJE.velocidad * 0.6 ? REGINA.correr : REGINA.caminar;
-		const sheet = s.regina[a.sheet];
-		return sprite(ctx, sheet, cuadroDe(sheet, t), a.ancla, x, y, REGINA.escala, espejo);
-	}
-	sprite(ctx, s.regina[REGINA.quieta.sheet], 0, REGINA.quieta.ancla, x, y, REGINA.escala);
-}
-
-/** Regina caminando (sin control) en el final, hacia donde la va a buscar el Rocanón. */
-export function reginaCaminando(ctx, s, x, y, t, dir) {
-	const sheet = s.regina.caminar;
-	sprite(ctx, sheet, cuadroDe(sheet, t), REGINA.caminar.ancla, x, y, REGINA.escala, dir < 0);
-}
-
-// El final: el Rocanón baja, se abrazan, Regina se sube y se van volando
-function final(ctx, s, f, aPantalla, t) {
-	const y = aPantalla(f.y);
-	const R = s.rocanon;
-	if (f.fase === 'camina') return reginaCaminando(ctx, s, f.x, y, t, Math.sign(f.destino - f.x) || 1);
-	if (f.fase === 'baja') {
-		sprite(ctx, s.regina.frente, 0, REGINA.quieta.ancla, f.x, y, REGINA.escala);
-		return sprite(ctx, R.volando, cuadroDe(R.volando, t), [0.5, 0.6], f.rx, aPantalla(f.ry), ROCANON.escala, true);
-	}
-	if (f.fase === 'abrazo' || f.fase === 'subida') {
-		const nombre = f.fase === 'abrazo' ? 'abrazo' : 'subiendo';
-		sprite(ctx, R[nombre], 0, ROCANON.escena.ancla[nombre], f.x, y, ROCANON.escena.escala);
-		if (f.fase === 'abrazo') corazones(ctx, f.x + 20, y - 70, f.t);
-		return;
-	}
-	sprite(ctx, R.con_regina, cuadroDe(R.con_regina, t), [0.5, 0.6], f.rx, aPantalla(f.ry), ROCANON.escalaMontada);
-}
-
-function corazones(ctx, x, y, t) {
-	ctx.fillStyle = CORAZON;
-	ctx.strokeStyle = contorno;
-	ctx.lineWidth = 1.5;
-	ctx.font = '18px sans-serif';
-	ctx.textAlign = 'center';
-	for (let i = 0; i < 4; i++) {
-		const k = (t * 0.6 + i / 4) % 1;
-		ctx.globalAlpha = 1 - k;
-		const cx = x + Math.sin((k + i) * 5) * 16, cy = y - k * 70;
-		ctx.strokeText('♥', cx, cy);
-		ctx.fillText('♥', cx, cy);
-	}
-	ctx.globalAlpha = 1;
+	const y = aPantalla(e.y);
+	if (e.triste > 0) return pose(ctx, s, 'herida', e.x, y + 2, mirando < 0);
+	if (e.invulnerable > 0 && Math.floor(t * 10) % 2) return;
+	if (!e.apoyo) return pose(ctx, s, 'salta', e.x, y, mirando < 0);
+	// Caminando por la rama, un saltito al paso
+	const paso = Math.abs(e.vx) > 20 ? Math.abs(Math.sin(t * 14)) * 3 : 0;
+	pose(ctx, s, 'parada', e.x, y - paso, mirando < 0);
 }
 
 function cajas(ctx, e, aPantalla) {
@@ -472,12 +347,14 @@ function cajas(ctx, e, aPantalla) {
 }
 
 /**
- * Dibuja el cuadro. `e`: la partida (o null en el menú); `final`: la escena de la copa, si está pasando;
- * `t`: segundos (para lo que se mueve solo, como las nubes).
+ * Dibuja el cuadro. `e`: la partida (o null en el menú); `escena`: Sofía sentada al pie del árbol ({ pose, x },
+ * al empezar y al final, con `sueno: false` cuando ya se despertó y el árbol queda sin ramas); `negro`: cuánto se
+ * oscurece todo (0 a 1); `t`: segundos (para lo que se mueve solo, como las nubes).
  */
-export function dibujar(ctx, vista, preparar, s, e, { verCajas = false, final: escena = null, t = 0 } = {}) {
-	const camara = e ? e.camara : -PERSONAJE.abajo;
-	const mo = momento(e ? metros(e) : 0);
+export function dibujar(ctx, vista, preparar, s, e, { verCajas = false, escena = null, negro = 0, t = 0 } = {}) {
+	const despierta = escena && escena.sueno === false;
+	const camara = e && !despierta ? e.camara : -PERSONAJE.abajo;
+	const mo = momento(e && !despierta ? metros(e) : 0);
 	const aPantalla = (y) => MUNDO.alto - (y - camara);
 	// Afuera de la columna (con la pantalla acostada) también va el cielo
 	ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -490,21 +367,29 @@ export function dibujar(ctx, vista, preparar, s, e, { verCajas = false, final: e
 	estrellas(ctx, { ancho: ancho + lado * 2, alto: MUNDO.alto }, camara, mo, t);
 	nubes(ctx, { ancho: ancho + lado * 2, alto: MUNDO.alto }, camara, mo, t, false);
 	ctx.restore();
-	copaAtras(ctx, s, aPantalla);
 	tronco(ctx, s, aPantalla, camara);
+	copa(ctx, s, aPantalla);
 	nubes(ctx, { ancho, alto: MUNDO.alto }, camara, mo, t, true);
 	piso(ctx, aPantalla, ancho);
-	if (!e) return;
-	// De abajo hacia arriba: el follaje de una rama no tapa la de arriba
-	const conPunta = new Set(e.ramas.map((r) => r.padre).filter(Boolean));
-	const visibles = e.ramas.filter((r) => !r.piso && aPantalla(r.y) > -160 && aPantalla(r.y) < MUNDO.alto + 160).sort((a, b) => a.y - b.y);
-	for (const r of visibles) {
-		if (r.tipo === 'copa') copaDelante(ctx, r, aPantalla);
-		else if (r.tipo === 'hoja') hoja(ctx, r, aPantalla);
-		else if (r.tipo === 'ramita') rama(ctx, r, aPantalla, t);
-		else ramaDibujada(ctx, s, r, aPantalla, t, conPunta.has(r));
+	if (e && !despierta) {
+		// De abajo hacia arriba: las ramitas de una rama no tapan la de arriba
+		for (const r of e.ramas) if (r.padre) r.padre.punta = r;
+		const visibles = e.ramas.filter((r) => !r.piso && r.tipo !== 'copa' && aPantalla(r.y) > -160 && aPantalla(r.y) < MUNDO.alto + 160).sort((a, b) => a.y - b.y);
+		for (const r of visibles) {
+			if (r.tipo === 'nube') nube(ctx, s, r, aPantalla, e.t);
+			else if (r.tipo === 'ramita') ramita(ctx, s, r, aPantalla);
+			else ramaDibujada(ctx, s, r, aPantalla, t);
+		}
+		for (const p of e.plumasEnElAire) if (p.cayendo) plumaQueCae(ctx, p, aPantalla, t);
 	}
-	if (escena) final(ctx, s, escena, aPantalla, t);
-	else regina(ctx, s, e, aPantalla, t);
-	if (verCajas) cajas(ctx, e, aPantalla);
+	if (escena) pose(ctx, s, escena.pose, escena.x, aPantalla(0) + 6);
+	else if (e) sofia(ctx, s, e, aPantalla, t);
+	if (e && verCajas) cajas(ctx, e, aPantalla);
+	if (negro > 0) {
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		ctx.globalAlpha = Math.min(1, negro);
+		ctx.fillStyle = '#000';
+		ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+		ctx.globalAlpha = 1;
+	}
 }

@@ -1,0 +1,245 @@
+---
+import Base from '../../layouts/Base.astro';
+import Encabezado from '../../components/Encabezado.astro';
+import { juegos } from '../../lib/catalogo';
+import { COLORES } from '../../../public/jugar/caperucita/config.js';
+import { COPA } from '../../../public/jugar/subir-al-arbol/config.js';
+
+// Una pestaña por cada juego con ranking (el tag "ranking" del catálogo; el slug es el de src/worker.ts)
+const conRanking = juegos.filter((j) => j.tags.includes('ranking'));
+
+// Cómo se muestra el `nivel` de cada juego en la tabla (lo mismo que en el ranking de adentro del juego)
+const niveles = {
+	caperucita: { tipo: 'caperuza', colores: COLORES.map((c) => c.nombre) },
+	'subir-al-arbol': { tipo: 'metros', copa: COPA },
+};
+---
+
+<Base titulo="Ranking de los juegos" descripcion="Los mejores puntajes de cada juego de Gramonia, con el apodo de quien jugó y hasta dónde llegó.">
+	<section class="banda">
+		<div class="contenido">
+			<Encabezado titulo="Ranking" personaje="rocanon" alt="El Rocanón, un ave rojiza enorme, que ve toda Gramonia desde arriba" ancho={320} alto={320}>
+				<p class="intro">Los 20 mejores puntajes de cada juego. Para entrar, jugá y guardá tu puntaje con un apodo al terminar.</p>
+			</Encabezado>
+			<p><a class="volver" href="/juegos/">← Volver a los juegos</a></p>
+
+			<div class="pestanas" role="tablist" aria-label="Juegos con ranking">
+				{
+					conRanking.map((j, i) => (
+						<button type="button" role="tab" class="pestana" id={`pestana-${j.slug}`} data-juego={j.slug} aria-controls="tabla-ranking" aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>
+							<img src={j.portada} alt="" width="40" height="40" loading="lazy" />
+							<span>{j.nombre}</span>
+						</button>
+					))
+				}
+			</div>
+
+			<div class="panel" id="tabla-ranking" role="tabpanel" aria-labelledby={`pestana-${conRanking[0]?.slug}`}>
+				<p class="estado" role="status" data-estado>Cargando…</p>
+				<table class="tabla" data-tabla hidden>
+					<thead><tr><th scope="col">#</th><th scope="col">Apodo</th><th scope="col">Llegó a</th><th scope="col">Puntos</th></tr></thead>
+					<tbody></tbody>
+				</table>
+				<p><a class="boton" data-jugar href="#">▶ Jugar</a></p>
+			</div>
+		</div>
+	</section>
+	<script type="application/json" id="ranking-datos" set:html={JSON.stringify({ niveles, juegos: conRanking.map((j) => ({ slug: j.slug, url: j.plataformas.local ?? j.plataformas.web })) })} />
+</Base>
+
+<script>
+	interface Nivel {
+		tipo: 'caperuza' | 'metros';
+		colores?: string[];
+		copa?: number;
+	}
+	interface Datos {
+		niveles: Record<string, Nivel>;
+		juegos: { slug: string; url: string }[];
+	}
+	interface Puntaje {
+		posicion: number;
+		apodo: string;
+		puntaje: number;
+		nivel: number;
+	}
+
+	const datos: Datos = JSON.parse(document.getElementById('ranking-datos')!.textContent!);
+	const pestanas = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+	const panel = document.getElementById('tabla-ranking')!;
+	const estado = panel.querySelector<HTMLElement>('[data-estado]')!;
+	const tabla = panel.querySelector<HTMLTableElement>('[data-tabla]')!;
+	const jugar = panel.querySelector<HTMLAnchorElement>('[data-jugar]')!;
+	let pedido = 0;
+
+	function textoNivel(slug: string, nivel: number) {
+		const n = datos.niveles[slug];
+		if (n?.tipo === 'metros') return nivel >= n.copa! ? '🌳 Copa' : `${nivel} m`;
+		if (n?.tipo === 'caperuza') {
+			if (nivel <= 0) return 'Tutorial';
+			if (nivel === 1) return 'Caperuza blanca';
+			if (nivel >= 9) return `Volando, día ${nivel - 8}`;
+			return `Caperuza ${n.colores![nivel - 2]}`;
+		}
+		return String(nivel);
+	}
+
+	async function mostrar(slug: string) {
+		const yo = ++pedido;
+		for (const p of pestanas) {
+			const elegida = p.dataset.juego === slug;
+			p.setAttribute('aria-selected', String(elegida));
+			p.tabIndex = elegida ? 0 : -1;
+			if (elegida) panel.setAttribute('aria-labelledby', p.id);
+		}
+		jugar.href = datos.juegos.find((j) => j.slug === slug)?.url ?? '/juegos/';
+		history.replaceState(null, '', `?juego=${slug}`);
+		tabla.hidden = true;
+		estado.textContent = 'Cargando…';
+		try {
+			const r = await fetch(`/api/puntajes?juego=${encodeURIComponent(slug)}`, { cache: 'no-store' });
+			if (!r.ok) throw new Error(`HTTP ${r.status}`);
+			const { puntajes }: { puntajes: Puntaje[] } = await r.json();
+			if (yo !== pedido) return;
+			const cuerpo = tabla.tBodies[0];
+			cuerpo.replaceChildren(
+				...puntajes.map((p) => {
+					const fila = document.createElement('tr');
+					for (const texto of [String(p.posicion), p.apodo, textoNivel(slug, p.nivel), String(p.puntaje)]) {
+						const celda = document.createElement('td');
+						celda.textContent = texto;
+						fila.append(celda);
+					}
+					return fila;
+				}),
+			);
+			tabla.hidden = puntajes.length === 0;
+			estado.textContent = puntajes.length === 0 ? 'Todavía no hay puntajes. ¡Podés ser la primera o el primero!' : '';
+		} catch {
+			if (yo !== pedido) return;
+			estado.textContent = navigator.onLine === false ? 'Sin conexión, probá más tarde.' : 'No pudimos traer el ranking. Probá de nuevo en un ratito.';
+		}
+	}
+
+	pestanas.forEach((p, i) => {
+		p.addEventListener('click', () => mostrar(p.dataset.juego!));
+		// Flechas para pasar de pestaña, como en cualquier lista de pestañas
+		p.addEventListener('keydown', (ev) => {
+			const paso = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
+			if (!paso) return;
+			ev.preventDefault();
+			const otra = pestanas[(i + paso + pestanas.length) % pestanas.length];
+			otra.focus();
+			mostrar(otra.dataset.juego!);
+		});
+	});
+
+	const pedida = new URLSearchParams(location.search).get('juego');
+	mostrar(pestanas.some((p) => p.dataset.juego === pedida) ? pedida! : pestanas[0].dataset.juego!);
+</script>
+
+<style>
+	.volver {
+		font-weight: 800;
+		color: var(--lila);
+	}
+
+	.pestanas {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin: 16px 0 0;
+	}
+
+	.pestana {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 48px;
+		padding: 4px 14px 4px 6px;
+		border: 3px solid var(--borde);
+		border-bottom-width: 0;
+		border-radius: var(--borde-boton) var(--borde-boton) 0 0;
+		background: var(--tarjeta);
+		color: var(--tinta);
+		font: inherit;
+		font-weight: 800;
+		cursor: pointer;
+		opacity: 0.75;
+	}
+
+	.pestana img {
+		width: 36px;
+		height: 36px;
+		object-fit: cover;
+		border-radius: 8px;
+	}
+
+	.pestana[aria-selected='true'] {
+		background: var(--oro);
+		color: var(--contorno);
+		opacity: 1;
+	}
+
+	.panel {
+		padding: 16px;
+		border: 3px solid var(--borde);
+		border-radius: 0 var(--borde-dibujo) var(--borde-dibujo) var(--borde-dibujo);
+		background: var(--tarjeta);
+		box-shadow: 0 4px 0 var(--borde);
+	}
+
+	.estado:empty {
+		display: none;
+	}
+
+	.estado {
+		font-weight: 800;
+		color: var(--suave);
+	}
+
+	.tabla {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 16px;
+	}
+
+	.tabla[hidden] {
+		display: none;
+	}
+
+	.tabla th {
+		background: var(--oro);
+		color: var(--contorno);
+		padding: 6px 8px;
+		font-size: 14px;
+		text-align: left;
+	}
+
+	.tabla td {
+		padding: 6px 8px;
+		border-top: 1.5px solid var(--borde-suave, #eadff3);
+		text-align: left;
+		overflow-wrap: anywhere;
+	}
+
+	.tabla td:first-child,
+	.tabla th:first-child {
+		width: 2.5em;
+		text-align: center;
+		font-family: var(--letra-titulo);
+	}
+
+	.tabla td:last-child,
+	.tabla th:last-child {
+		text-align: right;
+		font-family: var(--letra-titulo);
+		font-size: 18px;
+	}
+
+	@media (min-width: 760px) {
+		.panel {
+			padding: 20px 24px;
+		}
+	}
+</style>

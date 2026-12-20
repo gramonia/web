@@ -1,6 +1,6 @@
 // Exporta el tronco de "Subir al Árbol" desde el dibujo original (PNG con fondo transparente).
 //
-//   node scripts/sprites-arbol.mjs [archivo.png]      (por defecto temp/arbol/tronco_ramas_hojas.png)
+//   node scripts/sprites-arbol.mjs [archivo.png]      (por defecto temp/arbol/tronco_largo.png)
 //
 // Salen dos piezas, del mismo ancho, con el tronco centrado y a 220 px de ancho (110 unidades a DPR 2); a los costados
 // queda lo que el dibujo tenga pintado (ramas, hojas). El juego las dibuja a 2 px por unidad:
@@ -15,7 +15,7 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
 const raiz = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const origen = path.resolve(process.argv[2] || path.join(raiz, 'temp/arbol/tronco_ramas_hojas.png'));
+const origen = path.resolve(process.argv[2] || path.join(raiz, 'temp/arbol/tronco_largo.png'));
 const destino = path.join(raiz, 'public/jugar/subir-al-arbol/img');
 const CORTE = 0.67; // fracción del alto donde termina el tramo recto y empieza la base
 const FUNDIDO = 0.1; // fracción del alto que se usa para fundir la costura

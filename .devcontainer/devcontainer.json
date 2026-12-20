@@ -23,9 +23,11 @@
   },
 
   // ffmpeg: para scripts/musica.mjs y scripts/sonidos-keimy.mjs.
+  // Chromium de Playwright con sus librerías: para probar los juegos en un navegador sin pantalla (capturas,
+  // probar-pwa.mjs). Playwright no se suma a package.json: se instala aparte cuando hace falta.
   // La feature de Claude Code se instala como root: le damos el npm global a "node"
   // para que el auto-update funcione, y actualizamos al crear el contenedor.
-  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y ffmpeg && sudo chown -R node:node /home/node/.claude && sudo chown -R node:npm /usr/local/share/npm-global && npm install -g @anthropic-ai/claude-code@latest && if [ -f package.json ]; then npm install; fi",
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y ffmpeg && sudo npx -y playwright@1 install-deps chromium && npx -y playwright@1 install chromium && sudo chown -R node:node /home/node/.claude && sudo chown -R node:npm /usr/local/share/npm-global && npm install -g @anthropic-ai/claude-code@latest && if [ -f package.json ]; then npm install; fi",
 
   "customizations": {
     "vscode": {

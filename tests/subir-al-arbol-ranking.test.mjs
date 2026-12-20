@@ -1,12 +1,12 @@
 // Tests del ranking de Subir al Árbol: verificar-partida.js (lo corre el Worker) y puntaje-maximo.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nuevoEstado, avanzar, controlar, puntaje, metros } from '../public/jugar/subir-al-arbol/reglas.js';
+import { nuevoEstado, avanzar, controlar, puntaje, metros, arbolCompleto } from '../public/jugar/subir-al-arbol/reglas.js';
 import { PASO, COPA } from '../public/jugar/subir-al-arbol/config.js';
 import { anotarPaso } from '../public/jugar/subir-al-arbol/registro.js';
 import { verificarPartida, PASOS_POR_SEGUNDO } from '../public/jugar/subir-al-arbol/verificar-partida.js';
 import { puntajeMaximo } from '../public/jugar/subir-al-arbol/puntaje-maximo.js';
-import { perfecto } from './subir-al-arbol-jugador.mjs';
+import { perfecto, golosa } from './subir-al-arbol-jugador.mjs';
 
 // Juega como lo hace principal.js y anota los eventos igual
 function partida(semilla, decidir, segundos = 600) {
@@ -58,7 +58,25 @@ test('se rechazan las partidas inventadas', () => {
 	assert.ok('error' in verificar(6, eventos), 'con otra semilla');
 });
 
-test('el máximo: metros, y el bonus solo en la copa', () => {
-	assert.equal(puntajeMaximo(100), 100);
-	assert.ok(puntajeMaximo(COPA) > COPA);
+test('se verifican las plumas: cuentan en el puntaje y en las vidas, y no se inventan', () => {
+	const { e, eventos } = partida(11, golosa());
+	assert.ok(e.ganado && e.plumas >= 3, `${e.plumas} plumas`);
+	const r = verificar(11, eventos);
+	assert.deepEqual(r, { puntaje: puntaje(e), nivel: COPA }, r.error);
+	assert.ok(r.puntaje <= puntajeMaximo(r.nivel));
+	const fin = eventos.at(-1);
+	const sinFin = eventos.slice(0, -1);
+	const pluma = eventos.find((ev) => ev[0] === 'p');
+	const rechaza = (lista, motivo) => assert.ok('error' in verificar(11, lista), motivo);
+	rechaza([...sinFin, ['p', fin[1], pluma[2]], fin], 'la misma pluma dos veces');
+	rechaza([...sinFin, ['p', fin[1], 999999], fin], 'una pluma que no existe');
+	rechaza([['p', 5, eventos.findLast((ev) => ev[0] === 'p')[2]], ...eventos], 'una pluma de arriba de todo al empezar');
+});
+
+test('el máximo: metros, todas las plumas que se pudieron ver y todas las vidas', () => {
+	assert.ok(puntajeMaximo(100) > 100);
+	for (const semilla of [1, 2, 3]) {
+		const { plumas } = arbolCompleto(semilla);
+		assert.ok(puntajeMaximo(COPA) >= COPA + plumas.length * 5 + 5 * 10);
+	}
 });

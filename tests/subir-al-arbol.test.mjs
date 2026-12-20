@@ -1,8 +1,8 @@
 // Tests del modelo de Subir al Árbol (public/jugar/subir-al-arbol/reglas.js). No se testea el dibujo.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nuevoEstado, avanzar, controlar, metros, puntaje, etapaDe, alturaDeSalto, maximoParaCruzar, BORDE_TRONCO, ALTURA_COPA } from '../public/jugar/subir-al-arbol/reglas.js';
-import { PASO, FISICA, METRO, COPA, PERSONAJE, CAMINO, TIPOS, VIDAS, PUNTAJE, MUNDO } from '../public/jugar/subir-al-arbol/config.js';
+import { nuevoEstado, avanzar, controlar, metros, puntaje, etapaDe, alturaDeSalto, maximoParaCruzar, arbolCompleto, BORDE_TRONCO, ALTURA_COPA } from '../public/jugar/subir-al-arbol/reglas.js';
+import { PASO, FISICA, METRO, COPA, PERSONAJE, CAMINO, TIPOS, VIDAS, PUNTAJE, MUNDO, PLUMAS } from '../public/jugar/subir-al-arbol/config.js';
 import { perfecto } from './subir-al-arbol-jugador.mjs';
 
 // Juega hasta `segundos`; `decidir(estado)` devuelve [dirección (-1, 0, 1), saltar]
@@ -67,7 +67,7 @@ test('el árbol: las ramas salen del tronco, lo que se rompe va en la punta y el
 			assert.ok(izquierda >= -0.001 && derecha <= MUNDO.ancho + 0.001, `rama fuera de la pantalla en ${r.y}`);
 			if (r.lado === 0) continue;
 			const base = r.lado < 0 ? derecha : izquierda;
-			if (r.tipo === 'ramita' || r.tipo === 'hoja') {
+			if (r.tipo === 'ramita' || r.tipo === 'nube') {
 				assert.ok(r.padre, `${r.tipo} suelta en ${r.y}`);
 				assert.equal(r.y, r.padre.y);
 				assert.ok(Math.abs(base - (r.padre.x + (r.lado * r.padre.ancho) / 2)) < 1e-6, 'la punta empieza donde termina la rama');
@@ -78,7 +78,7 @@ test('el árbol: las ramas salen del tronco, lo que se rompe va en la punta y el
 		assert.equal(camino.at(-1).y, ALTURA_COPA);
 		for (let i = 1; i < camino.length; i++) {
 			const [u, r] = [camino[i - 1], camino[i]];
-			assert.notEqual(r.tipo, 'hoja');
+			assert.notEqual(r.tipo, 'nube');
 			assert.notEqual(r.tipo, 'ramita');
 			const dy = r.y - u.y;
 			assert.ok(dy > 0 && dy <= alturaDeSalto(u.y) * CAMINO.margenSalto + 1e-6, `salto de ${dy.toFixed(0)} en ${u.y.toFixed(0)}`);
@@ -182,15 +182,21 @@ test('la ramita también se quiebra al saltar desde ella', () => {
 	assert.equal(rama.cae, true);
 });
 
-test('la hoja se suelta a los 0,4 s y cae con Regina, que puede saltar antes', () => {
-	const { e, rama } = enRama('hoja');
-	pasos(e, TIPOS.hoja.suelta - 0.05);
+test('la nube desaparece a los 0,4 s y Sofía se cae, salvo que salte antes', () => {
+	const { e, rama } = enRama('nube');
+	pasos(e, TIPOS.nube.desaparece - 0.05);
 	assert.equal(rama.cae, false);
 	assert.ok(e.y < 600, 'se hunde un poco');
-	pasos(e, 0.1);
+	const lista = pasos(e, 0.1);
+	assert.ok(lista.some((p) => p.desaparece));
 	assert.equal(rama.cae, true);
 	assert.equal(e.apoyo, null);
-	const otra = enRama('hoja');
+	const y = rama.y;
+	pasos(e, 0.3);
+	assert.equal(rama.y, y, 'la nube no se cae: desaparece');
+	assert.ok(e.y < y);
+	assert.ok(TIPOS.nube.desaparece < TIPOS.ramita.quiebre, 'la ramita dura más que la nube');
+	const otra = enRama('nube');
 	pasos(otra.e, 0.2);
 	assert.equal(pasos(otra.e, PASO, false, false, true)[0].salto, true);
 });
@@ -233,20 +239,47 @@ test('las etapas: mañana, tarde, noche, nubes de noche y espacio', () => {
 	assert.equal(etapaDe(COPA).id, 'espacio');
 });
 
-test('cada 250 metros, una vida más (hasta 5)', () => {
-	const e = nuevoEstado({ semilla: 3 });
-	e.vidas.quedan = 2;
-	Object.assign(e, { y: 250 * METRO - 1, maxima: 250 * METRO - 1, camara: 250 * METRO - 200, vy: 500, apoyo: null });
-	assert.equal(avanzar(e, PASO).vidaExtra, true);
-	assert.equal(e.vidas.quedan, 3);
+test('las plumas: salen con la semilla, separadas, y caen despacito al entrar en la pantalla', () => {
+	const { plumas } = arbolCompleto(4);
+	assert.ok(plumas.length >= 40, `${plumas.length} plumas`);
+	for (let i = 1; i < plumas.length; i++) assert.ok(plumas[i].y0 - plumas[i - 1].y0 >= PLUMAS.separacion);
+	assert.ok(plumas.every((p) => p.y0 < ALTURA_COPA && p.x0 >= PLUMAS.margen && p.x0 <= MUNDO.ancho - PLUMAS.margen));
+	const e = nuevoEstado({ semilla: 4 });
+	const p = e.plumasEnElAire[0];
+	Object.assign(e, { camara: p.y0 - MUNDO.alto + 100, x: p.x0 < MUNDO.ancho / 2 ? MUNDO.ancho - 20 : 20, y: p.y0 - 300, apoyo: null, vy: 0 });
+	e.ramas.push({ lado: 0, x: e.x, ancho: 40, y: e.y, tipo: 'gruesa', cae: false, vy: 0, giro: 0, golpe: 0 });
+	pasos(e, 1);
+	assert.ok(p.y < p.y0 && p.y0 - p.y <= PLUMAS.caida + 1, 'cae despacito');
 });
 
-test('puntaje: metros, plumas y bonus por llegar rápido a la copa', () => {
+test('agarrar una pluma suma; cada 3, una vida más (hasta 5)', () => {
+	const e = nuevoEstado({ semilla: 3 });
+	e.vidas.quedan = 2;
+	const vidas = [];
+	for (let i = 0; i < 3; i++) {
+		e.plumasEnElAire = [{ id: i, x0: e.x, y0: e.y + 30, x: e.x, y: e.y + 30, fase: -Math.PI / 2, cayendo: 0 }];
+		const p = avanzar(e, PASO);
+		assert.equal(p.pluma?.id, i);
+		vidas.push(p.vidaExtra);
+	}
+	assert.equal(e.plumas, 3);
+	assert.deepEqual(vidas, [false, false, true]);
+	assert.equal(e.vidas.quedan, 3);
+	e.vidas.quedan = VIDAS.max;
+	e.plumas = 5;
+	e.plumasEnElAire = [{ id: 9, x0: e.x, y0: e.y + 30, x: e.x, y: e.y + 30, fase: -Math.PI / 2, cayendo: 0 }];
+	assert.equal(avanzar(e, PASO).vidaExtra, false);
+	assert.equal(e.vidas.quedan, VIDAS.max);
+});
+
+test('puntaje: metros + plumas × 5 + vidas × 10', () => {
 	const e = nuevoEstado({ semilla: 3 });
 	e.maxima = 100 * METRO;
 	e.plumas = 4;
-	assert.equal(puntaje(e), 100 + 4 * PUNTAJE.pluma);
+	e.vidas.quedan = 2;
+	assert.equal(puntaje(e), 100 + 4 * 5 + 2 * 10);
+	assert.deepEqual([PUNTAJE.pluma, PUNTAJE.vida], [5, 10]);
 	const llego = jugar(1, 600, perfecto()).e;
 	assert.ok(llego.ganado);
-	assert.equal(puntaje(llego), COPA + Math.max(0, PUNTAJE.bonusCopa - Math.floor(llego.t) * PUNTAJE.bonusMenosPorSegundo));
+	assert.equal(puntaje(llego), COPA + llego.plumas * 5 + llego.vidas.quedan * 10);
 });

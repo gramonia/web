@@ -140,7 +140,7 @@
   {
     "nombre": "Subir al Árbol",
     "slug": "subir-al-arbol",
-    "descripcion": "Trepá el Árbol Mágico saltando de rama en rama hasta la copa, a 2500 metros, donde te espera el Rocanón: de la mañana a la noche, las nubes de noche y al final el espacio. Las ramas se afinan, las ramitas se quiebran y las hojas se caen con vos.",
+    "descripcion": "Sofía se queda dormida al pie del Árbol Mágico y sueña que lo trepa de rama en rama hasta la copa, a 2500 metros: de la mañana a la noche, las nubes y al final el espacio. Las ramas rajadas se quiebran, las nubes desaparecen y las plumas que caen dan vidas.",
     "portada": "/img/juegos/subir-al-arbol.webp",
     "tipo": "Escalada",
     "estado": "En desarrollo",
@@ -149,13 +149,12 @@
       "infinito",
       "vidas",
       "esquivar",
-      "un-dedo"
+      "un-dedo",
+      "ranking"
     ],
     "zona": "arbol-magico",
     "personajes": [
-      "Regina",
-      "Rocanón",
-      "Dragones"
+      "Sofía"
     ],
     "plataformas": {
       "local": "/jugar/subir-al-arbol/"

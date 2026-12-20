@@ -1,7 +1,7 @@
 // Subir al Árbol: une el modelo (reglas.js), el dibujo (dibujo.js) y la base común (../comun/).
 import { PASO, METRO, MUNDO, PERSONAJE, ETAPAS, COPA } from './config.js';
 import { nuevoEstado, avanzar, controlar, metros, puntaje, rescatar, ALTURA_COPA } from './reglas.js';
-import { dibujar, cargarSprites, ROCANON } from './dibujo.js';
+import { dibujar, cargarSprites } from './dibujo.js';
 import { crearVista } from '../comun/lienzo.js';
 import { crearBucle, alOcultar } from '../comun/bucle.js';
 import { mostrar, llenarFin } from '../comun/pantallas.js';
@@ -60,7 +60,8 @@ const sonidos = {
 	salto: () => tono(330, 620, 0.1, 'sine', 0.05),
 	pisar: () => tono(220, 160, 0.06, 'triangle', 0.06),
 	quiebre: () => tono(700, 160, 0.15, 'square', 0.05),
-	suelta: () => tono(500, 200, 0.25, 'triangle', 0.08),
+	desaparece: () => tono(900, 400, 0.25, 'sine', 0.06),
+	pluma: () => melodia([880, 1175], 0.06, 'sine', 0.15),
 	caida: () => tono(220, 90, 0.3, 'sawtooth', 0.15),
 	vida: () => melodia([523, 659, 784], 0.07, 'sine', 0.2),
 	etapa: () => melodia([392, 523, 659, 784], 0.09, 'triangle', 0.18),
@@ -68,11 +69,13 @@ const sonidos = {
 	fin: () => melodia([523, 440, 349, 262], 0.16, 'triangle', 0.2),
 };
 
-// Final en la copa: Regina va hasta donde la busca el Rocanón, él baja, se abrazan, ella se sube y se van volando.
-// Tiempos de Regina y las flores; el vuelo, más largo para verlo irse.
-const FINAL = { destino: 120, paso: 110, baja: 2.6, abrazo: 2.4, subida: 1.6, vuelo: 2.4 };
+// Todo es un sueño: al empezar, Sofía se duerme al pie del árbol y se despierta (en el sueño) para trepar. Al llegar
+// a la copa se pone todo negro y se despierta de verdad, al pie del árbol, con la pluma en el regazo. Segundos de
+// cada parte.
+const SUENO = { duerme: 2, despierta: 1.4, oscurece: 1.6, negro: 0.8, aclara: 1.4, pluma: 3.2 };
+const AL_PIE = MUNDO.ancho / 2; // donde se sienta Sofía: donde empieza a trepar
 
-const juego = { estado: 'cargando', partida: null, aviso: null, sprites: null, verCajas: false, final: null, reloj: 0, pasos: 0, registro: null, antesDelRanking: null };
+const juego = { estado: 'cargando', partida: null, aviso: null, sprites: null, verCajas: false, escena: null, reloj: 0, pasos: 0, registro: null, antesDelRanking: null };
 
 function vidasHtml(v) {
 	return Array.from({ length: v.max }, (_, i) => `<span${i < v.quedan ? '' : ' class="vacia"'}>♥</span>`).join('');
@@ -91,17 +94,17 @@ function actualizarHud() {
 		$('vidas').innerHTML = vidasHtml(p.vidas);
 		$('vidas').setAttribute('aria-label', `${p.vidas.quedan} vidas`);
 		$('puntos').textContent = `${metros(p)} m`;
-		$('plumas').textContent = `✦ ${p.plumas}`;
+		$('plumas').textContent = `🪶 ${p.plumas}`;
 	}
 	$('b-sonido').textContent = estaSilenciado() ? '🔇' : '🔊';
 	$('b-sonido').setAttribute('aria-label', estaSilenciado() ? 'Activar sonido' : 'Silenciar');
 }
 
-function avisar(texto) {
+function avisar(texto, segundos = 1.8) {
 	clearTimeout(juego.aviso);
 	$('aviso').textContent = texto;
 	$('aviso').hidden = false;
-	juego.aviso = setTimeout(() => ($('aviso').hidden = true), 1800);
+	juego.aviso = setTimeout(() => ($('aviso').hidden = true), segundos * 1000);
 }
 
 function verJuego(enJuego) {
@@ -126,15 +129,24 @@ async function empezar() {
 	juego.registro = { partida: abierta?.partida ?? null, nivelInicial: 0, eventos: [], prueba: DEBUG };
 	juego.pasos = 0;
 	juego.partida = nuevoEstado({ semilla: abierta?.semilla ?? semillaNueva() });
-	juego.final = null;
-	juego.estado = 'jugando';
+	juego.escena = { fase: 'duerme', t: 0, pose: 'duerme', x: AL_PIE };
+	juego.estado = 'escena';
 	soltarTodo();
 	verJuego(true);
-	$('aviso').hidden = true;
+	$('controles').hidden = true;
 	mostrar(null);
 	actualizarHud();
+	avisar('Sofía se quedó dormida al pie del Árbol Mágico…', SUENO.duerme);
 	tocarMusica(MUSICA.tema, MUSICA.volumen);
 	bucle.reiniciarReloj();
+}
+
+function trepar() {
+	juego.escena = null;
+	juego.estado = 'jugando';
+	soltarTodo();
+	$('controles').hidden = false;
+	avisar('¡A trepar!');
 }
 
 function pausar() {
@@ -165,6 +177,7 @@ function terminar() {
 	$('fin-titulo').textContent = p.ganado ? '¡Llegaste a la copa!' : '¡Se terminó!';
 	$('fin-metros').textContent = metros(p);
 	$('fin-plumas').textContent = p.plumas;
+	$('fin-vidas').textContent = p.vidas.quedan;
 	$('fin-tiempo').textContent = reloj(p.t);
 	pararMusica();
 	if (!p.ganado) sonidos.fin();
@@ -194,44 +207,41 @@ function cerrarRanking() {
 }
 
 function empezarFinal() {
-	const p = juego.partida;
-	juego.estado = 'final';
+	juego.estado = 'escena';
 	soltarTodo();
 	$('controles').hidden = true;
-	juego.final = { fase: 'camina', t: 0, x: p.x, y: p.y, destino: FINAL.destino, rx: 0, ry: 0, vx: 0 };
+	$('aviso').hidden = true;
+	juego.escena = { fase: 'oscurece', t: 0, pose: null, x: AL_PIE };
 	sonidos.copa();
 }
 
-// Avanza la escena de la copa (no se controla); al terminar, la pantalla de victoria
-function pasoFinal(dt) {
-	const f = juego.final;
+const SIGUIENTE = { duerme: 'despierta', despierta: null, oscurece: 'negro', negro: 'aclara', aclara: 'pluma', pluma: null };
+
+// Avanza la escena del principio o del final (no se controla)
+function pasoEscena(dt) {
+	const f = juego.escena;
 	f.t += dt;
-	const destinoRocanon = { x: f.x + ROCANON.llegada.dx, y: f.y + ROCANON.llegada.dy };
-	if (f.fase === 'camina') {
-		const falta = f.destino - f.x;
-		f.x += Math.sign(falta) * Math.min(Math.abs(falta), FINAL.paso * dt);
-		if (Math.abs(falta) < 1) Object.assign(f, { fase: 'baja', t: 0, desde: { x: MUNDO.ancho + 160, y: f.y + 320 } });
-	} else if (f.fase === 'baja') {
-		const k = 1 - (1 - Math.min(1, f.t / FINAL.baja)) ** 3;
-		f.rx = f.desde.x + (destinoRocanon.x - f.desde.x) * k;
-		f.ry = f.desde.y + (destinoRocanon.y - f.desde.y) * k;
-		if (f.t >= FINAL.baja) Object.assign(f, { fase: 'abrazo', t: 0 });
-	} else if (f.fase === 'abrazo') {
-		if (f.t >= FINAL.abrazo) Object.assign(f, { fase: 'subida', t: 0 });
-	} else if (f.fase === 'subida') {
-		if (f.t >= FINAL.subida) Object.assign(f, { fase: 'vuelo', t: 0, rx: f.x + ROCANON.montada.dx, ry: f.y + ROCANON.montada.dy, vx: 0 });
-	} else {
-		const k = f.t / FINAL.vuelo;
-		if (k > 0.2) f.vx = Math.min(520, f.vx + 260 * dt);
-		f.rx += f.vx * dt;
-		f.ry += (60 + k * 90) * dt;
-		if (f.t >= FINAL.vuelo) terminar();
-	}
+	if (f.t < SUENO[f.fase]) return;
+	const fase = SIGUIENTE[f.fase];
+	if (!fase) return f.fase === 'despierta' ? trepar() : terminar();
+	Object.assign(f, { fase, t: 0 });
+	if (fase === 'despierta') f.pose = 'despierta';
+	if (fase === 'aclara') Object.assign(f, { pose: 'pluma', sueno: false });
+	if (fase === 'pluma') avisar('Sofía se despertó… ¡con una pluma en el regazo!', SUENO.pluma);
+}
+
+// Cuánto negro hay en la escena del final
+function negroDe(f) {
+	if (!f) return 0;
+	if (f.fase === 'oscurece') return f.t / SUENO.oscurece;
+	if (f.fase === 'negro') return 1;
+	if (f.fase === 'aclara') return 1 - f.t / SUENO.aclara;
+	return 0;
 }
 
 function paso(dt) {
 	juego.reloj += dt;
-	if (juego.estado === 'final') return pasoFinal(dt);
+	if (juego.estado === 'escena') return pasoEscena(dt);
 	if (juego.estado !== 'jugando') return;
 	const p = juego.partida;
 	controlar(p, apretado('izquierda'), apretado('derecha'), apretado('saltar'));
@@ -241,7 +251,8 @@ function paso(dt) {
 	if (pasa.salto) sonidos.salto();
 	else if (pasa.rama) sonidos.pisar();
 	if (pasa.quiebre) sonidos.quiebre();
-	if (pasa.suelta) sonidos.suelta();
+	if (pasa.desaparece) sonidos.desaparece();
+	if (pasa.pluma) sonidos.pluma();
 	if (pasa.caida) {
 		sonidos.caida();
 		if (!pasa.fin) avisar('¡Tené más cuidado!');
@@ -255,7 +266,7 @@ function paso(dt) {
 		sonidos.etapa();
 		avisar(pasa.etapa.nombre);
 	}
-	if (metros(p) !== antes || pasa.caida || pasa.vidaExtra) actualizarHud();
+	if (metros(p) !== antes || pasa.caida || pasa.vidaExtra || pasa.pluma) actualizarHud();
 	if (pasa.copa) empezarFinal();
 	else if (pasa.fin) terminar();
 }
@@ -266,12 +277,13 @@ const bucle = crearBucle({
 	actualizar: paso,
 	dibujar() {
 		if (!juego.sprites) return;
-		const enJuego = ['jugando', 'pausa', 'final', 'fin'].includes(juego.estado);
-		dibujar(ctx, vista, preparar, juego.sprites, enJuego ? juego.partida : null, { verCajas: juego.verCajas, final: juego.final, t: juego.reloj });
+		const enJuego = ['escena', 'jugando', 'pausa', 'fin'].includes(juego.estado);
+		const escena = juego.escena?.pose ? juego.escena : null;
+		dibujar(ctx, vista, preparar, juego.sprites, enJuego ? juego.partida : null, { verCajas: juego.verCajas, escena, negro: negroDe(juego.escena), t: juego.reloj });
 	},
 });
 
-// Atajos para probar (solo con ?debug=1): llevan a Regina más arriba y la dejan parada en una rama de rescate
+// Atajos para probar (solo con ?debug=1): llevan a Sofía más arriba y la dejan parada en una rama de rescate
 function saltarA(metro) {
 	const p = juego.partida;
 	p.camara = Math.max(p.camara, Math.min(metro * METRO, ALTURA_COPA - 300));

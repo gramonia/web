@@ -26,3 +26,15 @@ export function perfecto() {
 	};
 }
 
+
+// Como la perfecta, pero si hay una pluma cayendo cerca, se queda quieta en la rama esperándola si le va a caer encima
+export function golosa() {
+	const camino = perfecto();
+	return (e) => {
+		if (e.apoyo) {
+			const cerca = e.plumasEnElAire.find((p) => p.cayendo > 0 && p.y > e.y && p.y < e.y + 300 && Math.abs(p.x0 - e.x) < 30);
+			if (cerca) return [0, false];
+		}
+		return camino(e);
+	};
+}

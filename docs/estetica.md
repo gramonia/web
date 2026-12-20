@@ -88,7 +88,7 @@ Regla de contraste: texto oscuro (`--contorno`) sobre dorado, blanco o papel; te
 
 - **Mundo de los juegos horizontales**: 360 unidades de alto fijo, ancho según la pantalla (Caperucita y la plantilla: de 300 a 900). La plantilla usa el piso en y = 300.
 - **Keimy** (vertical): 360 de ancho, 600 de alto en columna y 400 acostado (`LIENZO` en `config.js`).
-- **Subir al Árbol** (vertical): 360 × 640 con `crearVista`; acostado, la columna queda al medio y a los costados sigue el cielo. Regina va a escala 0,4 (~70 unidades) y el Rocanón, achicado en la misma proporción. Se dejó de lado el pixel art: mismo dibujo que Regina y las flores.
+- **Subir al Árbol** (vertical): 360 × 640 con `crearVista`; acostado, la columna queda al medio y a los costados sigue el cielo. Sofía va a 2 px por unidad (~75 unidades parada). Se dejó de lado el pixel art: tronco, ramas, nube, copa y Sofía son dibujos (`temp/arbol/`).
 - **Spritesheets**: tiras horizontales en webp con su `cuadros.json` (`ancho`, `alto`, `cuadros`, `fps`), en `public/img/personajes/<nombre>/` si los comparte el sitio. Regina: cuadros de ~116–130 × 180 px a escala 0,5 (90 unidades de alto, un cuarto de la pantalla). Rocanón: 260 × 220 a 358 × 240 px, a escala ~0,9. Se dibujan a 2× de lo que se ven, porque el lienzo usa hasta `devicePixelRatio` 2.
 - **Animaciones**: de 10 a 15 cuadros por segundo (Keimy, 12). Para Keimy, un archivo por cuadro numerado desde `01` (ver `keimy/img/README.md`).
 - **Portadas de juego**: 256 × 256 webp en `public/img/juegos/`. **Imágenes para compartir**: 1200 × 630 JPG en `public/img/og/`, con fondo lila, personaje y título en Luckiest Guy (`scripts/imagenes-og.mjs`). **Íconos de PWA**: 192, 512, maskable 512 y 180 (Apple).

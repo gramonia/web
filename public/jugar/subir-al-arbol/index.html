@@ -4,7 +4,7 @@
 	<meta charset="utf-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 	<title>Subir al Árbol · Juegos de Gramonia</title>
-	<meta name="description" content="Subir al Árbol: trepá el Árbol Mágico de rama en rama, de la mañana hasta el espacio. Un juego de Gramonia para chicas y chicos." />
+	<meta name="description" content="Subir al Árbol: Sofía se duerme al pie del Árbol Mágico y sueña que lo trepa de rama en rama, de la mañana hasta el espacio. Un juego de Gramonia para chicas y chicos." />
 	<!-- Mientras esté "Próximamente", fuera de los buscadores. Al publicarlo: borrar esta línea y sumarlo al sitemap -->
 	<meta name="robots" content="noindex" />
 	<link rel="canonical" href="https://gramonia.com.ar/jugar/subir-al-arbol/" />
@@ -32,7 +32,7 @@
 			<div class="hud-grupo">
 				<span class="pastilla vidas" id="vidas" aria-label="Vidas"></span>
 				<span class="pastilla" id="puntos" aria-label="Metros">0 m</span>
-				<span class="pastilla" id="plumas" aria-label="Plumas">✦ 0</span>
+				<span class="pastilla" id="plumas" aria-label="Plumas">🪶 0</span>
 			</div>
 			<div class="hud-grupo">
 				<button type="button" class="redondo" id="b-pausa" aria-label="Pausa">❚❚</button>
@@ -57,7 +57,7 @@
 		<section id="p-inicio" class="pantalla" data-sin-salto hidden>
 			<div class="cartel">
 				<h1>Subir al Árbol</h1>
-				<p class="bajada">Saltá de rama en rama y llegá a la copa, a 2500 metros, donde te espera el Rocanón. Ojo con las ramitas, que se quiebran, y con las hojas, que se caen.</p>
+				<p class="bajada">Sofía se quedó dormida al pie del Árbol Mágico y sueña que lo trepa. Saltá de rama en rama hasta la copa, a 2500 metros. Ojo con las ramas rajadas, que se quiebran, y con las nubes, que desaparecen enseguida. Agarrá las plumas que caen: cada 3, una vida más.</p>
 				<p class="ayuda tactil">Movete con ◀ ▶ y saltá con el botón Saltar. Si lo mantenés apretado, saltás más alto.</p>
 				<p class="ayuda teclado">En la compu: ← → para moverte, ↑ o Espacio para saltar (más tiempo, más alto), P para pausa, M para el sonido.</p>
 				<p class="ayuda">Récord: <span id="record-inicio">0</span> puntos</p>
@@ -83,7 +83,8 @@
 			<div class="cartel">
 				<h2 id="fin-titulo">¡Se terminó!</h2>
 				<p class="puntaje-final"><strong data-fin="puntos">0</strong> puntos</p>
-				<p class="ayuda">Subiste <span id="fin-metros">0</span> m · Plumas: <span id="fin-plumas">0</span> · Tiempo: <span id="fin-tiempo">0:00</span></p>
+				<p class="ayuda">Subiste <span id="fin-metros">0</span> m · Plumas: <span id="fin-plumas">0</span> · Vidas: <span id="fin-vidas">0</span> · Tiempo: <span id="fin-tiempo">0:00</span></p>
+				<p class="ayuda">Puntos: metros + plumas × 5 + vidas × 10</p>
 				<p class="nuevo-record" data-fin="nuevo-record" hidden>¡Récord nuevo!</p>
 				<p class="ayuda">Récord: <span data-fin="record">0</span> puntos</p>
 				<div id="fin-ranking" data-sin-salto hidden></div>

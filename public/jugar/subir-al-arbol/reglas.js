@@ -1,9 +1,9 @@
 // Modelo de Subir al Árbol: trepar el Árbol Mágico saltando de rama en rama hasta la copa. Las ramas salen del
 // tronco, a la izquierda o a la derecha, y se pisan desde arriba. Sin DOM: lo usan el juego, los tests y (con el
 // ranking) el Worker. Con la misma semilla y los mismos controles sale siempre lo mismo.
-import { MUNDO, METRO, COPA, TRONCO, PERSONAJE, FISICA, TIPOS, CAIDA, GOLPE, CAMINO, DIFICULTAD, PUNTA, DESCANSO, ETAPAS, VIDAS, INVULNERABLE, RESCATE, PUNTAJE } from './config.js';
+import { MUNDO, METRO, COPA, TRONCO, PERSONAJE, FISICA, TIPOS, CAIDA, GOLPE, CAMINO, DIFICULTAD, PUNTA, DESCANSO, ETAPAS, VIDAS, INVULNERABLE, RESCATE, PLUMAS, PUNTAJE } from './config.js';
 import { generadorDeSemilla, entre } from '../comun/azar.js';
-import { nuevasVidas, perderVida, sinVidas, vidasPorPuntos } from '../comun/vidas.js';
+import { nuevasVidas, perderVida, sinVidas, ganarVida } from '../comun/vidas.js';
 
 export const ALTURA_COPA = COPA * METRO;
 export const PIES = PERSONAJE.ancho / 2; // hace falta apoyar al menos medio cuerpo
@@ -14,10 +14,10 @@ const ESPACIO_AL_COSTADO = (MUNDO.ancho - TRONCO.ancho) / 2 - CAMINO.bordePantal
 export const etapaDe = (m) => ETAPAS.findLast((et) => m >= et.desde);
 export const metros = (e) => Math.min(COPA, Math.floor(e.maxima / METRO));
 
-export function puntaje(e) {
-	const bonus = e.ganado ? Math.max(0, PUNTAJE.bonusCopa - Math.floor(e.t) * PUNTAJE.bonusMenosPorSegundo) : 0;
-	return metros(e) + e.plumas * PUNTAJE.pluma + bonus;
-}
+export const puntaje = (e) => metros(e) + e.plumas * PUNTAJE.pluma + e.vidas.quedan * PUNTAJE.vida;
+
+/** Cada `VIDAS.porPlumas` plumas, una vida más (hasta el máximo). Lo usan el modelo y la verificación del ranking. */
+export const vidaPorPluma = (vidas, plumas) => plumas % VIDAS.porPlumas === 0 && ganarVida(vidas);
 
 export const gravedadEn = (y) => FISICA.gravedad * (y >= etapaDe(1e9).desde * METRO ? FISICA.gravedadEspacio : 1);
 
@@ -81,7 +81,7 @@ function agregar(e, rama) {
 const deTronco = (lado, largo, y, tipo, extra) => nuevaRama(lado, BORDE_TRONCO[lado], Math.min(largo, ESPACIO_AL_COSTADO), y, tipo, extra);
 const enDescanso = (m) => m >= DESCANSO.desde && m < DESCANSO.hasta && m % DESCANSO.cada < DESCANSO.largo;
 
-// Una ramita o una hoja montada en la punta de la rama, si entra antes del borde de la pantalla
+// Una ramita o una nube montada en la punta de la rama, si entra antes del borde de la pantalla
 function ponerPunta(e, rama, d) {
 	if (e.rngRamas() >= d.punta) return;
 	const tipo = elegirPorPeso(e.rngRamas, d.enPunta);
@@ -90,6 +90,18 @@ function ponerPunta(e, rama, d) {
 	const largo = Math.min(entre(e.rngRamas, PUNTA.largo[0], PUNTA.largo[1]), lugar);
 	if (largo < PUNTA.largo[0] * 0.75) return;
 	agregar(e, nuevaRama(rama.lado, punta, largo, rama.y, tipo, { padre: rama }));
+}
+
+// Una pluma sobre la rama del camino, a veces. Con su propio azar, así el árbol es el mismo que sin plumas.
+// Como el ranking, cada pluma lleva un número fijo (`id`).
+function ponerPluma(e, rama) {
+	if (e.rngPlumas() >= PLUMAS.probabilidad) return;
+	const y = rama.y + entre(e.rngPlumas, PLUMAS.alto[0], PLUMAS.alto[1]);
+	const x = entre(e.rngPlumas, PLUMAS.margen, MUNDO.ancho - PLUMAS.margen);
+	const fase = e.rngPlumas() * Math.PI * 2;
+	if (y - e.ultimaPluma < PLUMAS.separacion || y >= ALTURA_COPA) return;
+	e.ultimaPluma = y;
+	e.plumasEnElAire.push({ id: e.plumasCreadas++, x0: x, y0: y, x, y, fase, cayendo: 0 });
 }
 
 // Una rama más del camino: siempre al alcance de un salto desde la anterior (regla de oro)
@@ -112,6 +124,7 @@ function siguienteDelCamino(e) {
 	const tipo = descanso ? 'gruesa' : elegirPorPeso(e.rngRamas, d.camino);
 	const rama = deTronco(lado, largo, u.y + dy, tipo, { camino: true });
 	agregar(e, rama);
+	ponerPluma(e, rama);
 	if (!descanso) {
 		ponerPunta(e, rama, d);
 		// Rama de más (sólida), entre esta y la anterior: si se cae sobre ella, desde ahí también se sigue
@@ -135,6 +148,7 @@ export function nuevoEstado({ semilla }) {
 	const piso = nuevaRama(0, 0, MUNDO.ancho, 0, 'gruesa', { piso: true, camino: true, id: 0 });
 	const e = {
 		rngRamas: generadorDeSemilla(semilla),
+		rngPlumas: generadorDeSemilla((semilla ^ 0x5bd1e995) >>> 0 || 1),
 		t: 0,
 		x: MUNDO.ancho / 2,
 		vx: 0,
@@ -154,7 +168,10 @@ export function nuevoEstado({ semilla }) {
 		cadena: piso,
 		creadas: 1,
 		copaPuesta: false,
-		vidas: nuevasVidas(VIDAS),
+		plumasEnElAire: [],
+		plumasCreadas: 0,
+		ultimaPluma: -Infinity,
+		vidas: nuevasVidas({ inicio: VIDAS.inicio, max: VIDAS.max }),
 		plumas: 0,
 		invulnerable: 0,
 		triste: 0,
@@ -186,24 +203,25 @@ function quebrar(r, pasa) {
 	if (r.cae) return;
 	r.cae = true;
 	if (r.tipo === 'ramita') pasa.quiebre = true;
-	if (r.tipo === 'hoja') pasa.suelta = true;
+	if (r.tipo === 'nube') pasa.desaparece = true;
 }
 
 function moverRamas(e, dt, pasa) {
 	for (const r of e.ramas) {
 		r.golpe = Math.max(0, r.golpe - dt / GOLPE.dura);
+		if (r.cae && r.tipo === 'nube') continue;
 		if (r.cae) {
 			r.vy += CAIDA * dt;
 			r.y -= r.vy * dt;
-			r.giro += dt * (r.tipo === 'hoja' ? 3 : 6);
+			r.giro += dt * 6;
 			continue;
 		}
 		if (r.pisada === undefined) continue;
 		const pasado = e.t - r.pisada;
 		if (r.tipo === 'ramita' && pasado >= TIPOS.ramita.quiebre) quebrar(r, pasa);
-		if (r.tipo === 'hoja') {
-			if (pasado >= TIPOS.hoja.suelta) quebrar(r, pasa);
-			else r.y -= TIPOS.hoja.hundimiento * dt;
+		if (r.tipo === 'nube') {
+			if (pasado >= TIPOS.nube.desaparece) quebrar(r, pasa);
+			else r.y -= TIPOS.nube.hundimiento * dt;
 		}
 	}
 }
@@ -280,9 +298,27 @@ export function rescatar(e) {
 	e.triste = INVULNERABLE;
 }
 
-// Avanza dt segundos. Devuelve lo que pasó: { rama (la primera vez que se pisa), apoyo (cada vez que se apoya), salto, quiebre, suelta, caida, vidaExtra, etapa, copa, fin }
+// Las plumas empiezan a caer al entrar en la pantalla, meciéndose, y se agarran tocándolas
+function moverPlumas(e, dt, pasa) {
+	const arriba = e.camara + MUNDO.alto + PLUMAS.radio * 2;
+	for (const p of e.plumasEnElAire) {
+		if (!p.cayendo && p.y0 > arriba) continue;
+		p.cayendo += dt;
+		p.y = p.y0 - PLUMAS.caida * p.cayendo;
+		p.x = p.x0 + Math.sin(p.cayendo * 1.6 + p.fase) * PLUMAS.vaiven;
+		const toca = Math.abs(p.x - e.x) <= PERSONAJE.ancho / 2 + PLUMAS.radio && p.y >= e.y - PLUMAS.radio && p.y <= e.y + PERSONAJE.alto + PLUMAS.radio;
+		if (!toca || e.terminado) continue;
+		p.agarrada = true;
+		e.plumas++;
+		pasa.pluma = p;
+		if (vidaPorPluma(e.vidas, e.plumas)) pasa.vidaExtra = true;
+	}
+	e.plumasEnElAire = e.plumasEnElAire.filter((p) => !p.agarrada && p.y > e.camara - PLUMAS.radio * 4);
+}
+
+// Avanza dt segundos. Devuelve lo que pasó: { rama (la primera vez que se pisa), apoyo (cada vez que se apoya), salto, quiebre, desaparece, pluma, caida, vidaExtra, etapa, copa, fin }
 export function avanzar(e, dt) {
-	const pasa = { rama: null, apoyo: null, salto: false, quiebre: false, suelta: false, caida: false, vidaExtra: false, etapa: null, copa: false, fin: false };
+	const pasa = { rama: null, apoyo: null, salto: false, quiebre: false, desaparece: false, pluma: null, caida: false, vidaExtra: false, etapa: null, copa: false, fin: false };
 	if (e.terminado) return pasa;
 	e.t += dt;
 	e.invulnerable = Math.max(0, e.invulnerable - dt);
@@ -316,13 +352,11 @@ export function avanzar(e, dt) {
 	e.maxima = Math.max(e.maxima, e.y);
 	e.camara = Math.max(e.camara, e.y - PERSONAJE.abajo);
 	const m = metros(e);
-	if (m > metrosAntes) {
-		if (vidasPorPuntos(e.vidas, m) > 0) pasa.vidaExtra = true;
-		if (etapaDe(m) !== etapaDe(metrosAntes)) pasa.etapa = etapaDe(m);
-	}
+	if (m > metrosAntes && etapaDe(m) !== etapaDe(metrosAntes)) pasa.etapa = etapaDe(m);
 
 	e.ramas = e.ramas.filter((r) => r.y > e.camara - 150 || r === e.apoyo);
 	crecer(e);
+	moverPlumas(e, dt, pasa);
 
 	// Caerse por abajo o salirse por un costado es caerse del árbol
 	const afuera = e.x < 0 || e.x > MUNDO.ancho;
@@ -337,17 +371,17 @@ export function avanzar(e, dt) {
 	return pasa;
 }
 
-/** Todas las ramas que salen de la semilla, hasta la copa (para verificar una partida sin jugarla). */
+/** Todas las ramas y las plumas que salen de la semilla, hasta la copa (para verificar una partida sin jugarla). */
 export function arbolCompleto(semilla) {
 	const e = nuevoEstado({ semilla });
-	const todas = [...e.ramas];
+	const ramas = [...e.ramas];
 	while (!e.copaPuesta) {
 		e.camara = e.cadena.y;
 		const antes = e.ramas.length;
 		crecer(e);
-		todas.push(...e.ramas.slice(antes));
+		ramas.push(...e.ramas.slice(antes));
 	}
-	return todas;
+	return { ramas, plumas: e.plumasEnElAire };
 }
 
 export { MUNDO };
