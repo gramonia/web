@@ -19,6 +19,12 @@ export default defineConfig({
 	site,
 	// La barra de herramientas de desarrollo se superponía al contenido en `npm run dev`.
 	devToolbar: { enabled: false },
+	// URLs ya publicadas que dejaron de existir: el Prado de las Hadas pasó a la Aldea (Reino Animal) y la
+	// galería se sacó. Redirigen en vez de dar 404.
+	redirects: {
+		'/zonas/prado-de-las-hadas': '/zonas/reino-animal/',
+		'/galeria': '/',
+	},
 	integrations: [
 		validarCatalogo(),
 		// Los juegos viven en public/ (no son páginas de Astro): se suman a mano

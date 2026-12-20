@@ -1,6 +1,16 @@
 # Mapa de Gramonia: cómo cambiar el dibujo
 
-El mapa de `/mapa/` es un SVG: `src/mapa/mapa.svg`. Hoy es un dibujo provisorio. Para reemplazarlo por el dibujo final se cambia **solo ese archivo**: la lógica (links, cartel, cantidad de juegos, accesibilidad) vive en `src/components/Mapa.astro` y `src/lib/mapa.mjs`, y no se toca.
+El mapa de `/mapa/` es un SVG: `src/mapa/mapa.svg`, con la imagen `public/img/mapa/mapa.webp` de fondo y las zonas como formas transparentes encima. La lógica (links, cartel, cantidad de juegos, accesibilidad) vive en `src/components/Mapa.astro` y `src/lib/mapa.mjs`, y no se toca.
+
+## Cómo se arma hoy: `scripts/mapa.mjs`
+
+Los dos archivos los genera `node scripts/mapa.mjs` a partir de los dibujos de `temp/` (no se versionan):
+
+- `mapa_total.jpeg`: el mapa completo (mar, Islas Arcoíris, Isla Negra y la isla principal).
+- `montania.png`, `bosque.png`, `arbol.png`, `aldea.png` y `ciudad.png`: los pedazos de la isla principal, con fondo transparente. El script los ubica sobre su lugar del mapa (`PEDAZOS`: posición y ancho de lo pintado) y los pega en ese orden (el árbol sobre el bosque, que tiene un hueco para él).
+- La forma que se toca de cada pedazo sale del contorno de su transparencia. La isla principal (Toda Gramonia) sale de separar la tierra del mar por color. La Isla Negra va a mano (`ISLA_NEGRA`). El mar es todo lo demás, con agujeros donde están las islas.
+
+Pedazo → zona: montaña → Montaña Dragón, bosque → Bosque de las Hormigas, árbol → Árbol Mágico, aldea → Reino Animal, ciudad → La Ciudad. Para mover o agrandar un pedazo se cambia `PEDAZOS` y se vuelve a correr el script. El `mapa.svg` no se edita a mano.
 
 ## El contrato: los `idMapa`
 
@@ -13,7 +23,7 @@ Reglas para ese elemento:
 - Si falta el id de alguna zona, **el build falla** y `npm test` (`tests/mapa.test.mjs`) dice cuál falta.
 - Lo que se dibuja después en el archivo queda arriba. Una zona chica tiene que ir después de la grande que la contiene (por ejemplo, `zona-arbol-magico` después de `zona-gramonia-total`).
 
-## Si el dibujo es una imagen (acuarela, escaneo)
+## Si se cambia el dibujo a mano
 
 Lo más simple es que el SVG tenga la imagen de fondo y, arriba, las formas de las zonas transparentes:
 
@@ -36,7 +46,7 @@ Todo lo que no es zona (nombres, árboles, olas) va con `pointer-events="none"` 
 
 ## Cómo se ve al tocar
 
-Al pasar el mouse o tocar una zona, su forma se aclara y le aparece un contorno dorado (`stroke`). Eso lo maneja `Mapa.astro`, que pisa el `stroke` de la forma de la zona. Si el dibujo nuevo lleva el contorno en otro elemento, igual se marca la forma de la zona.
+Al pasar el mouse o tocar una zona, su forma se cubre con un velo claro y le aparece un contorno dorado. Eso lo maneja `Mapa.astro`, que pisa el `fill` y el `stroke` de la forma de la zona.
 
 ## Zonas nuevas
 

@@ -1,20 +1,20 @@
 # Gramonia — sitio web (gramonia/web)
 
-Sitio de Gramonia: cuentos (desde Substack), juegos (web y Android), mapa, galería y quiénes somos. Para chicos.
+Sitio de Gramonia: cuentos (desde Substack), juegos (web y Android), mapa y quiénes somos. Para chicos.
 Astro estático en un Cloudflare Worker con assets (`wrangler.jsonc` sirve `./dist`), solo en `gramonia.com.ar` (sin `workers.dev`: ahí Turnstile no anda). `src/worker.ts` atiende solo `/api/*` (ranking). Única base: D1 `gramonia-ranking`; único secreto: `TURNSTILE_SECRET` (en Cloudflare; `.dev.vars` en local). Dominio en NIC Argentina con los DNS delegados a Cloudflare.
 
 ## Comandos
 - `npm run dev` (astro dev --host, en devcontainer) · `npm run build` (valida el catálogo y arma `dist/`) · `npm test` (`tests/*.test.mjs`, node:test).
 - `node scripts/nuevo-juego.mjs <slug> "<Nombre>" <categoria> [zona]` · `node scripts/validar-catalogo.mjs` · `node scripts/ranking.mjs listar|borrar <id> [--remote]`.
-- `node scripts/imagenes-og.mjs [tarea]` (imágenes para compartir e íconos) · `scripts/sprites-*.mjs`, `scripts/sonidos-keimy.mjs` (a mano, desde `temp/`).
+- `node scripts/mapa.mjs` (mapa de /mapa/ desde los dibujos de `temp/`) · `node scripts/imagenes-og.mjs [tarea]` (imágenes para compartir e íconos) · `scripts/sprites-*.mjs`, `scripts/sonidos-keimy.mjs` (a mano, desde `temp/`).
 - CI (cada PR): `npm test`, `npm run build` y el bundle del Worker (`wrangler deploy --dry-run`). Rebuild semanal por Deploy Hook.
 
 ## Carpetas
 ```
-src/pages/           inicio, cuentos, juegos (buscador), mapa, categorias/[categoria], zonas/[zona], galeria, quienes-somos, estetica (muestrario, noindex)
+src/pages/           inicio, cuentos, juegos (buscador), mapa, categorias/[categoria], zonas/[zona], quienes-somos, estetica (muestrario, noindex)
 src/data/            juegos.json (catálogo), categorias.json, tags.json, zonas.json, sinonimos.json
 src/lib/             catalogo.ts (datos para las páginas), mapa.mjs (zonas del SVG → links)
-src/mapa/mapa.svg    dibujo del mapa (provisorio; ver docs/mapa.md)
+src/mapa/mapa.svg    zonas del mapa; lo genera scripts/mapa.mjs con la imagen (ver docs/mapa.md)
 src/components/      Encabezado, TarjetaJuego, GrillaJuegos, Mapa · src/layouts/Base.astro (meta, OG, noindex)
 src/worker.ts        API del ranking
 public/jugar/<slug>/ juegos web hechos acá (HTML + módulos ES + canvas, sin build); cada uno con su CLAUDE.md

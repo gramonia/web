@@ -26,19 +26,25 @@
   {
     "slug": "reino-animal",
     "nombre": "Reino Animal",
-    "descripcion": "Donde viven y trabajan los animales de Gramonia, con su río y sus talleres.",
+    "descripcion": "La aldea donde viven y trabajan los animales de Gramonia, entre caminitos, flores y casitas de techo redondo.",
     "idMapa": "zona-reino-animal"
-  },
-  {
-    "slug": "prado-de-las-hadas",
-    "nombre": "Prado de las Hadas",
-    "descripcion": "El prado lleno de flores donde las Hadas despiertan en sus capullos.",
-    "idMapa": "zona-prado-de-las-hadas"
   },
   {
     "slug": "isla-negra",
     "nombre": "Isla Negra",
     "descripcion": "Una isla lejana y misteriosa, al otro lado del mar.",
     "idMapa": "zona-isla-negra"
+  },
+  {
+    "slug": "ciudad",
+    "nombre": "La Ciudad",
+    "descripcion": "La ciudad amurallada del sur, con su puerto lleno de barcos. Ahí vive Papá.",
+    "idMapa": "zona-ciudad"
+  },
+  {
+    "slug": "montana-dragon",
+    "nombre": "Montaña Dragón",
+    "descripcion": "Las montañas nevadas donde viven los dragones, que aman las gemas que brillan en sus laderas.",
+    "idMapa": "zona-montana-dragon"
   }
 ]

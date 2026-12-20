@@ -68,7 +68,7 @@ const svg = enlazarZonas(
 		border: 4px solid var(--borde);
 		border-radius: var(--borde-dibujo);
 		box-shadow: 0 6px 0 var(--borde);
-		background: #9fd3ec;
+		background: #3d6f96;
 		line-height: 0;
 	}
 
@@ -84,20 +84,20 @@ const svg = enlazarZonas(
 		-webkit-tap-highlight-color: transparent;
 	}
 
+	/* Las zonas son formas transparentes sobre el dibujo (scripts/mapa.mjs): al pasar o tocar, un velo claro
+	   y el contorno dorado. El foco con teclado se ve igual. */
 	.marco :global(a.zona > *) {
-		transition: filter 0.15s;
+		transition: fill 0.15s, stroke-width 0.15s;
+		stroke: transparent;
+		stroke-linejoin: round;
 	}
 
 	.marco :global(a.zona:hover > *),
-	.marco :global(a.zona.elegida > *) {
-		filter: brightness(1.12) saturate(1.1);
-	}
-
-	/* Foco visible con teclado: un contorno dorado grueso sobre la forma de la zona */
 	.marco :global(a.zona:focus-visible > *),
 	.marco :global(a.zona.elegida > *) {
+		fill: rgb(255 255 255 / 0.18);
 		stroke: var(--oro);
-		stroke-width: 10px;
+		stroke-width: 6px;
 	}
 
 	/* sticky: si el pie del mapa queda fuera de la pantalla, el cartel se queda pegado abajo de la pantalla;

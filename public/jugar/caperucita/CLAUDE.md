@@ -1,6 +1,6 @@
 # Regina y las flores del arcoíris (`/jugar/caperucita/`)
 
-- **Categoría**: correr · **Zona**: prado-de-las-hadas · **Estado**: publicado, instalable (PWA con "Descargar"), con ranking.
+- **Categoría**: correr · **Zona**: reino-animal · **Estado**: publicado, instalable (PWA con "Descargar"), con ranking.
 - **Mecánica**: plataformas con scroll automático. Regina corre sola; el único control es saltar (apretado más tiempo, salta más alto). Después de la pluma se vuela con el Rocanón: subir y bajar. Al juntar la meta no se frena: la caperuza cambia de color corriendo (`Mundo.pasarANivel`) y el nivel nuevo empieza en un punto fijo (primer fin de tramo después de `ADELANTE_AL_PASAR`), así el Worker genera el mismo mundo con cualquier ancho de pantalla.
 - **Controles**: táctil, dos botones abajo a la izquierda (↑ salta o sube, ↓ baja); mientras se ven, tocar el resto no hace nada. Compu: Espacio / ↑ y ↓, o clic. En el menú solo "▶ Jugar" o Espacio.
 - **Música**: se encadena al cambiar de tema (fundido) y se acelera con la flor de fuego (`PODER.ritmoMusica`).
