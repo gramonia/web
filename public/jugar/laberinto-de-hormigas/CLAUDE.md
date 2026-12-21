@@ -1,13 +1,38 @@
 # El laberinto de las hormigas (`/jugar/laberinto-de-hormigas/`)
 
-- **Categoría**: Laberintos · **Zona**: Bosque de las Hormigas · **Estado**: Próximamente (esqueleto jugable, dibujos provisorios con formas simples)
-- **Mecánica**: Laberintos perfectos generados con semilla (`generarLaberinto`), de 6×6 que crecen una celda por nivel hasta 14×14. Entrada arriba a la izquierda, salida (miga de pan) abajo a la derecha. Hormigas guardianas (una por nivel, hasta 7) van y vienen por un pasillo; nunca cerca de la entrada ni de la salida y tocan el camino a la salida en una celda como mucho, así el laberinto siempre se puede pasar (lo prueban los tests). Cruzarse con una cuesta una vida y se vuelve a la entrada. 3 vidas, una más cada 3 laberintos. Puntaje: laberintos pasados.
-- **Controles**: con el dedo apoyado camina hacia el dedo (eje más largo; si hay pared, el otro); flechas o WASD; Espacio empieza; P pausa, M sonido.
+- **Categoría**: Laberintos · **Zona**: Bosque de las Hormigas · **Estado**: Próximamente. En construcción por fases (ver abajo): está hecho el modelo con sus tests; `principal.js` y `dibujo.js` son todavía los del esqueleto y no andan con el modelo nuevo.
+- **Idea**: **Tomás** (el del cuento "Tomás y el Pozo Sanador") cruza los laberintos del bosque sin que lo vean las hormigas que patrullan. Las hormigas no son malas: cuidan su bosque; si lo atrapan, lo "acompañan" de vuelta al inicio.
+
+## Modos
+- **Infinito**: un laberinto tras otro, cada vez más difícil (`DIFICULTAD`). Cada atrapada lo devuelve al inicio del laberinto en el que está; a la tercera (`ATRAPADAS`), fin. Se compite por laberintos pasados (`e.pasados`; desempate, tiempo).
+- **Del día**: un solo laberinto, el del nivel `NIVEL_DEL_DIA`, igual para todos ese día: la semilla sale de la fecha de Argentina (`fechaArgentina(ms)`, `semillaDelDia(fecha)`). Sin límite de atrapadas; se compite por tiempo (`segundos(e)`, cuenta también lo que dura cada atrapada).
+
+## Modelo (`laberinto.js` y `reglas.js`, sin DOM)
+- Todo en **pasos fijos** (`avanzar(e)` avanza uno; 120 por segundo) y **enteros**: posiciones en unidades (`CASILLA` = 240 por casilla) y velocidades en unidades por paso. Solo entra `controlar(e, orden)`, con una dirección o `'parar'`: es lo que va a anotar el ranking.
+- **El laberinto** (`armarLaberinto(semilla, nivel)`): grilla de casillas con las paredes como bits (y = 0 arriba). Primero uno perfecto y después se abre `lazos` de las paredes que quedan, para que haya vueltas y siempre se pueda rodear a una hormiga. Entrada en la fila de abajo, salida en la de arriba, lejos de costado. En el infinito, cada laberinto tiene su semilla (`semillaDeNivel`).
+- **Casillas especiales** (`lab.casillas`, `ESPECIALES`): por ahora el **arbusto** (desde el laberinto 3, y en el del día). Para sumar otras (ramas que crujen, migas), una entrada en `ESPECIALES` y lo que hagan en `reglas.js`.
+- **Tomás** camina como en los juegos de laberinto: sigue hasta una pared; una orden para un costado queda anotada hasta el primer cruce donde se pueda; para atrás, enseguida; `'parar'`, en la próxima casilla. Al llegar a un arbusto se frena solo (para esconderse), salvo que ya tenga anotado para dónde seguir.
+- **Hormigas** (`lab.hormigas`): patrullan un ciclo de casillas, en lazo o de ida y vuelta por un pasillo (`enRuta`, `enPatrulla`). La del laberinto 0 no se mueve: mira para un lado y para el otro (`giroGuardia`). **Ven** su casilla y hasta `vision` más hacia donde miran, cortado por las paredes (`vista`, `vistaDe`). Estados (`h.estado`):
+  - `patrulla` → si lo ve, `alerta` (el "!": se frena `HORMIGAS.alerta` pasos) → `persigue` (más rápido que la patrulla, más lento que Tomás; lo sigue `memoria` pasos sin verlo) → `busca` (el "?", girando) → `vuelve` a la casilla más cercana de su ruta (sin pasar por arbustos) → `patrulla`.
+  - Si lo toca (`HORMIGAS.atrapa`), lo atrapa: `ATRAPADA.pasos` quieto todo (el reloj sigue) y vuelven Tomás a la entrada y las hormigas a sus rutas, como al principio.
+- **Arbusto**: quieto adentro (`escondido(e)`), no lo ve nadie; si se mueve adentro, sí (se sacude). Si una hormiga lo persigue y él está en un arbusto, lo pierde y busca. Si una hormiga lo toca adentro, igual lo atrapa (por eso los arbustos nunca están en una ruta: van al lado, y nunca en la entrada ni en la salida).
+- **Regla de justicia**: ninguna hormiga ve nunca las casillas a `SEGURO.entrada` o menos de la entrada, ni patrulla a menos de `SEGURO.salida` de la salida, y **siempre hay un camino para pasar sin que lo vean**: `caminoSigiloso(lab, hormigas)` lo busca turno a turno (lo que tarda Tomás en cruzar una casilla, avanzando o esperando, también escondido en un arbusto) con las hormigas patrullando. `armarLaberinto` prueba otras rutas si no hay (y, cada tantos intentos, una hormiga menos).
+- `avanzar(e)` devuelve `{ visto, pierde, atrapado, salida, fin }` (`visto` y `pierde`: las hormigas que lo vieron o lo perdieron en ese paso, para el "!" y el "?").
+
+## Tests (`tests/laberinto-de-hormigas.test.mjs`)
+La tabla, la semilla, que el laberinto tenga vueltas y se llegue a todos lados, hormigas y arbustos según la tabla, la **regla de justicia** (300 laberintos de todos los niveles y un mes de laberintos del día: el camino de `caminoSigiloso`, jugado de verdad con el modelo, llega sin que lo vean), que las patrullas del modelo sean las de `enPatrulla`, los controles, ver, perseguir, perder, buscar y volver, atrapar, el arbusto, la salida, las atrapadas de cada modo y el laberinto del día. `nuevoEstado({ lab })` arranca con un laberinto hecho a mano.
 
 ## Archivos
-- `config.js`: todo lo ajustable. `reglas.js`: modelo sin DOM (lo testea `tests/laberinto-de-hormigas.test.mjs`).
-- `dibujo.js`: canvas en unidades del mundo. `principal.js`: une todo con `../comun/` (ver `../comun/README.md`).
-- `index.html`: HUD y pantallas (`p-inicio`, `p-pausa`, `p-fin`). `estilos.css`: importa `../comun/juego.css`.
+- `config.js`: todo lo ajustable (`DIFICULTAD`, `TOMAS`, `HORMIGAS`, `ATRAPADA`, `SEGURO`, `NIVEL_DEL_DIA`). `laberinto.js`: el laberinto de un nivel. `reglas.js`: la partida.
+- `dibujo.js`, `principal.js`, `index.html`, `estilos.css`: del esqueleto, se rehacen en la fase 2.
+
+## Fases
+1. Modelo y tests. **Hecha.**
+2. Jugable con formas: los dos modos, deslizar y teclado, vista en el piso, "!" y "?", cámara y vista previa, HUD.
+3. Laberinto del día completo: menú con fecha y estado, intentos con ranking, compartir.
+4. Rankings: el Worker con orden por juego y ranking diario.
+5. Arte y sonido (dibujos en `temp/laberinto/`).
+6. Integración: catálogo, sitemap, imagen para compartir, PWA.
 
 ## Para publicarlo
 Cambiar `estado` en `src/data/juegos.json`, sacar el `noindex` de `index.html`, sumarlo a `customPages` del sitemap (`astro.config.mjs`), portada e imagen para compartir.
