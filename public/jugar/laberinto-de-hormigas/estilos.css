@@ -16,3 +16,8 @@
 
 /* "¡Copiado!" también se ve sobre los carteles */
 #aviso { z-index: 10; }
+
+/* Infinito o del día, en la pantalla del ranking */
+.pestanas { display: flex; justify-content: center; gap: 8px; margin: 4px 0 8px; }
+.pestanas .boton { min-height: 40px; padding: 4px 14px; font-size: 16px; }
+.pestanas .boton[aria-pressed="true"] { background: var(--oro); }

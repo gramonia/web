@@ -1,6 +1,6 @@
 # El laberinto de las hormigas (`/jugar/laberinto-de-hormigas/`)
 
-- **Categoría**: Laberintos · **Zona**: Bosque de las Hormigas · **Estado**: Próximamente. En construcción por fases (ver abajo): se juega con formas dibujadas en código, sin ranking ni dibujos todavía.
+- **Categoría**: Laberintos · **Zona**: Bosque de las Hormigas · **Estado**: Próximamente. En construcción por fases (ver abajo): se juega con formas dibujadas en código, sin dibujos todavía.
 - **Idea**: **Tomás** (el del cuento "Tomás y el Pozo Sanador") cruza los laberintos del bosque sin que lo vean las hormigas que patrullan. Las hormigas no son malas: cuidan su bosque; si lo atrapan, lo "acompañan" de vuelta al inicio.
 
 ## Modos
@@ -13,6 +13,13 @@
 - **Compartir** (en `p-dia` si ya jugaste y al terminar): `textoParaCompartir` con la fecha, el tiempo, las atrapadas y el link canónico con `?modo=dia`, sin datos de quien juega. `navigator.share` si hay; si no, al portapapeles con "¡Copiado!".
 - Tests: `tests/laberinto-de-hormigas-dia.test.mjs`.
 
+## Ranking (`ranking.js`, `verificar-partida.js`; skill `ranking`)
+- **Dos rankings**: `laberinto-de-hormigas` (infinito: puntaje = laberintos pasados, nivel = segundos; más laberintos y, a igual cantidad, menos tiempo) y `laberinto-de-hormigas-dia` (puntaje = pasos hasta salir, nivel = atrapadas; menos tiempo; solo los de hoy). En el Worker, el del día es `diario`: la partida trae el `dia` (Argentina, el del servidor al abrirla) y la semilla del día, y el puntaje se guarda con ese `dia` (columna de `migrations/0003_ranking_del_dia.sql`).
+- Solo van al ranking las partidas del día que gastan un intento (`juego.conRanking`); las de práctica no piden partida. Con `?debug=1`, pasar de laberinto con N marca la partida como de prueba.
+- **Lo que anota el juego** (`juego.registro.eventos`): `['c', paso, casilla]` cada vez que Tomás llega a una casilla (`avanzar` lo devuelve en `llega`) y `['a', paso]` cada atrapada.
+- **La verificación** no repite las hormigas (no entra en los 10 ms de CPU del Worker gratis): arma solo paredes, entrada y salida de cada laberinto (`armarGrilla`, lo primero que sale de la semilla, con cuentas planas para que sea barato: unos 1 ms para 40 laberintos) y revisa que Tomás no atraviese paredes ni vaya más rápido que `TOMAS.velocidad`, que vuelva a la entrada después de cada atrapada, que el infinito termine en la última atrapada y el del día en la salida, y que no dure más que el tiempo real. Lo que se puede inventar es un recorrido que ignora a las hormigas.
+- **Con el ranking andando, no cambian de comportamiento**: lo que sale de la semilla en `armarGrilla` (`generarGrilla`, entrada y salida), la caminata de Tomás (`moverTomas`, `TOMAS`, `CASILLA`), `ATRAPADA`, `ATRAPADAS`, `NIVEL_DEL_DIA`, `semillaDelDia`, `semillaDeNivel` ni `fechaArgentina`. Las hormigas y los arbustos sí se pueden ajustar. Tests: `tests/laberinto-de-hormigas-ranking.test.mjs`.
+
 ## Modelo (`laberinto.js` y `reglas.js`, sin DOM)
 - Todo en **pasos fijos** (`avanzar(e)` avanza uno; 120 por segundo) y **enteros**: posiciones en unidades (`CASILLA` = 240 por casilla) y velocidades en unidades por paso. Solo entra `controlar(e, orden)`, con una dirección o `'parar'`: es lo que va a anotar el ranking.
 - **El laberinto** (`armarLaberinto(semilla, nivel)`): grilla de casillas con las paredes como bits (y = 0 arriba). Primero uno perfecto y después se abre `lazos` de las paredes que quedan, para que haya vueltas y siempre se pueda rodear a una hormiga. Entrada en la fila de abajo, salida en la de arriba, lejos de costado. En el infinito, cada laberinto tiene su semilla (`semillaDeNivel`).
@@ -23,7 +30,7 @@
   - Si lo toca (`HORMIGAS.atrapa`), lo atrapa: `ATRAPADA.pasos` quieto todo (el reloj sigue) y vuelven Tomás a la entrada y las hormigas a sus rutas, como al principio.
 - **Arbusto**: quieto adentro (`escondido(e)`), no lo ve nadie; si se mueve adentro, sí (se sacude). Si una hormiga lo persigue y él está en un arbusto, lo pierde y busca. Si una hormiga lo toca adentro, igual lo atrapa (por eso los arbustos nunca están en una ruta: van al lado, y nunca en la entrada ni en la salida).
 - **Regla de justicia**: ninguna hormiga ve nunca las casillas a `SEGURO.entrada` o menos de la entrada, ni patrulla a menos de `SEGURO.salida` de la salida, y **siempre hay un camino para pasar sin que lo vean**: `caminoSigiloso(lab, hormigas)` lo busca turno a turno (lo que tarda Tomás en cruzar una casilla, avanzando o esperando, también escondido en un arbusto) con las hormigas patrullando. `armarLaberinto` prueba otras rutas si no hay (y, cada tantos intentos, una hormiga menos).
-- `avanzar(e)` devuelve `{ visto, pierde, atrapado, salida, fin }` (`visto` y `pierde`: las hormigas que lo vieron o lo perdieron en ese paso, para el "!" y el "?").
+- `avanzar(e)` devuelve `{ llega, visto, pierde, atrapado, salida, fin }` (`llega`: la casilla a la que llegó Tomás en ese paso, o -1; `visto` y `pierde`: las hormigas que lo vieron o lo perdieron en ese paso, para el "!" y el "?").
 
 ## Tests (`tests/laberinto-de-hormigas.test.mjs`)
 La tabla, la semilla, que el laberinto tenga vueltas y se llegue a todos lados, hormigas y arbustos según la tabla, la **regla de justicia** (300 laberintos de todos los niveles y un mes de laberintos del día: el camino de `caminoSigiloso`, jugado de verdad con el modelo, llega sin que lo vean), que las patrullas del modelo sean las de `enPatrulla`, los controles, ver, perseguir, perder, buscar y volver, atrapar, el arbusto, la salida, las atrapadas de cada modo y el laberinto del día. `nuevoEstado({ lab })` arranca con un laberinto hecho a mano.
@@ -40,14 +47,14 @@ La tabla, la semilla, que el laberinto tenga vueltas y se llegue a todos lados, 
 
 ## Archivos
 - `config.js`: todo lo ajustable (`DIFICULTAD`, `TOMAS`, `HORMIGAS`, `ATRAPADA`, `SEGURO`, `NIVEL_DEL_DIA`, `PANTALLA`). `laberinto.js`: el laberinto de un nivel. `reglas.js`: la partida.
-- `dia.js`: intentos y tiempos del día, y el texto para compartir. `dibujo.js`: todo el dibujo y la cámara. `principal.js`: bucle, controles, HUD, pantallas y sonidos (tonos) sobre `../comun/`.
-- `index.html`: HUD y pantallas (`p-inicio` con los dos modos, `p-dia`, `p-pausa`, `p-fin` del infinito, `p-fin-dia`). `estilos.css`: importa `../comun/juego.css`.
+- `dia.js`: intentos y tiempos del día, y el texto para compartir. `ranking.js`: los dos rankings. `verificar-partida.js`: la verificación (la corre el Worker). `dibujo.js`: todo el dibujo y la cámara. `principal.js`: bucle, controles, HUD, pantallas y sonidos (tonos) sobre `../comun/`.
+- `index.html`: HUD y pantallas (`p-inicio` con los dos modos, `p-dia`, `p-pausa`, `p-fin` del infinito, `p-fin-dia`, `p-ranking` con los dos tops). `estilos.css`: importa `../comun/juego.css`.
 
 ## Fases
 1. Modelo y tests. **Hecha.**
 2. Jugable con formas: los dos modos, deslizar y teclado, vista en el piso, "!" y "?", cámara y vista previa, HUD. **Hecha.**
 3. Laberinto del día completo: menú con fecha y estado, intentos con ranking, compartir. **Hecha** (el ranking en sí, en la 4: `juego.conRanking` dice si la partida va).
-4. Rankings: el Worker con orden por juego y ranking diario.
+4. Rankings: el Worker con orden por juego y ranking diario. **Hecha.**
 5. Arte y sonido (dibujos en `temp/laberinto/`).
 6. Integración: catálogo, sitemap, imagen para compartir, PWA.
 

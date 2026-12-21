@@ -3,9 +3,10 @@ import { PASO, PANTALLA, ATRAPADAS } from './config.js';
 import { nuevoEstado, avanzar, controlar, fechaArgentina, irAlLaberinto } from './reglas.js';
 import { INTENTOS_DEL_DIA, delDia, empezarIntento, anotarJugada, mejorDelDia, tiempo, fechaCorta, textoParaCompartir } from './dia.js';
 import { dibujar, camaraPara } from './dibujo.js';
+import { rankingInfinito, rankingDia } from './ranking.js';
 import { crearVista } from '../comun/lienzo.js';
 import { crearBucle, alOcultar } from '../comun/bucle.js';
-import { mostrar, llenarFin } from '../comun/pantallas.js';
+import { mostrar, llenarFin, pantallaVisible } from '../comun/pantallas.js';
 import { crearAlmacen } from '../comun/guardado.js';
 import { semillaNueva } from '../comun/azar.js';
 import { configurarSonido, activarAudio, alternarSilencio, estaSilenciado, tono, melodia } from '../comun/sonido.js';
@@ -31,8 +32,9 @@ const sonidos = {
 };
 
 // `conRanking`: la partida del día gasta uno de los intentos del día (va al ranking); `ultima`: la última jugada del
-// día terminada, para compartirla
-const juego = { estado: 'inicio', modo: 'infinito', partida: null, reloj: 0, previa: 0, terminaEn: 0, camara: null, aviso: null, marcador: '', conRanking: false, ultima: null };
+// día terminada, para compartirla; `registro`: lo que se manda al ranking ({ partida, nivelInicial, eventos }, ver
+// verificar-partida.js); `verRanking`: qué ranking muestra la tabla ('infinito' o 'dia') y `volverA`, a qué pantalla
+const juego = { estado: 'inicio', modo: 'infinito', partida: null, reloj: 0, previa: 0, terminaEn: 0, camara: null, aviso: null, marcador: '', conRanking: false, ultima: null, registro: null, verRanking: 'infinito', volverA: null };
 
 const hoy = () => fechaArgentina(Date.now());
 const diaGuardado = (fecha = hoy()) => delDia(almacen.leer().dia, fecha);
@@ -90,6 +92,7 @@ function irAlMenu() {
 	const mejor = mejorDelDia(diaGuardado());
 	$('menu-dia').hidden = !mejor;
 	if (mejor) $('menu-dia').textContent = `Laberinto del día: hoy lo hiciste en ${tiempo(mejor.pasos)}`;
+	rankingInfinito.prepararPartida();
 	mostrar('p-inicio');
 }
 
@@ -104,6 +107,7 @@ function abrirDia() {
 	$('b-dia-jugar').textContent = dia.intentos >= INTENTOS_DEL_DIA ? '▶ Volver a jugar (sin ranking)' : dia.intentos ? '▶ Segundo intento' : '▶ Jugar';
 	$('b-dia-compartir').hidden = !mejor;
 	juego.ultima = mejor && { fecha: dia.fecha, ...mejor };
+	if (dia.intentos < INTENTOS_DEL_DIA) rankingDia.prepararPartida();
 	mostrar('p-dia');
 	$('b-dia-jugar').focus();
 }
@@ -135,17 +139,35 @@ function verLaberinto() {
 	avisar(p.modo === 'dia' ? `Laberinto del día · ${fechaCorta(p.fecha)}` : `Laberinto ${p.nivel + 1}`, PANTALLA.previa);
 }
 
-function empezar(modo) {
+// La partida del servidor (para el ranking): ya está pedida desde el menú, así que casi nunca se espera. Sin red, se
+// juega igual (con una semilla propia o la fecha del celu) y esa partida no va al ranking.
+async function pedirPartida(modo) {
+	if (modo === 'infinito') return rankingInfinito.tomarPartida();
+	if (diaGuardado().intentos >= INTENTOS_DEL_DIA) return null;
+	const partida = await rankingDia.tomarPartida();
+	// Pedida antes de la medianoche: es la de ayer, mejor una nueva (si el reloj del celu anda mal, vale la del servidor)
+	if (partida && partida.dia !== hoy()) return (await rankingDia.tomarPartida()) ?? partida;
+	return partida;
+}
+
+async function empezar(modo) {
+	if (!['inicio', 'dia', 'fin'].includes(juego.estado)) return;
 	activarAudio();
+	juego.estado = 'abriendo';
+	const servidor = await pedirPartida(modo);
+	// Mientras esperaba, fue a otra pantalla
+	if (juego.estado !== 'abriendo') return;
 	juego.modo = modo;
 	juego.conRanking = false;
 	if (modo === 'dia') {
-		const fecha = hoy();
+		// El día lo decide el servidor: la partida va al ranking de ese día
+		const fecha = servidor?.dia ?? hoy();
 		const intento = empezarIntento(almacen.leer().dia, fecha);
 		almacen.escribir({ dia: intento.dia });
 		juego.conRanking = intento.conRanking;
 		juego.partida = nuevoEstado({ modo, fecha });
-	} else juego.partida = nuevoEstado({ modo, semilla: semillaNueva() });
+	} else juego.partida = nuevoEstado({ modo, semilla: servidor?.semilla ?? semillaNueva() });
+	juego.registro = { partida: servidor?.partida ?? null, nivelInicial: 0, eventos: [] };
 	$('pausa-aviso').hidden = !juego.conRanking;
 	juego.estado = 'jugando';
 	juego.terminaEn = 0;
@@ -191,12 +213,17 @@ function terminar() {
 		const mejora = !antes ? '' : p.pasos < antes.pasos ? ' · ¡tu mejor tiempo de hoy!' : ` · tu mejor de hoy: ${tiempo(antes.pasos)}`;
 		$('dia-intento').textContent = (juego.conRanking ? `Intento ${dia.intentos} de ${INTENTOS_DEL_DIA} para el ranking` : 'Práctica, sin ranking') + mejora;
 		$('b-dia-otra-vez').textContent = dia.intentos >= INTENTOS_DEL_DIA ? 'Volver a jugar (sin ranking)' : 'Segundo intento';
+		if (juego.conRanking) rankingDia.ofrecerGuardado($('fin-dia-ranking'), { registro: juego.registro, puntaje: p.pasos, alVerRanking: (posicion) => abrirRanking('dia', posicion) });
+		else $('fin-dia-ranking').hidden = true;
+		if (dia.intentos < INTENTOS_DEL_DIA) rankingDia.prepararPartida();
 		mostrar('p-fin-dia');
 		return;
 	}
 	const nuevoRecord = almacen.guardarRecord(p.pasados);
 	llenarFin($('p-fin'), { puntos: p.pasados, record: almacen.leerRecord(), nuevoRecord });
 	$('fin-laberintos').textContent = p.pasados === 1 ? 'laberinto' : 'laberintos';
+	rankingInfinito.ofrecerGuardado($('fin-ranking'), { registro: juego.registro, puntaje: p.pasados, alVerRanking: (posicion) => abrirRanking('infinito', posicion) });
+	rankingInfinito.prepararPartida();
 	mostrar('p-fin');
 }
 
@@ -214,6 +241,8 @@ function paso(dt) {
 	}
 	const p = juego.partida;
 	const pasa = avanzar(p);
+	if (pasa.llega >= 0) juego.registro.eventos.push(['c', p.pasos, pasa.llega]);
+	if (pasa.atrapado) juego.registro.eventos.push(['a', p.pasos]);
 	if (pasa.visto.length) sonidos.visto();
 	if (pasa.pierde.length) sonidos.pierde();
 	if (pasa.atrapado) {
@@ -287,7 +316,8 @@ addEventListener('keydown', (e) => {
 		if (e.repeat || teclas.includes(dir)) return;
 		teclas.push(dir);
 		ordenar(dir);
-	} else if (e.code === 'Space' && ['inicio', 'dia'].includes(juego.estado) && !e.repeat) {
+	} else if (e.code === 'Escape' && juego.estado === 'ranking') cerrarRanking();
+	else if (e.code === 'Space' && ['inicio', 'dia'].includes(juego.estado) && !e.repeat) {
 		e.preventDefault();
 		empezar(juego.estado === 'dia' ? 'dia' : 'infinito');
 	} else if (e.code === 'KeyP' || e.code === 'Escape') juego.estado === 'pausa' ? seguir() : pausar();
@@ -296,6 +326,7 @@ addEventListener('keydown', (e) => {
 		actualizarHud();
 	} else if (DEBUG && e.code === 'KeyN' && juego.estado === 'jugando' && juego.partida.modo === 'infinito') {
 		irAlLaberinto(juego.partida, juego.partida.nivel + 1);
+		juego.registro.prueba = true;
 		verLaberinto();
 		actualizarHud();
 	}
@@ -308,7 +339,38 @@ addEventListener('keyup', (e) => {
 });
 addEventListener('blur', () => (teclas.length = 0));
 
+// El top: el infinito o el del día (solo el de hoy). `resaltar`: el puesto recién guardado
+const RANKINGS = {
+	infinito: { ranking: rankingInfinito, bajada: 'Los 20 que más laberintos pasaron.', nivel: 'Tiempo', puntaje: 'Laberintos' },
+	dia: { ranking: rankingDia, bajada: '', nivel: '🐜', puntaje: 'Tiempo' },
+};
+function abrirRanking(cual, resaltar = null) {
+	if (juego.estado !== 'ranking') juego.volverA = { estado: juego.estado, pantalla: pantallaVisible() };
+	juego.estado = 'ranking';
+	juego.verRanking = cual;
+	const r = RANKINGS[cual];
+	$('ranking-titulo').textContent = cual === 'dia' ? `Ranking del día · ${fechaCorta(hoy())}` : 'Ranking del infinito';
+	$('ranking-bajada').textContent = cual === 'dia' ? 'Los 20 que salieron más rápido hoy.' : r.bajada;
+	$('ranking-col-nivel').textContent = r.nivel;
+	$('ranking-col-puntaje').textContent = r.puntaje;
+	$('ranking-col-nivel').setAttribute('aria-label', cual === 'dia' ? 'Veces que lo atraparon' : 'Tiempo');
+	$('b-ver-infinito').setAttribute('aria-pressed', String(cual === 'infinito'));
+	$('b-ver-dia').setAttribute('aria-pressed', String(cual === 'dia'));
+	mostrar('p-ranking');
+	r.ranking.mostrarTop({ tabla: $('ranking-tabla'), estado: $('ranking-estado') }, resaltar);
+}
+function cerrarRanking() {
+	const { estado, pantalla } = juego.volverA ?? { estado: 'inicio', pantalla: 'p-inicio' };
+	juego.estado = estado;
+	mostrar(pantalla);
+}
+
 $('b-infinito').addEventListener('click', () => empezar('infinito'));
+$('b-ranking').addEventListener('click', () => abrirRanking('infinito'));
+$('b-dia-ranking').addEventListener('click', () => abrirRanking('dia'));
+$('b-ver-infinito').addEventListener('click', () => abrirRanking('infinito'));
+$('b-ver-dia').addEventListener('click', () => abrirRanking('dia'));
+$('b-ranking-volver').addEventListener('click', cerrarRanking);
 $('b-dia').addEventListener('click', abrirDia);
 $('b-dia-jugar').addEventListener('click', () => empezar('dia'));
 $('b-menu-desde-dia').addEventListener('click', irAlMenu);

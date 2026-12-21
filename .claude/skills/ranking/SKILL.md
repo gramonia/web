@@ -6,7 +6,7 @@ description: Ranking de los juegos web de Gramonia: partidas con semilla abierta
 # Ranking
 
 ## Privacidad (no se negocia: lo usan chicos)
-- Sin login ni datos personales. Tabla `puntajes`: solo juego, apodo, puntaje, nivel y fecha. Ni IP, ni navegador, ni identificadores.
+- Sin login ni datos personales. Tabla `puntajes`: solo juego, apodo, puntaje, nivel y fecha (y en los rankings del día, el día del ranking). Ni IP, ni navegador, ni identificadores.
 - Tabla `partidas`: id al azar, semilla, hora de inicio y si se usó. Nada de quien juega. Se borran al día siguiente.
 - El límite de envíos usa un hash de la IP con la fecha del día, solo en el rate limiter de Cloudflare.
 - Turnstile se carga recién cuando alguien aprieta "Enviar".
@@ -19,8 +19,8 @@ description: Ranking de los juegos web de Gramonia: partidas con semilla abierta
 
 ## Sumar ranking a un juego
 1. Modelo determinista con semilla y paso fijo; `verificar-partida.js` y `puntaje-maximo.js` (ver los de Caperucita) con sus tests.
-2. En `src/worker.ts`, sumar el juego a `JUEGOS` con `maximo`, `verificar`, `eventosMax` y `nivelInicialMax`. El `juego` es el slug: cada juego tiene su ranking y no se mezclan. `nivel` es un entero que documenta cada juego.
-   - La verificación corre en el Worker: que no repita la física paso a paso si es cara (unos ms de CPU como mucho). Caperucita y Subir al Árbol comprueban eventos contra el mundo de la semilla (ver sus `verificar-partida.js`).
+2. En `src/worker.ts`, sumar el juego a `JUEGOS` con `maximo`, `verificar`, `eventosMax`, `nivelInicialMax` y `orden` (`ORDENES`: más puntos, más puntos en menos tiempo o menos tiempo). Un ranking del día lleva `diario` (columna `dia` de `puntajes`, en Argentina; ver el laberinto del día). El `juego` es el slug: cada juego tiene su ranking y no se mezclan. `nivel` es un entero que documenta cada juego.
+   - La verificación corre en el Worker gratis (10 ms de CPU por pedido): que no repita la física paso a paso si es cara (unos ms como mucho). Caperucita, Subir al Árbol y El laberinto de las hormigas comprueban eventos contra el mundo de la semilla (ver sus `verificar-partida.js`).
 3. En el juego, `crearRanking` y las pantallas del formulario y el top (estilos en `comun/juego.css`).
 4. `tests/worker.test.mjs` carga el Worker: si un import se rompe, falla. En CI también corre `wrangler deploy --dry-run`.
 

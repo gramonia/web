@@ -4,7 +4,9 @@
 // API
 //   POST /api/partidas  { juego }  → 201 { partida, semilla }
 //        Abre una partida: id de un solo uso y la semilla con la que el juego genera el mundo.
+//        En un ranking diario devuelve también { dia } ('AAAA-MM-DD', en Argentina): la partida es de ese día.
 //   GET  /api/puntajes?juego=caperucita  → { juego, puntajes: [{ posicion, apodo, puntaje, nivel }] } (top 20)
+//        En un ranking diario, solo los de hoy (en Argentina), y devuelve también { dia }.
 //   POST /api/puntajes  { juego, partida, nivelInicial, eventos, apodo, token } → 201 { ok, posicion, puntaje, nivel }
 //        El puntaje y el nivel NO los manda el juego: salen de repetir la partida (verificar-partida.js).
 // Los errores son { error: "<código>", mensaje: "<texto en castellano>" }.
@@ -13,7 +15,10 @@
 // nivel (subir-al-arbol): metros alcanzados (2500 = llegó a la copa).
 // nivel (quesos-de-kiribiki): nivel de la máquina al terminar (empieza en 0, uno más cada 20 s o 10 kg); el puntaje,
 // en gramos.
-// Privacidad: en el ranking solo se guarda juego, apodo, puntaje, nivel y fecha. Una partida guarda su id al azar,
+// laberinto-de-hormigas (infinito): puntaje = laberintos pasados; nivel = segundos que duró (desempata: menos es mejor).
+// laberinto-de-hormigas-dia (diario): puntaje = pasos del modelo hasta salir (120 por segundo; menos es mejor);
+// nivel = veces que lo atraparon.
+// Privacidad: en el ranking solo se guarda juego, apodo, puntaje, nivel y fecha (y en los diarios, el día del ranking). Una partida guarda su id al azar,
 // la semilla, la hora en que empezó y si ya se usó (nada de quien juega), y se borra al día siguiente.
 // La IP no se guarda: para los límites de envíos se usa un hash de la IP que cambia cada día, y solo vive en
 // el contador del rate limiter.
@@ -32,6 +37,14 @@ import {
 	EVENTOS_MAX as EVENTOS_MAX_QUESOS,
 	NIVEL_INICIAL_MAX as NIVEL_INICIAL_MAX_QUESOS,
 } from '../public/jugar/quesos-de-kiribiki/verificar-partida.js';
+import {
+	verificarInfinito as verificarLaberinto,
+	verificarDia as verificarLaberintoDelDia,
+	laberintosMaximos,
+	EVENTOS_MAX as EVENTOS_MAX_LABERINTO,
+	NIVEL_INICIAL_MAX as NIVEL_INICIAL_MAX_LABERINTO,
+} from '../public/jugar/laberinto-de-hormigas/verificar-partida.js';
+import { fechaArgentina, semillaDelDia } from '../public/jugar/laberinto-de-hormigas/reglas.js';
 
 // ---------- Tipos mínimos del runtime (para no sumar dependencias) ----------
 interface D1Result<T> { results: T[] }
@@ -60,11 +73,49 @@ type Verificador = (datos: { semilla: number; nivelInicial: number; eventos: unk
 	| { puntaje: number; nivel: number }
 	| { error: string };
 
+// Cómo se ordena cada ranking: `por` es el ORDER BY y `mejor`, las filas que quedan antes de una nueva
+// (?2 puntaje, ?3 id, ?4 nivel). Texto fijo del código, nunca de lo que llega.
+const ORDENES = {
+	masPuntos: { por: 'puntaje DESC, id ASC', mejor: '(puntaje > ?2 OR (puntaje = ?2 AND id < ?3))' },
+	masPuntosEnMenosTiempo: {
+		por: 'puntaje DESC, nivel ASC, id ASC',
+		mejor: '(puntaje > ?2 OR (puntaje = ?2 AND (nivel < ?4 OR (nivel = ?4 AND id < ?3))))',
+	},
+	menosTiempo: { por: 'puntaje ASC, id ASC', mejor: '(puntaje < ?2 OR (puntaje = ?2 AND id < ?3))' },
+};
+
+type Juego = {
+	maximo: (nivel: number) => number;
+	verificar: Verificador;
+	eventosMax: number;
+	nivelInicialMax: number;
+	orden: keyof typeof ORDENES;
+	// Ranking del día (en Argentina): cada partida es del día en que se abrió y el top muestra solo el de hoy.
+	// `semillaDelDia`: la misma semilla para todos ese día (si no, una al azar).
+	diario?: { semillaDelDia?: (dia: string) => number };
+};
+
 // Cada juego tiene su ranking: los puntajes se guardan y se listan con su slug y no se mezclan
-const JUEGOS: Record<string, { maximo: (nivel: number) => number; verificar: Verificador; eventosMax: number; nivelInicialMax: number }> = {
-	caperucita: { maximo: puntajeMaximo, verificar: verificarPartida as Verificador, eventosMax: EVENTOS_MAX, nivelInicialMax: NIVEL_INICIAL_MAX },
-	'subir-al-arbol': { maximo: maximoArbol, verificar: verificarArbol as Verificador, eventosMax: EVENTOS_MAX_ARBOL, nivelInicialMax: NIVEL_INICIAL_MAX_ARBOL },
-	'quesos-de-kiribiki': { maximo: maximoQuesos, verificar: verificarQuesos as Verificador, eventosMax: EVENTOS_MAX_QUESOS, nivelInicialMax: NIVEL_INICIAL_MAX_QUESOS },
+const JUEGOS: Record<string, Juego> = {
+	caperucita: { maximo: puntajeMaximo, verificar: verificarPartida as Verificador, eventosMax: EVENTOS_MAX, nivelInicialMax: NIVEL_INICIAL_MAX, orden: 'masPuntos' },
+	'subir-al-arbol': { maximo: maximoArbol, verificar: verificarArbol as Verificador, eventosMax: EVENTOS_MAX_ARBOL, nivelInicialMax: NIVEL_INICIAL_MAX_ARBOL, orden: 'masPuntos' },
+	'quesos-de-kiribiki': { maximo: maximoQuesos, verificar: verificarQuesos as Verificador, eventosMax: EVENTOS_MAX_QUESOS, nivelInicialMax: NIVEL_INICIAL_MAX_QUESOS, orden: 'masPuntos' },
+	'laberinto-de-hormigas': {
+		maximo: laberintosMaximos,
+		verificar: verificarLaberinto as Verificador,
+		eventosMax: EVENTOS_MAX_LABERINTO,
+		nivelInicialMax: NIVEL_INICIAL_MAX_LABERINTO,
+		orden: 'masPuntosEnMenosTiempo',
+	},
+	// El tiempo más corto ya lo limita la verificación (el camino de la entrada a la salida): no hay máximo
+	'laberinto-de-hormigas-dia': {
+		maximo: () => Infinity,
+		verificar: verificarLaberintoDelDia as Verificador,
+		eventosMax: EVENTOS_MAX_LABERINTO,
+		nivelInicialMax: NIVEL_INICIAL_MAX_LABERINTO,
+		orden: 'menosTiempo',
+		diario: { semillaDelDia },
+	},
 };
 
 const TOP = 20;
@@ -112,13 +163,15 @@ export default {
 async function listar(url: URL, env: Env): Promise<Response> {
 	const juego = url.searchParams.get('juego') ?? '';
 	if (!(juego in JUEGOS)) return error(400, 'juego_invalido', 'Falta el juego o no tiene ranking.');
+	const { orden, diario } = JUEGOS[juego];
+	const dia = diario ? fechaArgentina(Date.now()) : null;
 	const { results } = await env.DB.prepare(
-		'SELECT apodo, puntaje, nivel FROM puntajes WHERE juego = ?1 ORDER BY puntaje DESC, id ASC LIMIT ?2',
+		`SELECT apodo, puntaje, nivel FROM puntajes WHERE juego = ?1 AND dia IS ?3 ORDER BY ${ORDENES[orden].por} LIMIT ?2`,
 	)
-		.bind(juego, TOP)
+		.bind(juego, TOP, dia)
 		.all<{ apodo: string; puntaje: number; nivel: number }>();
 	const puntajes = results.map((r, i) => ({ posicion: i + 1, apodo: r.apodo, puntaje: r.puntaje, nivel: r.nivel }));
-	return json({ juego, puntajes });
+	return json(diario ? { juego, dia, puntajes } : { juego, puntajes });
 }
 
 async function leerPost(request: Request, url: URL, limite: RateLimit | undefined, maximo: number): Promise<Record<string, unknown> | Response> {
@@ -151,13 +204,15 @@ async function abrirPartida(request: Request, url: URL, env: Env): Promise<Respo
 	const { juego } = cuerpo;
 	if (typeof juego !== 'string' || !(juego in JUEGOS)) return error(400, 'datos_invalidos', '"juego" falta o no tiene ranking.');
 	const partida = crypto.randomUUID();
-	const semilla = crypto.getRandomValues(new Uint32Array(1))[0];
 	const ahora = Date.now();
+	const { diario } = JUEGOS[juego];
+	const dia = diario ? fechaArgentina(ahora) : null;
+	const semilla = dia && diario?.semillaDelDia ? diario.semillaDelDia(dia) : crypto.getRandomValues(new Uint32Array(1))[0];
 	await env.DB.batch([
 		env.DB.prepare('DELETE FROM partidas WHERE creada < ?1').bind(ahora - PARTIDA_BORRADO),
 		env.DB.prepare('INSERT INTO partidas (id, juego, semilla, creada) VALUES (?1, ?2, ?3, ?4)').bind(partida, juego, semilla, ahora),
 	]);
-	return json({ partida, semilla }, 201);
+	return json(dia ? { partida, semilla, dia } : { partida, semilla }, 201);
 }
 
 async function guardar(request: Request, url: URL, env: Env): Promise<Response> {
@@ -196,14 +251,17 @@ async function guardar(request: Request, url: URL, env: Env): Promise<Response> 
 	// Control extra, por si la verificación tuviera un agujero: el máximo creíble para el nivel
 	if (puntaje > JUEGOS[juego].maximo(nivel)) return error(422, 'puntaje_imposible', 'Ese puntaje no se puede hacer en ese nivel.');
 
+	// En un ranking diario, el día de la partida es el día (en Argentina) en que el servidor la abrió
+	const { orden, diario } = JUEGOS[juego];
+	const dia = diario ? fechaArgentina(fila.creada) : null;
 	// Con empates, queda después de los que ya estaban (mismo orden que el GET)
-	const nuevo = await env.DB.prepare('INSERT INTO puntajes (juego, apodo, puntaje, nivel) VALUES (?1, ?2, ?3, ?4) RETURNING id')
-		.bind(juego, apodo, puntaje, nivel)
+	const nuevo = await env.DB.prepare('INSERT INTO puntajes (juego, apodo, puntaje, nivel, dia) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id')
+		.bind(juego, apodo, puntaje, nivel, dia)
 		.first<{ id: number }>();
-	const mejores = await env.DB.prepare('SELECT COUNT(*) AS n FROM puntajes WHERE juego = ?1 AND (puntaje > ?2 OR (puntaje = ?2 AND id < ?3))')
-		.bind(juego, puntaje, nuevo?.id ?? 0)
+	const mejores = await env.DB.prepare(`SELECT COUNT(*) AS n FROM puntajes WHERE juego = ?1 AND dia IS ?5 AND ${ORDENES[orden].mejor}`)
+		.bind(juego, puntaje, nuevo?.id ?? 0, nivel, dia)
 		.first<{ n: number }>();
-	return json({ ok: true, posicion: (mejores?.n ?? 0) + 1, puntaje, nivel }, 201);
+	return json(dia ? { ok: true, posicion: (mejores?.n ?? 0) + 1, puntaje, nivel, dia } : { ok: true, posicion: (mejores?.n ?? 0) + 1, puntaje, nivel }, 201);
 }
 
 type Envio = { juego: string; partida: string; nivelInicial: number; eventos: unknown[]; apodo: string; token: string };

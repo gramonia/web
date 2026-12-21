@@ -64,45 +64,62 @@ export function vista(lab, i, dir, n) {
 function mezclarLista(rng, lista) {
 	for (let k = lista.length - 1; k > 0; k--) {
 		const j = entero(rng, 0, k);
-		[lista[k], lista[j]] = [lista[j], lista[k]];
+		const t = lista[k];
+		lista[k] = lista[j];
+		lista[j] = t;
 	}
 	return lista;
 }
 
 // Laberinto perfecto por "backtracking" y después, para que nunca haya un camino único, se abre `lazos` de las paredes
 // de adentro que quedaron. `arbol` guarda las paredes de antes (sirve para armar rutas en lazo).
+// Escrita con cuentas planas (sin listas ni funciones por casilla): el Worker la corre por cada laberinto de una partida
+// del ranking. Saca del azar exactamente lo mismo, en el mismo orden, que con NOMBRES.
 function generarGrilla(rng, ancho, alto, lazos) {
-	const lab = { ancho, alto, paredes: new Uint8Array(ancho * alto).fill(N | E | S | O), casillas: new Array(ancho * alto).fill(null) };
-	const visto = new Uint8Array(ancho * alto);
-	const pila = [entero(rng, 0, ancho * alto - 1)];
+	const n = ancho * alto;
+	const lab = { ancho, alto, paredes: new Uint8Array(n).fill(N | E | S | O), casillas: new Array(n).fill(null) };
+	const { paredes } = lab;
+	// En el orden de NOMBRES: arriba, derecha, abajo, izquierda
+	const BITS = [N, E, S, O], OPUESTOS = [S, O, N, E], PASO = [-ancho, 1, ancho, -1];
+	const visto = new Uint8Array(n);
+	const pila = new Int32Array(n);
+	const opciones = new Int8Array(4);
+	let tope = 0;
+	pila[tope++] = entero(rng, 0, n - 1);
 	visto[pila[0]] = 1;
-	const dentro = (i, dir) => {
-		const x = (i % ancho) + DIRECCIONES[dir].dx, y = Math.floor(i / ancho) + DIRECCIONES[dir].dy;
-		return x >= 0 && y >= 0 && x < ancho && y < alto;
-	};
-	const abrir = (i, dir) => {
-		lab.paredes[i] &= ~DIRECCIONES[dir].bit;
-		lab.paredes[vecina(lab, i, dir)] &= ~DIRECCIONES[DIRECCIONES[dir].opuesta].bit;
-	};
-	while (pila.length) {
-		const i = pila[pila.length - 1];
-		const opciones = NOMBRES.filter((d) => dentro(i, d) && !visto[vecina(lab, i, d)]);
-		if (!opciones.length) {
-			pila.pop();
+	while (tope) {
+		const i = pila[tope - 1];
+		const x = i % ancho, y = (i - x) / ancho;
+		let k = 0;
+		if (y > 0 && !visto[i - ancho]) opciones[k++] = 0;
+		if (x < ancho - 1 && !visto[i + 1]) opciones[k++] = 1;
+		if (y < alto - 1 && !visto[i + ancho]) opciones[k++] = 2;
+		if (x > 0 && !visto[i - 1]) opciones[k++] = 3;
+		if (!k) {
+			tope--;
 			continue;
 		}
-		const d = opciones[entero(rng, 0, opciones.length - 1)];
-		abrir(i, d);
-		visto[vecina(lab, i, d)] = 1;
-		pila.push(vecina(lab, i, d));
+		const d = opciones[entero(rng, 0, k - 1)];
+		const j = i + PASO[d];
+		paredes[i] &= ~BITS[d];
+		paredes[j] &= ~OPUESTOS[d];
+		visto[j] = 1;
+		pila[tope++] = j;
 	}
-	lab.arbol = { ...lab, paredes: lab.paredes.slice() };
+	lab.arbol = { ...lab, paredes: paredes.slice() };
+	// Paredes de adentro que quedaron, como [casilla, 1 = derecha | 2 = abajo]
 	const cerradas = [];
-	for (let i = 0; i < ancho * alto; i++) for (const d of ['derecha', 'abajo']) if (dentro(i, d) && !puedePasar(lab, i, d)) cerradas.push([i, d]);
+	for (let i = 0; i < n; i++) {
+		const x = i % ancho;
+		if (x < ancho - 1 && paredes[i] & E) cerradas.push(i * 4 + 1);
+		if (i + ancho < n && paredes[i] & S) cerradas.push(i * 4 + 2);
+	}
 	mezclarLista(rng, cerradas);
-	lab.lazos = cerradas.slice(0, Math.round(cerradas.length * lazos)).map(([i, d]) => {
-		abrir(i, d);
-		return [i, vecina(lab, i, d)];
+	lab.lazos = cerradas.slice(0, Math.round(cerradas.length * lazos)).map((c) => {
+		const i = c >> 2, d = c & 3, j = i + PASO[d];
+		paredes[i] &= ~BITS[d];
+		paredes[j] &= ~OPUESTOS[d];
+		return [i, j];
 	});
 	return lab;
 }
@@ -247,11 +264,11 @@ const INTENTOS_POR_HORMIGA = 6;
 const RUTAS_POR_HORMIGA = 12;
 
 /**
- * El laberinto `nivel` (de la tabla DIFICULTAD) con la semilla. Las hormigas no ven ni pisan el principio y no
- * patrullan pegadas a la salida; los arbustos van al lado de sus rutas. Si no hay un camino para pasar sin que lo
- * vean (`caminoSigiloso`), prueba otras rutas, y cada tantos intentos, una hormiga menos.
+ * Las paredes, la entrada y la salida del laberinto `nivel` con la semilla: lo primero que sale de ella, antes de
+ * las hormigas y los arbustos. Es lo único que necesita el Worker para verificar el camino de Tomás (armar el resto
+ * es mucho más caro). Devuelve también `rng`, para seguir armando el resto igual que `armarLaberinto`.
  */
-export function armarLaberinto(semilla, nivel) {
+export function armarGrilla(semilla, nivel) {
 	const rng = generadorDeSemilla(semilla);
 	const fila = filaDe(nivel);
 	const lab = generarGrilla(rng, fila.ancho, fila.alto, fila.lazos);
@@ -261,6 +278,16 @@ export function armarLaberinto(semilla, nivel) {
 	lab.entrada = (alto - 1) * ancho + xEntrada;
 	lab.salida = lejos[entero(rng, 0, lejos.length - 1)];
 	lab.nivel = nivel;
+	return { lab, rng, fila };
+}
+
+/**
+ * El laberinto `nivel` (de la tabla DIFICULTAD) con la semilla. Las hormigas no ven ni pisan el principio y no
+ * patrullan pegadas a la salida; los arbustos van al lado de sus rutas. Si no hay un camino para pasar sin que lo
+ * vean (`caminoSigiloso`), prueba otras rutas, y cada tantos intentos, una hormiga menos.
+ */
+export function armarLaberinto(semilla, nivel) {
+	const { lab, rng, fila } = armarGrilla(semilla, nivel);
 	const deLaEntrada = distancias(lab, lab.entrada);
 	const deLaSalida = distancias(lab, lab.salida);
 	const segura = (i) => deLaEntrada[i] <= SEGURO.entrada;

@@ -95,10 +95,13 @@ function mensajeDeError(res) {
 // `celdaNivel(celda, nivel)` (opcional): cómo se muestra el nivel en la tabla (si no, el número).
 // `textoPuntaje`: cómo se muestra un puntaje con su unidad (por ejemplo, gramos en kilos); si no, en puntos.
 // `conNivel: false`: la tabla no tiene la columna del nivel (solo apodo y puntaje).
-export function crearRanking({ juego, apodo: apodoGuardado = { leer: () => null, guardar: () => {} }, celdaNivel, textoPuntaje, conNivel = true } = {}) {
+// `nombrePuntaje`: cómo se llama el puntaje en el formulario (si no, "Tus puntos"; por ejemplo, "Tu tiempo").
+// `puntajeConUnidad`: el puntaje en "Quedaste en el puesto 3 con …", si no es `textoPuntaje` (por ejemplo, "5 laberintos").
+export function crearRanking({ juego, apodo: apodoGuardado = { leer: () => null, guardar: () => {} }, celdaNivel, textoPuntaje, conNivel = true, nombrePuntaje = 'Tus puntos', puntajeConUnidad } = {}) {
 	const numero = textoPuntaje ?? String;
-	const conUnidad = textoPuntaje ?? ((n) => `${n} puntos`);
-	// Cada partida la abre el servidor (POST /api/partidas): devuelve un id de un solo uso y la semilla del mundo.
+	const conUnidad = puntajeConUnidad ?? textoPuntaje ?? ((n) => `${n} puntos`);
+	// Cada partida la abre el servidor (POST /api/partidas): devuelve un id de un solo uso y la semilla del mundo
+	// (en un ranking diario, también el día: la partida es de ese día).
 	// Se pide por adelantado, cuando se muestra un menú, así empezar a jugar no espera a la red.
 	const PARTIDA_FRESCA = 6 * 3600 * 1000; // más vieja que esto, se pide otra (el servidor las acepta hasta 12 h)
 	let proxima = null;
@@ -110,12 +113,12 @@ export function crearRanking({ juego, apodo: apodoGuardado = { leer: () => null,
 			fetch(API_PARTIDAS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ juego }) }),
 		)
 			.then((r) => (r.ok ? r.json() : null))
-			.then((d) => (d && typeof d.partida === 'string' && Number.isInteger(d.semilla) ? { partida: d.partida, semilla: d.semilla } : null))
+			.then((d) => (d && typeof d.partida === 'string' && Number.isInteger(d.semilla) ? { partida: d.partida, semilla: d.semilla, ...(typeof d.dia === 'string' && { dia: d.dia }) } : null))
 			.catch(() => null);
 		proxima = { pedida, promesa };
 	}
 
-	// La partida preparada para empezar a jugar ({ partida, semilla }), o null si no hay red. Espera un poquito
+	// La partida preparada para empezar a jugar ({ partida, semilla } y el `dia` si es diario), o null si no hay red. Espera un poquito
 	// si todavía no llegó; cada una se usa una sola vez.
 	async function tomarPartida(segundos = 2) {
 		if (!proxima || Date.now() - proxima.pedida >= PARTIDA_FRESCA) prepararPartida();
@@ -154,7 +157,7 @@ export function crearRanking({ juego, apodo: apodoGuardado = { leer: () => null,
 		form.noValidate = true;
 		form.innerHTML = `
 			<p class="pregunta">¿Guardar en el ranking?</p>
-			<p class="puntos-partida">Tus puntos: <strong></strong></p>
+			<p class="puntos-partida"><span class="nombre-puntaje"></span>: <strong></strong></p>
 			<div class="apodo-campos">
 				<label class="apodo-texto"><span>Tu apodo</span><input name="apodo" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="send" minlength="${APODO.min}" maxlength="${APODO.max}" /></label>
 			</div>
@@ -178,6 +181,7 @@ export function crearRanking({ juego, apodo: apodoGuardado = { leer: () => null,
 		let posicion = null;
 		campo.value = inicial;
 		// El puntaje no se edita: es el de la partida (y el servidor lo vuelve a calcular)
+		$('.nombre-puntaje').textContent = nombrePuntaje;
 		$('.puntos-partida strong').textContent = numero(puntaje);
 		const apodo = () => validarApodo(campo.value).apodo;
 		// Aviso mientras escribe (el que decide es el servidor, con las mismas reglas)

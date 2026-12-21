@@ -95,7 +95,7 @@ function moverTomas(e) {
 		} else if (t.llego && esconde(lab, t.desde)) t.dir = null;
 		else if (t.dir && !puedePasar(lab, t.desde, t.dir)) t.dir = null;
 		t.llego = false;
-		if (!t.dir) return;
+		if (!t.dir) return false;
 		t.hacia = vecina(lab, t.desde, t.dir);
 		t.mira = t.dir;
 	} else if (t.orden && t.orden === DIRECCIONES[t.dir].opuesta) {
@@ -109,7 +109,9 @@ function moverTomas(e) {
 		t.desde = t.hacia;
 		t.avance = 0;
 		t.llego = true;
+		return true;
 	}
+	return false;
 }
 
 // Una hormiga que va por su cuenta (persiguiendo, buscando o volviendo a su ruta) hacia la casilla `objetivo`, por
@@ -216,11 +218,11 @@ function atrapar(e, pasa) {
 }
 
 /**
- * Avanza un paso. Devuelve lo que pasó: { visto (hormigas que lo vieron recién), pierde (las que lo perdieron por un
- * arbusto), atrapado, salida, fin }.
+ * Avanza un paso. Devuelve lo que pasó: { llega (la casilla a la que llegó Tomás, o -1), visto (hormigas que lo
+ * vieron recién), pierde (las que lo perdieron por un arbusto), atrapado, salida, fin }.
  */
 export function avanzar(e) {
-	const pasa = { visto: [], pierde: [], atrapado: false, salida: false, fin: false };
+	const pasa = { llega: -1, visto: [], pierde: [], atrapado: false, salida: false, fin: false };
 	if (e.terminado) return pasa;
 	e.pasos++;
 	// Atrapado: todo quieto un momento (el reloj sigue) y después de vuelta al inicio
@@ -230,7 +232,7 @@ export function avanzar(e) {
 	}
 	e.pasosLab++;
 	const { lab, tomas } = e;
-	moverTomas(e);
+	if (moverTomas(e)) pasa.llega = tomas.desde;
 	if (tomas.desde === lab.salida && tomas.avance === 0) {
 		e.pasados++;
 		pasa.salida = true;

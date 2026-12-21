@@ -40,3 +40,51 @@ test('un POST con apodo feo se rechaza con el mismo validador que usa el juego',
 	assert.equal(r.status, 400);
 	assert.equal((await r.json()).error, 'apodo_invalido');
 });
+
+// Una base de mentira que anota cada consulta con sus valores
+function baseQueAnota(resultados = []) {
+	const consultas = [];
+	const sentencia = (sql) => ({
+		sql,
+		bind: (...valores) => {
+			consultas.push({ sql, valores });
+			return { all: async () => ({ results: resultados }), run: async () => ({}), first: async () => null };
+		},
+	});
+	return { consultas, DB: { prepare: sentencia, batch: async () => [] } };
+}
+
+test('el ranking del laberinto del día muestra solo el de hoy (en Argentina), del más rápido al más lento', async () => {
+	const { fechaArgentina } = await import('../public/jugar/laberinto-de-hormigas/reglas.js');
+	const { consultas, DB } = baseQueAnota([{ apodo: 'Hada Veloz', puntaje: 9000, nivel: 2 }]);
+	const r = await worker.fetch(new Request('https://gramonia.com.ar/api/puntajes?juego=laberinto-de-hormigas-dia'), { ...env, DB });
+	const datos = await r.json();
+	assert.equal(datos.dia, fechaArgentina(Date.now()));
+	assert.match(consultas[0].sql, /dia IS \?3 ORDER BY puntaje ASC/);
+	assert.equal(consultas[0].valores[2], datos.dia);
+});
+
+test('el ranking del infinito: más laberintos primero y, a igual cantidad, menos tiempo; los demás juegos sin día', async () => {
+	const { consultas, DB } = baseQueAnota();
+	await worker.fetch(new Request('https://gramonia.com.ar/api/puntajes?juego=laberinto-de-hormigas'), { ...env, DB });
+	await worker.fetch(new Request('https://gramonia.com.ar/api/puntajes?juego=caperucita'), { ...env, DB });
+	assert.match(consultas[0].sql, /ORDER BY puntaje DESC, nivel ASC, id ASC/);
+	assert.equal(consultas[0].valores[2], null);
+	assert.match(consultas[1].sql, /ORDER BY puntaje DESC, id ASC/);
+	assert.equal(consultas[1].valores[2], null);
+});
+
+test('una partida del laberinto del día viene con el día y la semilla del día, igual para todos', async () => {
+	const { semillaDelDia, fechaArgentina } = await import('../public/jugar/laberinto-de-hormigas/reglas.js');
+	const { DB } = baseQueAnota();
+	const abrir = async () =>
+		(await worker.fetch(
+			new Request('https://gramonia.com.ar/api/partidas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ juego: 'laberinto-de-hormigas-dia' }) }),
+			{ ...env, DB },
+		)).json();
+	const a = await abrir(), b = await abrir();
+	assert.equal(a.dia, fechaArgentina(Date.now()));
+	assert.equal(a.semilla, semillaDelDia(a.dia));
+	assert.equal(b.semilla, a.semilla);
+	assert.notEqual(b.partida, a.partida);
+});
