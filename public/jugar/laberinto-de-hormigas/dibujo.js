@@ -1,5 +1,5 @@
-// Dibujo de El laberinto de las hormigas, en unidades del mundo (ver PANTALLA). Provisorio: formas en código hasta
-// tener los dibujos (bosque, arbustos, hormigas y Tomás).
+// Dibujo de Tomás y el Laberinto del Bosque, en unidades del mundo (ver PANTALLA). Piso, paredes, arbustos, hormigas
+// y Tomás son dibujos (img/, de scripts/sprites-laberinto.mjs); la salida, la entrada y el bosque, en código.
 //
 // La cámara (`camara`: { cx, cy, celda }) dice qué punto del laberinto (en casillas) va al centro de la zona de juego
 // y cuánto mide cada casilla. La calcula `camaraPara` y la suaviza principal.js.
@@ -12,17 +12,30 @@ const { contorno, fuego, oro, lila, tarjeta } = paleta();
 // Colores del escenario y de los personajes provisorios (propios de este juego)
 const BOSQUE = '#2f4a2b';
 const PISO = '#e9d3a4';
-const ENTRADA = '#f3e4bf';
-const SETO = '#4f8a3c';
-const ARBUSTO = '#5fa646';
-const ARBUSTO_CLARO = '#7cc25a';
-const HORMIGA = '#8a3b2a';
-const PIEL = '#f2c9a0';
-const PELO = '#6b4423';
-const REMERA = '#4fb8ec';
-const PANTALON = '#3d5a8a';
+const ENTRADA = 'rgba(255, 248, 225, 0.55)';
 
 const ANGULO = { arriba: 0, derecha: Math.PI / 2, abajo: Math.PI, izquierda: -Math.PI / 2 };
+
+// Medidas de los dibujos, en casillas
+const PISO_CASILLAS = 4;
+const PARED = { grueso: 0.24, largo: 1.08 };
+const POSTE = 0.36;
+const ARBUSTO = 0.94;
+const HORMIGA = 0.9;
+const TOMAS = { alto: 1.15, pies: 0.42 };
+
+// Los dibujos se cargan solos (en Node, para los tests, no hay Image); hasta que llegan, no se dibujan
+const DIBUJOS = typeof Image === 'undefined' ? {} : Object.fromEntries(['piso', 'pared-v', 'pared-h', 'poste', 'arbusto', 'hormiga', 'tomas', 'tomas-quieto'].map((n) => {
+	const img = new Image();
+	img.src = new URL(`./img/${n}.webp`, import.meta.url).href;
+	return [n, img];
+}));
+const TIRAS = { hormiga: { ancho: 82, alto: 112, cuadros: 1, fps: 12 }, tomas: { ancho: 96, alto: 160, cuadros: 1, fps: 14 } };
+if (typeof Image !== 'undefined') {
+	for (const n of Object.keys(TIRAS)) fetch(new URL(`./img/${n}.json`, import.meta.url)).then((r) => r.json()).then((d) => (TIRAS[n] = d), () => {});
+}
+const listo = (n) => DIBUJOS[n]?.complete && DIBUJOS[n].naturalWidth > 0;
+let piso = null;
 
 // La zona de juego: debajo del HUD
 const zona = (vista) => ({ x: 0, y: PANTALLA.arriba, ancho: vista.ancho, alto: PANTALLA.alto - PANTALLA.arriba });
@@ -60,29 +73,37 @@ function proyector(vista, camara) {
 	return { c: camara.celda, x: (u) => ox + u * camara.celda, y: (v) => oy + v * camara.celda };
 }
 
+// Cada pared, un tronco con hojas de esquina a esquina; en cada esquina con alguna pared, un tocón que tapa las uniones
 function paredes(ctx, lab, p) {
 	const { ancho, alto } = lab;
-	ctx.beginPath();
+	const c = p.c;
+	const esquinas = new Set();
+	const tramo = (x0, y0, x1, y1) => {
+		esquinas.add(y0 * (ancho + 1) + x0).add(y1 * (ancho + 1) + x1);
+		const horizontal = y0 === y1;
+		const img = DIBUJOS[horizontal ? 'pared-h' : 'pared-v'];
+		const largo = c * PARED.largo, grueso = c * PARED.grueso;
+		const cx = p.x((x0 + x1) / 2), cy = p.y((y0 + y1) / 2);
+		if (horizontal) ctx.drawImage(img, cx - largo / 2, cy - grueso / 2, largo, grueso);
+		else ctx.drawImage(img, cx - grueso / 2, cy - largo / 2, grueso, largo);
+	};
+	if (!listo('pared-h') || !listo('pared-v')) return;
 	for (let y = 0; y < alto; y++) {
 		for (let x = 0; x < ancho; x++) {
 			const i = y * ancho + x;
 			const pa = lab.paredes[i];
-			const x0 = p.x(x), y0 = p.y(y), x1 = p.x(x + 1), y1 = p.y(y + 1);
-			if (pa & N && i !== lab.salida) (ctx.moveTo(x0, y0), ctx.lineTo(x1, y0));
-			if (pa & O) (ctx.moveTo(x0, y0), ctx.lineTo(x0, y1));
-			if (x === ancho - 1 && pa & E) (ctx.moveTo(x1, y0), ctx.lineTo(x1, y1));
-			if (y === alto - 1 && pa & S && i !== lab.entrada) (ctx.moveTo(x0, y1), ctx.lineTo(x1, y1));
+			if (pa & N && i !== lab.salida) tramo(x, y, x + 1, y);
+			if (pa & O) tramo(x, y, x, y + 1);
+			if (x === ancho - 1 && pa & E) tramo(x + 1, y, x + 1, y + 1);
+			if (y === alto - 1 && pa & S && i !== lab.entrada) tramo(x, y + 1, x + 1, y + 1);
 		}
 	}
-	// Un seto: borde marrón y verde encima
-	ctx.lineCap = 'round';
-	ctx.lineJoin = 'round';
-	ctx.strokeStyle = contorno;
-	ctx.lineWidth = p.c * 0.3;
-	ctx.stroke();
-	ctx.strokeStyle = SETO;
-	ctx.lineWidth = p.c * 0.18;
-	ctx.stroke();
+	if (!listo('poste')) return;
+	const lado = c * POSTE;
+	for (const k of esquinas) {
+		const x = p.x(k % (ancho + 1)), y = p.y(Math.floor(k / (ancho + 1)));
+		ctx.drawImage(DIBUJOS.poste, x - lado / 2, y - lado / 2, lado, lado);
+	}
 }
 
 // La salida: un hueco luminoso en el borde de arriba del bosque
@@ -123,32 +144,12 @@ function vistas(ctx, e, p) {
 	}
 }
 
-function arbusto(ctx, x, y, r, { alfa = 1, sacude = 0 } = {}) {
+function arbusto(ctx, x, y, c, { alfa = 1, sacude = 0 } = {}) {
+	if (!listo('arbusto')) return;
+	const lado = c * ARBUSTO;
 	ctx.save();
 	ctx.globalAlpha = alfa;
-	ctx.translate(x + sacude, y);
-	ctx.fillStyle = ARBUSTO;
-	ctx.strokeStyle = contorno;
-	ctx.lineWidth = Math.max(1.5, r * 0.1);
-	const bolas = [[-0.45, 0.15, 0.55], [0.45, 0.15, 0.55], [0, -0.25, 0.62], [0, 0.35, 0.5]];
-	for (const [dx, dy, rr] of bolas) {
-		ctx.beginPath();
-		ctx.arc(dx * r, dy * r, rr * r, 0, Math.PI * 2);
-		ctx.fill();
-		ctx.stroke();
-	}
-	ctx.fillStyle = ARBUSTO;
-	for (const [dx, dy, rr] of bolas) {
-		ctx.beginPath();
-		ctx.arc(dx * r, dy * r, rr * r - ctx.lineWidth / 2, 0, Math.PI * 2);
-		ctx.fill();
-	}
-	ctx.fillStyle = ARBUSTO_CLARO;
-	for (const [dx, dy] of [[-0.3, -0.35], [0.25, -0.1], [-0.05, 0.3]]) {
-		ctx.beginPath();
-		ctx.arc(dx * r, dy * r, r * 0.12, 0, Math.PI * 2);
-		ctx.fill();
-	}
+	ctx.drawImage(DIBUJOS.arbusto, x + sacude - lado / 2, y - lado / 2, lado, lado);
 	ctx.restore();
 }
 
@@ -167,98 +168,40 @@ function ojitos(ctx, x, y, r, t) {
 	}
 }
 
-function hormiga(ctx, x, y, r, mira, t, anda) {
+// Mira para arriba en el dibujo: se gira para donde va. Quieta, el primer cuadro; caminando, la tira
+function hormiga(ctx, x, y, c, mira, t, anda) {
+	if (!listo('hormiga')) return;
+	const { ancho, alto, cuadros, fps } = TIRAS.hormiga;
+	const cuadro = anda ? Math.floor(t * fps) % cuadros : 0;
+	const h = c * HORMIGA, w = (h * ancho) / alto;
 	ctx.save();
 	ctx.translate(x, y);
 	ctx.rotate(ANGULO[mira] ?? 0);
-	const pata = anda ? Math.sin(t * 18) * r * 0.25 : 0;
-	ctx.strokeStyle = contorno;
-	ctx.lineWidth = Math.max(1.5, r * 0.14);
-	ctx.lineCap = 'round';
-	for (const lado of [-1, 1]) {
-		for (const dy of [-0.35, 0.05, 0.45]) {
-			ctx.beginPath();
-			ctx.moveTo(0, dy * r);
-			ctx.lineTo(lado * r * 0.95, dy * r + (dy === 0.05 ? pata : -pata) * lado);
-			ctx.stroke();
-		}
-		// Antenas
-		ctx.beginPath();
-		ctx.moveTo(lado * r * 0.12, -r * 0.85);
-		ctx.quadraticCurveTo(lado * r * 0.35, -r * 1.25, lado * r * 0.45, -r * 1.2);
-		ctx.stroke();
-	}
-	ctx.fillStyle = HORMIGA;
-	for (const [dy, rr] of [[0.55, 0.42], [0, 0.28], [-0.62, 0.34]]) {
-		ctx.beginPath();
-		ctx.arc(0, dy * r, rr * r, 0, Math.PI * 2);
-		ctx.fill();
-		ctx.stroke();
-	}
-	// Ojos en la cabeza
-	ctx.fillStyle = tarjeta;
-	for (const lado of [-1, 1]) {
-		ctx.beginPath();
-		ctx.arc(lado * r * 0.14, -r * 0.72, r * 0.09, 0, Math.PI * 2);
-		ctx.fill();
-	}
+	ctx.drawImage(DIBUJOS.hormiga, cuadro * ancho, 0, ancho, alto, -w / 2, -h / 2, w, h);
 	ctx.restore();
 }
 
-// Tomás provisorio, visto un poco desde arriba: mirando para abajo se le ve la cara; para arriba, la nuca; de
-// costado, un ojo y el pelo atrás
-function tomas(ctx, x, y, r, mira, t, anda) {
-	const salto = anda ? Math.abs(Math.sin(t * 14)) * r * 0.12 : 0;
-	const piernas = anda ? Math.sin(t * 14) * r * 0.18 : 0;
+// Tomás está dibujado de tres cuartos, parado: quieto, de frente; caminando, de costado hacia el último lado al que
+// fue (para arriba o abajo no hay dibujo propio). Los pies, un poco abajo del centro de la casilla
+let ladoTomas = 1;
+function tomas(ctx, x, y, c, mira, t, anda) {
+	if (mira === 'derecha') ladoTomas = 1;
+	else if (mira === 'izquierda') ladoTomas = -1;
+	const h = c * TOMAS.alto, pies = y + c * TOMAS.pies;
+	if (!anda) {
+		if (!listo('tomas-quieto')) return;
+		const img = DIBUJOS['tomas-quieto'];
+		const w = (h * img.naturalWidth) / img.naturalHeight;
+		ctx.drawImage(img, x - w / 2, pies - h, w, h);
+		return;
+	}
+	if (!listo('tomas')) return;
+	const { ancho, alto, cuadros, fps } = TIRAS.tomas;
+	const w = (h * ancho) / alto;
 	ctx.save();
-	ctx.translate(x, y - salto);
-	ctx.strokeStyle = contorno;
-	ctx.lineWidth = Math.max(1.5, r * 0.11);
-	ctx.lineJoin = 'round';
-	// Piernas
-	ctx.fillStyle = PANTALON;
-	for (const lado of [-1, 1]) {
-		ctx.beginPath();
-		ctx.roundRect(lado * r * 0.28 - r * 0.15, r * 0.45 + lado * piernas * 0.5, r * 0.3, r * 0.5, r * 0.12);
-		ctx.fill();
-		ctx.stroke();
-	}
-	// Cuerpo
-	ctx.fillStyle = REMERA;
-	ctx.beginPath();
-	ctx.ellipse(0, r * 0.32, r * 0.55, r * 0.42, 0, 0, Math.PI * 2);
-	ctx.fill();
-	ctx.stroke();
-	// Cabeza
-	const cy = -r * 0.38;
-	ctx.fillStyle = mira === 'arriba' ? PELO : PIEL;
-	ctx.beginPath();
-	ctx.arc(0, cy, r * 0.5, 0, Math.PI * 2);
-	ctx.fill();
-	ctx.stroke();
-	ctx.fillStyle = PELO;
-	if (mira === 'abajo') {
-		ctx.beginPath();
-		ctx.arc(0, cy, r * 0.5, Math.PI * 1.05, Math.PI * 1.95);
-		ctx.closePath();
-		ctx.fill();
-	} else if (mira === 'derecha' || mira === 'izquierda') {
-		const lado = mira === 'derecha' ? 1 : -1;
-		ctx.beginPath();
-		ctx.arc(0, cy, r * 0.5, lado > 0 ? Math.PI * 0.6 : Math.PI * 1.9, lado > 0 ? Math.PI * 1.6 : Math.PI * 0.9);
-		ctx.closePath();
-		ctx.fill();
-	}
-	// Ojos
-	ctx.fillStyle = contorno;
-	const ojo = (ox) => {
-		ctx.beginPath();
-		ctx.arc(ox, cy + r * 0.05, r * 0.08, 0, Math.PI * 2);
-		ctx.fill();
-	};
-	if (mira === 'abajo') (ojo(-r * 0.18), ojo(r * 0.18));
-	else if (mira === 'derecha') ojo(r * 0.28);
-	else if (mira === 'izquierda') ojo(-r * 0.28);
+	ctx.translate(x, pies);
+	ctx.scale(ladoTomas, 1);
+	ctx.drawImage(DIBUJOS.tomas, (Math.floor(t * fps) % cuadros) * ancho, 0, ancho, alto, -w / 2, -h, w, h);
 	ctx.restore();
 }
 
@@ -311,9 +254,15 @@ export function dibujar(ctx, vista, preparar, e, { camara, t = 0 } = {}) {
 	const p = proyector(vista, camara);
 	const c = p.c;
 
-	ctx.fillStyle = PISO;
+	if (!piso && listo('piso')) piso = ctx.createPattern(DIBUJOS.piso, 'repeat');
+	if (piso) {
+		const escala = (c * PISO_CASILLAS) / DIBUJOS.piso.naturalWidth;
+		piso.setTransform(new DOMMatrix([escala, 0, 0, escala, p.x(0), p.y(0)]));
+	}
+	ctx.fillStyle = piso || PISO;
 	ctx.fillRect(p.x(0), p.y(0), c * lab.ancho, c * lab.alto);
 	const ex = lab.entrada % lab.ancho, ey = Math.floor(lab.entrada / lab.ancho);
+	ctx.fillRect(p.x(ex), p.y(ey + 1), c, c * 0.3);
 	ctx.fillStyle = ENTRADA;
 	ctx.fillRect(p.x(ex), p.y(ey), c, c + c * 0.3);
 	salida(ctx, lab, p, t);
@@ -328,23 +277,23 @@ export function dibujar(ctx, vista, preparar, e, { camara, t = 0 } = {}) {
 	const centro = (q) => ({ x: p.x(q.x + 0.5), y: p.y(q.y + 0.5) });
 	for (let i = 0; i < lab.casillas.length; i++) {
 		if (!esconde(lab, i) || (enArbusto && i === tomasEn)) continue;
-		arbusto(ctx, p.x((i % lab.ancho) + 0.5), p.y(Math.floor(i / lab.ancho) + 0.5), c * 0.42);
+		arbusto(ctx, p.x((i % lab.ancho) + 0.5), p.y(Math.floor(i / lab.ancho) + 0.5), c);
 	}
 
 	const r = c * 0.36;
 	for (const h of e.hormigas) {
 		const q = centro(posicion(lab, h));
-		hormiga(ctx, q.x, q.y, r, h.mira, t, h.estado !== 'alerta' && (h.avance > 0 || h.estado === 'persigue'));
+		hormiga(ctx, q.x, q.y, c, h.mira, t, h.estado !== 'alerta' && (h.avance > 0 || h.estado === 'persigue'));
 	}
 
 	const q = centro(pt);
 	if (e.atrapada > 0) {
-		if (Math.floor(t * 8) % 2) tomas(ctx, q.x, q.y, r, t0.mira, t, false);
-		mareado(ctx, q.x, q.y, r, t);
-	} else if (!oculto) tomas(ctx, q.x, q.y, r, t0.mira, t, t0.dir !== null);
+		if (Math.floor(t * 8) % 2) tomas(ctx, q.x, q.y, c, t0.mira, t, false);
+		mareado(ctx, q.x, q.y - c * 0.4, r, t);
+	} else if (!oculto) tomas(ctx, q.x, q.y, c, t0.mira, t, t0.dir !== null);
 	if (enArbusto) {
 		const b = { x: p.x((tomasEn % lab.ancho) + 0.5), y: p.y(Math.floor(tomasEn / lab.ancho) + 0.5) };
-		arbusto(ctx, b.x, b.y, c * 0.42, { alfa: oculto ? 0.85 : 0.7, sacude: oculto ? 0 : Math.sin(t * 40) * c * 0.06 });
+		arbusto(ctx, b.x, b.y, c, { alfa: oculto ? 0.85 : 0.7, sacude: oculto ? 0 : Math.sin(t * 40) * c * 0.06 });
 		if (oculto) ojitos(ctx, b.x, b.y - c * 0.05, c * 0.42, t);
 	}
 
