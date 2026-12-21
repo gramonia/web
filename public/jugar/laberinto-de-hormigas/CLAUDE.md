@@ -1,6 +1,6 @@
-# El laberinto de las hormigas (`/jugar/laberinto-de-hormigas/`)
+# Tomás y el Laberinto del Bosque (`/jugar/laberinto-de-hormigas/`)
 
-- **Categoría**: Laberintos · **Zona**: Bosque de las Hormigas · **Estado**: En desarrollo (en el catálogo, con `noindex` y fuera del sitemap hasta que estén los dibujos). Se juega con formas dibujadas en código. Portada, imagen para compartir (`/img/og/laberinto-de-hormigas.jpg`, con "Laberinto del día") e íconos provisorios: los arma `node scripts/imagenes-og.mjs laberinto-de-hormigas` con un laberinto de verdad del juego.
+- **Categoría**: Laberintos · **Zona**: Bosque de las Hormigas · **Estado**: En desarrollo (en el catálogo, con `noindex` y fuera del sitemap hasta publicarlo). Antes se llamaba "El laberinto de las hormigas": el slug, la carpeta, los rankings (`laberinto-de-hormigas`, `laberinto-de-hormigas-dia`) y el almacén siguen con ese nombre y no se cambian. Portada del catálogo, imagen para compartir (`/img/og/laberinto-de-hormigas.jpg`, con "Laberinto del día") e íconos: los arma `node scripts/imagenes-og.mjs laberinto-de-hormigas` desde las portadas del menú.
 - **Instalable** (skill `pwa`): `manifest.webmanifest`, `sw.js` y `iconos/`; está en `JUEGOS` de `scripts/pwa-juegos.mjs`. Sin internet se juega igual; el ranking no.
 - **Idea**: **Tomás** (el del cuento "Tomás y el Pozo Sanador") cruza los laberintos del bosque sin que lo vean las hormigas que patrullan. Las hormigas no son malas: cuidan su bosque; si lo atrapan, lo "acompañan" de vuelta al inicio.
 
@@ -39,12 +39,14 @@ La tabla, la semilla, que el laberinto tenga vueltas y se llegue a todos lados, 
 ## Controles
 - **Celu**: deslizar el dedo para un lado (se puede seguir deslizando sin levantarlo); tocar sin deslizar frena (`'parar'`). **Compu**: flechas o WASD; la última apretada manda y al soltar todas frena. Espacio empieza el infinito, P pausa, M sonido.
 - En el menú, tocar la pantalla no arranca: solo los botones "Laberinto infinito" y "Laberinto del día" (o Espacio). Durante la vista previa y la atrapada no se toman órdenes.
+- **El menú** (`p-inicio`, `.portada` en `estilos.css`): la portada de fondo (`portada-v` parado, `portada-h` acostado o en la compu), el título arriba, el cartel con los botones y el globito de Tomás ("Ayudame a intentar atravesar este laberinto"). La portada es una capa con las proporciones del dibujo que cubre la pantalla, así el globito va en coordenadas del dibujo, al lado de la cabeza de Tomás; en pantallas bajas se esconde la bajada y el globito baja al lado de la cara.
 - **Con `?debug=1`**: `window.juego` y N pasa al laberinto siguiente (infinito).
 
 ## Pantalla (`PANTALLA`, `dibujo.js`)
 - Mundo de 640 de alto y 360 a 760 de ancho; arriba, el HUD (`#marcador`: "Laberinto N" o el reloj del día; `#atrapadas`: ♥ por intento que queda o 🐜 con las atrapadas del día).
 - La cámara (`camaraPara`) muestra el laberinto entero si entra con casillas de al menos `celdaMin`; si no, sigue a Tomás. Al empezar cada laberinto se ve entero `previa` segundos con un cartel; principal.js suaviza la cámara.
-- Provisorio, en código: seto (paredes), piso, la salida (hueco luminoso con flechita), la entrada (piso más claro), la vista de cada hormiga sombreada en el piso (roja si persigue), arbustos (semitransparentes y con los ojitos de Tomás si está escondido; sacudiéndose si se mueve adentro), hormigas que miran para donde van, "!" y "?" en globitos, Tomás en 4 direcciones y estrellitas al atraparlo.
+- **Dibujos** (`img/`, de `node scripts/sprites-laberinto.mjs` desde `temp/laberinto/`): el piso (se repite cada `PISO_CASILLAS` casillas), las paredes (un tronco con hojas de esquina a esquina, `PARED`), un tocón en cada esquina con alguna pared (`POSTE`, tapa las uniones), el arbusto (semitransparente y con los ojitos de Tomás si está escondido; sacudiéndose si se mueve adentro), la hormiga (una tira de cuadros caminando, `hormiga.json`; mira para arriba y se gira para donde va) y Tomás (`TOMAS`: de tres cuartos y parado, con los pies un poco abajo del centro de la casilla; quieto, de frente; caminando, la tira de costado hacia el último lado al que fue, porque no hay dibujo de espaldas ni caminando de frente). Las medidas, en casillas, al principio de `dibujo.js`. Hasta que cargan, no se dibujan (el piso, de color).
+- **Todavía en código**: la salida (hueco luminoso con flechita), la entrada (piso más claro), el bosque de afuera (color liso), la vista de cada hormiga sombreada en el piso (roja si persigue), "!" y "?" en globitos y estrellitas al atraparlo.
 
 ## Archivos
 - `config.js`: todo lo ajustable (`DIFICULTAD`, `TOMAS`, `HORMIGAS`, `ATRAPADA`, `SEGURO`, `NIVEL_DEL_DIA`, `PANTALLA`). `laberinto.js`: el laberinto de un nivel. `reglas.js`: la partida.
@@ -55,24 +57,17 @@ La tabla, la semilla, que el laberinto tenga vueltas y se llegue a todos lados, 
 - Música: `musica/bosque.mp3` ("Path Through the Ferns", convertida con `scripts/musica.mjs`: mono 64 kbps, 1,3 MB), en `MUSICA` de `principal.js`. Suena desde "Jugar" hasta el final; se pausa con la pausa.
 - Efectos en tonos (`sonidos` de `principal.js`): pasos, "!", "?", atrapada, salida, fin y frenar.
 
-## Dibujos que faltan (fase 5, en `temp/laberinto/`)
-Acuarela con contorno marrón, sobre **fondo blanco liso** (el script de sprites lo saca), vistos **desde arriba** (el laberinto es una planta). Un archivo por cosa; tamaño libre, mejor grande. Las casillas se ven de 24 a 64 px, así que los dibujos tienen que leerse chiquitos: formas claras y poco detalle.
-- **Paredes**: el seto de troncos y hojas en tres piezas que se repiten: `pared_horizontal` (un tramo que empalma con otro igual a los costados), `pared_vertical` (ídem arriba y abajo) y `poste` (un tocón o tronquito, va en cada esquina y cruce y tapa las uniones).
-- **Piso**: `piso`, tierra con hojitas, cuadrado y que empalme con sí mismo en los cuatro lados (sin bordes ni sombras marcadas).
-- **Afuera**: `bosque`, lo que rodea al laberinto (copas de árboles oscuras), que también empalme.
-- **Salida**: `salida`, un claro con luz o un arco de ramas, que abre hacia arriba. **Entrada**: `entrada`, un caminito.
-- **Arbusto**: `arbusto`, redondo; dos o tres variantes si se puede (`arbusto_2`…). Escondido (con los ojitos) y sacudiéndose se hacen en código.
-- **Hormiga**: `hormiga`, desde arriba **mirando para arriba** (se gira en código para las 4 direcciones); 2 o 3 cuadros de las patitas caminando (`hormiga_1`, `hormiga_2`…).
-- **Tomás**: cuando esté diseñado. Desde arriba (o tres cuartos), de frente, de espaldas y de costado, con 2 a 4 cuadros caminando cada uno. Hasta entonces, el provisorio en código.
-- Los globitos de "!" y "?", las estrellitas y la vista en el piso siguen en código.
+## Dibujos (originales en `temp/laberinto/`; el pedido, `temp/laberinto/dibujos.md`)
+Piso (`fondo_tierra`), pared (`tronco_costado`), poste (`tronco_arriba`), arbusto, hormiga (`hormiga_mueve.gif`), Tomás (`tomas_camina.gif` y `tomas_frente.jpeg`) y las portadas (`portada_vertical`, `portada_horizontal`). Al sumar uno, agregarlo a `scripts/sprites-laberinto.mjs` y a `DIBUJOS` de `dibujo.js`.
+- Opcionales que faltan: Tomás de espaldas y caminando de frente, `salida` (un claro con luz o un arco de ramas), `entrada` (un caminito) y `bosque` (lo de afuera, que empalme). Sin ellos siguen en código.
 
 ## Fases
 1. Modelo y tests. **Hecha.**
 2. Jugable con formas: los dos modos, deslizar y teclado, vista en el piso, "!" y "?", cámara y vista previa, HUD. **Hecha.**
 3. Laberinto del día completo: menú con fecha y estado, intentos con ranking, compartir. **Hecha** (el ranking en sí, en la 4: `juego.conRanking` dice si la partida va).
 4. Rankings: el Worker con orden por juego y ranking diario. **Hecha.**
-5. Arte y sonido (dibujos en `temp/laberinto/`). Hecho: los pasos de Tomás (tono) y la música. Faltan los dibujos de arriba.
+5. Arte y sonido (dibujos en `temp/laberinto/`). **Hecha**: los pasos de Tomás (tono), la música, los dibujos y las portadas.
 6. Integración: catálogo, imagen para compartir, PWA. **Hecha** (el sitemap, al publicarlo).
 
 ## Para publicarlo
-Cuando estén los dibujos: sacar `estado` de `src/data/juegos.json`, el `noindex` de `index.html`, sumarlo a `customPages` del sitemap (`astro.config.mjs`) y rehacer portada, imagen para compartir e íconos sin la marca "En desarrollo" (con el dibujo de Tomás).
+Sacar `estado` de `src/data/juegos.json`, el `noindex` de `index.html`, sumarlo a `customPages` del sitemap (`astro.config.mjs`) y rehacer la portada del catálogo y la imagen para compartir sin la marca "En desarrollo" (`enDesarrollo` en `scripts/imagenes-og.mjs`).

@@ -1,4 +1,4 @@
-// Los dos rankings de El laberinto de las hormigas, con el formulario y la tabla comunes (../comun/ranking.js):
+// Los dos rankings de Tomás y el Laberinto del Bosque, con el formulario y la tabla comunes (../comun/ranking.js):
 // el infinito (más laberintos; desempata el que tardó menos) y el del día (menos tiempo, solo el de hoy).
 import { crearRanking } from '../comun/ranking.js';
 import { crearAlmacen } from '../comun/guardado.js';

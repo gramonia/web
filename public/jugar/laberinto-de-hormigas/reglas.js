@@ -1,4 +1,4 @@
-// Modelo de El laberinto de las hormigas: Tomás cruza laberintos sin que lo vean las hormigas que patrullan. Sin
+// Modelo de Tomás y el Laberinto del Bosque: Tomás cruza laberintos sin que lo vean las hormigas que patrullan. Sin
 // DOM: lo usan el juego, los tests y (con el ranking) el Worker. Avanza de a un paso fijo (`avanzar(e)`) y solo
 // recibe `controlar(e, orden)`: con la misma semilla y las mismas órdenes en los mismos pasos sale siempre lo mismo.
 //

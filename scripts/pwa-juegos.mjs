@@ -34,7 +34,7 @@ export const JUEGOS = [
 		],
 	},
 	{
-		nombre: 'El laberinto de las hormigas',
+		nombre: 'Tomás y el Laberinto del Bosque',
 		carpeta: 'jugar/laberinto-de-hormigas',
 		deAfuera: [COMUN, ...FUENTES, 'favicon.svg'],
 	},

@@ -1,4 +1,4 @@
-// El laberinto de las hormigas: une el modelo (reglas.js), el dibujo (dibujo.js) y la base común (../comun/).
+// Tomás y el Laberinto del Bosque: une el modelo (reglas.js), el dibujo (dibujo.js) y la base común (../comun/).
 import { PASO, PANTALLA, ATRAPADAS } from './config.js';
 import { nuevoEstado, avanzar, controlar, fechaArgentina, irAlLaberinto } from './reglas.js';
 import { INTENTOS_DEL_DIA, delDia, empezarIntento, anotarJugada, mejorDelDia, tiempo, fechaCorta, textoParaCompartir } from './dia.js';
@@ -216,7 +216,7 @@ function terminar() {
 	const nuevoRecord = almacen.guardarRecord(p.pasados);
 	llenarFin($('p-fin'), { puntos: p.pasados, record: almacen.leerRecord(), nuevoRecord });
 	$('fin-laberintos').textContent = p.pasados === 1 ? 'laberinto' : 'laberintos';
-	if (p.pasados > 0) ofrecerCompartir($('fin-compartir'), { texto: `🐜 El laberinto de las hormigas: pasé ${p.pasados} ${p.pasados === 1 ? 'laberinto' : 'laberintos'}. ¿Llegás más lejos?` });
+	if (p.pasados > 0) ofrecerCompartir($('fin-compartir'), { texto: `🐜 Tomás y el Laberinto del Bosque: pasé ${p.pasados} ${p.pasados === 1 ? 'laberinto' : 'laberintos'}. ¿Llegás más lejos?` });
 	else $('fin-compartir').hidden = true;
 	rankingInfinito.ofrecerGuardado($('fin-ranking'), { registro: juego.registro, puntaje: p.pasados, alVerRanking: (posicion) => abrirRanking('infinito', posicion) });
 	rankingInfinito.prepararPartida();

@@ -26,7 +26,7 @@ temp/                maestros de dibujos y sonidos: ignorado por git, nunca se s
 
 ## Reglas que no se rompen
 - **URLs publicadas**: no mover ni borrar. `/jugar/caperucita/` y `/jugar/keimy/` son el scope de PWAs instaladas; los juegos van en `public/jugar/<slug>/`, sin subcarpetas: la categoría vive en el catálogo, no en la ruta. Ídem URLs de privacidad ([docs/privacidad-apps.md](docs/privacidad-apps.md)).
-- **Modelos con ranking** (Caperucita, Subir al Árbol, Los quesos de Kiribiki y El laberinto de las hormigas): reglas, mundo o árbol, física, azar y verificación no cambian de comportamiento; el Worker verifica las partidas del ranking. Skill `ranking`.
+- **Modelos con ranking** (Caperucita, Subir al Árbol, Los quesos de Kiribiki y Tomás y el Laberinto del Bosque): reglas, mundo o árbol, física, azar y verificación no cambian de comportamiento; el Worker verifica las partidas del ranking. Skill `ranking`.
 - **Guardado de Keimy** (`gramonia_keimy`): formato con `VERSION` y `migrar()`; la partida v1 del test se sigue abriendo. Ver `public/jugar/keimy/CLAUDE.md`.
 - **Privacidad del ranking**: chicos, sin login ni datos personales; solo juego, apodo, puntaje, nivel y fecha; sin IP; Turnstile recién al tocar "Enviar". Skill `ranking`.
 - **Catálogo**: cada campo de `juegos.json` documentado y validado (`scripts/validar-catalogo.mjs` rechaza lo desconocido). Skill `catalogo-y-mapa`.

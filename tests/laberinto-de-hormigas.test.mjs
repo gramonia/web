@@ -1,4 +1,4 @@
-// Tests del modelo de El laberinto de las hormigas (public/jugar/laberinto-de-hormigas/: laberinto.js y reglas.js).
+// Tests del modelo de Tomás y el Laberinto del Bosque (public/jugar/laberinto-de-hormigas/: laberinto.js y reglas.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nuevoEstado, avanzar, controlar, posicion, escondido, segundos, fechaArgentina, semillaDelDia } from '../public/jugar/laberinto-de-hormigas/reglas.js';

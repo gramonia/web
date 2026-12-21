@@ -46,5 +46,5 @@ export function atrapadoTexto(atrapadas) {
 
 /** El texto para compartir (sin el link): sin datos de quien juega, solo la fecha, el tiempo y las atrapadas. */
 export function textoParaCompartir({ fecha, pasos, atrapadas }) {
-	return [`🐜 Laberinto de las hormigas · ${fechaCorta(fecha)}`, `⏱️ ${tiempo(pasos)} · ${atrapadoTexto(atrapadas)}`, '¿Lo podés pasar más rápido?'].join('\n');
+	return [`🐜 Tomás y el Laberinto del Bosque · ${fechaCorta(fecha)}`, `⏱️ ${tiempo(pasos)} · ${atrapadoTexto(atrapadas)}`, '¿Lo podés pasar más rápido?'].join('\n');
 }

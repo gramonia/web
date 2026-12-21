@@ -1,4 +1,4 @@
-// Todo lo ajustable de El laberinto de las hormigas. El modelo trabaja en casillas y en pasos fijos de física
+// Todo lo ajustable de Tomás y el Laberinto del Bosque. El modelo trabaja en casillas y en pasos fijos de física
 // (PASOS_POR_SEGUNDO por segundo): los tiempos y las velocidades van en pasos, enteros, así la partida se repite
 // igual en el juego, en los tests y en el Worker.
 export const PASOS_POR_SEGUNDO = 120;
