@@ -29,12 +29,14 @@ const sonidos = {
 	salida: () => melodia([523, 659, 784, 1046], 0.08, 'triangle', 0.2),
 	fin: () => melodia([523, 440, 349, 262], 0.16, 'triangle', 0.2),
 	frena: () => tono(330, 300, 0.04, 'sine', 0.05),
+	// Un paso por casilla, bajito y alternando, como pisando hojas
+	paso: (n) => tono(n % 2 ? 190 : 160, n % 2 ? 150 : 125, 0.035, 'triangle', 0.04),
 };
 
 // `conRanking`: la partida del día gasta uno de los intentos del día (va al ranking); `ultima`: la última jugada del
 // día terminada, para compartirla; `registro`: lo que se manda al ranking ({ partida, nivelInicial, eventos }, ver
 // verificar-partida.js); `verRanking`: qué ranking muestra la tabla ('infinito' o 'dia') y `volverA`, a qué pantalla
-const juego = { estado: 'inicio', modo: 'infinito', partida: null, reloj: 0, previa: 0, terminaEn: 0, camara: null, aviso: null, marcador: '', conRanking: false, ultima: null, registro: null, verRanking: 'infinito', volverA: null };
+const juego = { estado: 'inicio', modo: 'infinito', partida: null, reloj: 0, previa: 0, terminaEn: 0, camara: null, aviso: null, marcador: '', conRanking: false, ultima: null, registro: null, verRanking: 'infinito', volverA: null, pisadas: 0 };
 
 const hoy = () => fechaArgentina(Date.now());
 const diaGuardado = (fecha = hoy()) => delDia(almacen.leer().dia, fecha);
@@ -243,6 +245,7 @@ function paso(dt) {
 	const pasa = avanzar(p);
 	if (pasa.llega >= 0) juego.registro.eventos.push(['c', p.pasos, pasa.llega]);
 	if (pasa.atrapado) juego.registro.eventos.push(['a', p.pasos]);
+	if (pasa.llega >= 0 && !pasa.salida) sonidos.paso(juego.pisadas++);
 	if (pasa.visto.length) sonidos.visto();
 	if (pasa.pierde.length) sonidos.pierde();
 	if (pasa.atrapado) {
