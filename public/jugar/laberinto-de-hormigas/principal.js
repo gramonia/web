@@ -9,7 +9,7 @@ import { crearBucle, alOcultar } from '../comun/bucle.js';
 import { mostrar, llenarFin, pantallaVisible } from '../comun/pantallas.js';
 import { crearAlmacen } from '../comun/guardado.js';
 import { semillaNueva } from '../comun/azar.js';
-import { configurarSonido, activarAudio, alternarSilencio, estaSilenciado, tono, melodia } from '../comun/sonido.js';
+import { configurarSonido, activarAudio, alternarSilencio, estaSilenciado, tono, melodia, tocarMusica, pausarMusica, seguirMusica, pararMusica } from '../comun/sonido.js';
 
 const PARAMETROS = new URLSearchParams(location.search);
 const DEBUG = PARAMETROS.get('debug') === '1';
@@ -21,6 +21,8 @@ const { vista, preparar } = crearVista(lienzo, PANTALLA);
 const almacen = crearAlmacen('gramonia-laberinto-de-hormigas');
 const silencio = Boolean(almacen.leer().silencio);
 configurarSonido({ preferencias: { efectos: !silencio, musica: !silencio }, volumen: 0.5, alCambiar: ({ efectos }) => almacen.escribir({ silencio: !efectos }) });
+
+const MUSICA = { archivo: 'musica/bosque.mp3', volumen: 0.42 };
 
 const sonidos = {
 	visto: () => melodia([880, 1175], 0.07, 'square', 0.08),
@@ -81,6 +83,7 @@ function estadoDelDia(dia) {
 }
 
 function salirDeLaPartida() {
+	pararMusica();
 	juego.partida = null;
 	$('hud').hidden = true;
 	$('aviso').hidden = true;
@@ -155,6 +158,8 @@ async function pedirPartida(modo) {
 async function empezar(modo) {
 	if (!['inicio', 'dia', 'fin'].includes(juego.estado)) return;
 	activarAudio();
+	// Antes de esperar al servidor: en el toque mismo, para que el navegador la deje sonar
+	tocarMusica(MUSICA.archivo, MUSICA.volumen);
 	juego.estado = 'abriendo';
 	const servidor = await pedirPartida(modo);
 	// Mientras esperaba, fue a otra pantalla
@@ -186,6 +191,7 @@ async function empezar(modo) {
 function pausar() {
 	if (juego.estado !== 'jugando') return;
 	juego.estado = 'pausa';
+	pausarMusica();
 	mostrar('p-pausa');
 	$('b-seguir').focus();
 }
@@ -193,6 +199,7 @@ function pausar() {
 function seguir() {
 	if (juego.estado !== 'pausa') return;
 	juego.estado = 'jugando';
+	seguirMusica();
 	teclas.length = 0;
 	toque = null;
 	mostrar(null);
@@ -202,6 +209,7 @@ function seguir() {
 function terminar() {
 	const p = juego.partida;
 	juego.estado = 'fin';
+	pararMusica();
 	$('hud').hidden = true;
 	$('aviso').hidden = true;
 	if (p.modo === 'dia') {

@@ -50,6 +50,10 @@ La tabla, la semilla, que el laberinto tenga vueltas y se llegue a todos lados, 
 - `dia.js`: intentos y tiempos del día, y el texto para compartir. `ranking.js`: los dos rankings. `verificar-partida.js`: la verificación (la corre el Worker). `dibujo.js`: todo el dibujo y la cámara. `principal.js`: bucle, controles, HUD, pantallas y sonidos (tonos) sobre `../comun/`.
 - `index.html`: HUD y pantallas (`p-inicio` con los dos modos, `p-dia`, `p-pausa`, `p-fin` del infinito, `p-fin-dia`, `p-ranking` con los dos tops). `estilos.css`: importa `../comun/juego.css`.
 
+## Sonido
+- Música: `musica/bosque.mp3` ("Path Through the Ferns", convertida con `scripts/musica.mjs`: mono 64 kbps, 1,3 MB), en `MUSICA` de `principal.js`. Suena desde "Jugar" hasta el final; se pausa con la pausa.
+- Efectos en tonos (`sonidos` de `principal.js`): pasos, "!", "?", atrapada, salida, fin y frenar.
+
 ## Dibujos que faltan (fase 5, en `temp/laberinto/`)
 Acuarela con contorno marrón, sobre **fondo blanco liso** (el script de sprites lo saca), vistos **desde arriba** (el laberinto es una planta). Un archivo por cosa; tamaño libre, mejor grande. Las casillas se ven de 24 a 64 px, así que los dibujos tienen que leerse chiquitos: formas claras y poco detalle.
 - **Paredes**: el seto de troncos y hojas en tres piezas que se repiten: `pared_horizontal` (un tramo que empalma con otro igual a los costados), `pared_vertical` (ídem arriba y abajo) y `poste` (un tocón o tronquito, va en cada esquina y cruce y tapa las uniones).
@@ -66,7 +70,7 @@ Acuarela con contorno marrón, sobre **fondo blanco liso** (el script de sprites
 2. Jugable con formas: los dos modos, deslizar y teclado, vista en el piso, "!" y "?", cámara y vista previa, HUD. **Hecha.**
 3. Laberinto del día completo: menú con fecha y estado, intentos con ranking, compartir. **Hecha** (el ranking en sí, en la 4: `juego.conRanking` dice si la partida va).
 4. Rankings: el Worker con orden por juego y ranking diario. **Hecha.**
-5. Arte y sonido (dibujos en `temp/laberinto/`). Hecho: los pasos de Tomás (tono). Faltan los dibujos de arriba y la música.
+5. Arte y sonido (dibujos en `temp/laberinto/`). Hecho: los pasos de Tomás (tono) y la música. Faltan los dibujos de arriba.
 6. Integración: catálogo, sitemap, imagen para compartir, PWA.
 
 ## Para publicarlo
