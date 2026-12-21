@@ -369,6 +369,8 @@ export function dibujar(ctx, vista, preparar, s, e, { verCajas = false, escena =
 	estrellas(ctx, { ancho: ancho + lado * 2, alto: MUNDO.alto }, camara, mo, t);
 	nubes(ctx, { ancho: ancho + lado * 2, alto: MUNDO.alto }, camara, mo, t, false);
 	ctx.restore();
+	// Las estrellas fugaces cruzan el cielo, lejos: detrás del tronco
+	if (e && !despierta) for (const f of e.estrellas) if (f.vuela !== undefined) estrellaFugaz(ctx, s, f, aPantalla, t);
 	tronco(ctx, s, aPantalla, camara);
 	copa(ctx, s, aPantalla);
 	nubes(ctx, { ancho, alto: MUNDO.alto }, camara, mo, t, true);
@@ -381,7 +383,6 @@ export function dibujar(ctx, vista, preparar, s, e, { verCajas = false, escena =
 			else ramaDibujada(ctx, s, r, aPantalla, t);
 		}
 		for (const p of e.plumasEnElAire) if (p.cayendo) plumaQueCae(ctx, s, p, aPantalla, t);
-		for (const f of e.estrellas) if (f.vuela !== undefined) estrellaFugaz(ctx, s, f, aPantalla, t);
 		if (e.casco && !e.casco.puesto) casco(ctx, s, e.casco, aPantalla, t);
 	}
 	if (escena) pose(ctx, s, escena.pose, escena.x, aPantalla(0) + 6);
