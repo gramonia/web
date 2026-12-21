@@ -7,6 +7,12 @@
 - **Infinito**: un laberinto tras otro, cada vez más difícil (`DIFICULTAD`). Cada atrapada lo devuelve al inicio del laberinto en el que está; a la tercera (`ATRAPADAS`), fin. Se compite por laberintos pasados (`e.pasados`; desempate, tiempo).
 - **Del día**: un solo laberinto, el del nivel `NIVEL_DEL_DIA`, igual para todos ese día: la semilla sale de la fecha de Argentina (`fechaArgentina(ms)`, `semillaDelDia(fecha)`). Sin límite de atrapadas; se compite por tiempo (`segundos(e)`, cuenta también lo que dura cada atrapada).
 
+## El laberinto del día (`dia.js`, sin DOM)
+- Se abre desde el menú o directo con `?modo=dia` (el link que se comparte): pantalla `p-dia` con la fecha, cómo te fue hoy y "Jugar".
+- **Dos intentos por día para el ranking** (`INTENTOS_DEL_DIA`): el intento se gasta **al empezar** (si se abandona, se pierde: la pausa lo avisa), así no se puede empezar de nuevo hasta tener una buena salida. Después se puede volver a jugar, sin ranking. Se guarda en `gramonia-laberinto-de-hormigas` → `dia`: `{ fecha, intentos, jugadas: [{ pasos, atrapadas, conRanking }] }`; de otro día, vacío. La partida va a la fecha en que empezó.
+- **Compartir** (en `p-dia` si ya jugaste y al terminar): `textoParaCompartir` con la fecha, el tiempo, las atrapadas y el link canónico con `?modo=dia`, sin datos de quien juega. `navigator.share` si hay; si no, al portapapeles con "¡Copiado!".
+- Tests: `tests/laberinto-de-hormigas-dia.test.mjs`.
+
 ## Modelo (`laberinto.js` y `reglas.js`, sin DOM)
 - Todo en **pasos fijos** (`avanzar(e)` avanza uno; 120 por segundo) y **enteros**: posiciones en unidades (`CASILLA` = 240 por casilla) y velocidades en unidades por paso. Solo entra `controlar(e, orden)`, con una dirección o `'parar'`: es lo que va a anotar el ranking.
 - **El laberinto** (`armarLaberinto(semilla, nivel)`): grilla de casillas con las paredes como bits (y = 0 arriba). Primero uno perfecto y después se abre `lazos` de las paredes que quedan, para que haya vueltas y siempre se pueda rodear a una hormiga. Entrada en la fila de abajo, salida en la de arriba, lejos de costado. En el infinito, cada laberinto tiene su semilla (`semillaDeNivel`).
@@ -34,13 +40,13 @@ La tabla, la semilla, que el laberinto tenga vueltas y se llegue a todos lados, 
 
 ## Archivos
 - `config.js`: todo lo ajustable (`DIFICULTAD`, `TOMAS`, `HORMIGAS`, `ATRAPADA`, `SEGURO`, `NIVEL_DEL_DIA`, `PANTALLA`). `laberinto.js`: el laberinto de un nivel. `reglas.js`: la partida.
-- `dibujo.js`: todo el dibujo y la cámara. `principal.js`: bucle, controles, HUD, pantallas y sonidos (tonos) sobre `../comun/`.
-- `index.html`: HUD y pantallas (`p-inicio` con los dos modos, `p-pausa`, `p-fin` del infinito, `p-fin-dia`). `estilos.css`: importa `../comun/juego.css`.
+- `dia.js`: intentos y tiempos del día, y el texto para compartir. `dibujo.js`: todo el dibujo y la cámara. `principal.js`: bucle, controles, HUD, pantallas y sonidos (tonos) sobre `../comun/`.
+- `index.html`: HUD y pantallas (`p-inicio` con los dos modos, `p-dia`, `p-pausa`, `p-fin` del infinito, `p-fin-dia`). `estilos.css`: importa `../comun/juego.css`.
 
 ## Fases
 1. Modelo y tests. **Hecha.**
 2. Jugable con formas: los dos modos, deslizar y teclado, vista en el piso, "!" y "?", cámara y vista previa, HUD. **Hecha.**
-3. Laberinto del día completo: menú con fecha y estado, intentos con ranking, compartir.
+3. Laberinto del día completo: menú con fecha y estado, intentos con ranking, compartir. **Hecha** (el ranking en sí, en la 4: `juego.conRanking` dice si la partida va).
 4. Rankings: el Worker con orden por juego y ranking diario.
 5. Arte y sonido (dibujos en `temp/laberinto/`).
 6. Integración: catálogo, sitemap, imagen para compartir, PWA.

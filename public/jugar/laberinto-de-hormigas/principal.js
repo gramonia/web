@@ -1,6 +1,7 @@
 // El laberinto de las hormigas: une el modelo (reglas.js), el dibujo (dibujo.js) y la base común (../comun/).
 import { PASO, PANTALLA, ATRAPADAS } from './config.js';
-import { nuevoEstado, avanzar, controlar, segundos, fechaArgentina, irAlLaberinto } from './reglas.js';
+import { nuevoEstado, avanzar, controlar, fechaArgentina, irAlLaberinto } from './reglas.js';
+import { INTENTOS_DEL_DIA, delDia, empezarIntento, anotarJugada, mejorDelDia, tiempo, fechaCorta, textoParaCompartir } from './dia.js';
 import { dibujar, camaraPara } from './dibujo.js';
 import { crearVista } from '../comun/lienzo.js';
 import { crearBucle, alOcultar } from '../comun/bucle.js';
@@ -9,7 +10,8 @@ import { crearAlmacen } from '../comun/guardado.js';
 import { semillaNueva } from '../comun/azar.js';
 import { configurarSonido, activarAudio, alternarSilencio, estaSilenciado, tono, melodia } from '../comun/sonido.js';
 
-const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
+const PARAMETROS = new URLSearchParams(location.search);
+const DEBUG = PARAMETROS.get('debug') === '1';
 const $ = (id) => document.getElementById(id);
 const lienzo = $('lienzo');
 const ctx = lienzo.getContext('2d', { alpha: false });
@@ -28,12 +30,14 @@ const sonidos = {
 	frena: () => tono(330, 300, 0.04, 'sine', 0.05),
 };
 
-const juego = { estado: 'inicio', modo: 'infinito', partida: null, reloj: 0, previa: 0, terminaEn: 0, camara: null, aviso: null, marcador: '' };
+// `conRanking`: la partida del día gasta uno de los intentos del día (va al ranking); `ultima`: la última jugada del
+// día terminada, para compartirla
+const juego = { estado: 'inicio', modo: 'infinito', partida: null, reloj: 0, previa: 0, terminaEn: 0, camara: null, aviso: null, marcador: '', conRanking: false, ultima: null };
 
-const dosCifras = (n) => String(n).padStart(2, '0');
-const tiempo = (s) => `${Math.floor(s / 60)}:${dosCifras(Math.floor(s % 60))}`;
-const fechaCorta = (fecha) => `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
 const hoy = () => fechaArgentina(Date.now());
+const diaGuardado = (fecha = hoy()) => delDia(almacen.leer().dia, fecha);
+// El link que se comparte: el de siempre del juego (no el de la página abierta), directo al laberinto del día
+const LINK_DEL_DIA = `${document.querySelector('link[rel="canonical"]').href}?modo=dia`;
 const enJuego = () => juego.estado === 'jugando' && juego.previa <= 0 && juego.terminaEn <= 0;
 
 // La orden de quien juega (deslizar, tocar o teclas): solo con la partida en marcha
@@ -45,7 +49,7 @@ function ordenar(orden) {
 function actualizarHud() {
 	const p = juego.partida;
 	if (!p) return;
-	const marcador = p.modo === 'dia' ? tiempo(segundos(p)) : `Laberinto ${p.nivel + 1}`;
+	const marcador = p.modo === 'dia' ? tiempo(p.pasos) : `Laberinto ${p.nivel + 1}`;
 	if (marcador !== juego.marcador) {
 		juego.marcador = marcador;
 		$('marcador').textContent = marcador;
@@ -64,14 +68,63 @@ function avisar(texto, segundosVisible = 1.5) {
 	juego.aviso = setTimeout(() => ($('aviso').hidden = true), segundosVisible * 1000);
 }
 
-function irAlMenu() {
-	juego.estado = 'inicio';
+// Cómo va el día: "2 intentos para el ranking", "Hoy: 1:42 · te queda 1 intento"…
+function estadoDelDia(dia) {
+	const mejor = mejorDelDia(dia);
+	const quedan = INTENTOS_DEL_DIA - dia.intentos;
+	const intentos = quedan > 0 ? `${quedan === INTENTOS_DEL_DIA ? '' : 'te '}${quedan === 1 ? 'queda 1 intento' : `${quedan} intentos`} para el ranking` : 'ya usaste tus intentos para el ranking';
+	return mejor ? `Hoy: ${tiempo(mejor.pasos)} · ${intentos}` : intentos[0].toUpperCase() + intentos.slice(1);
+}
+
+function salirDeLaPartida() {
 	juego.partida = null;
-	$('record-inicio').textContent = almacen.leerRecord();
-	$('b-dia').textContent = `📅 Laberinto del día · ${fechaCorta(hoy())}`;
 	$('hud').hidden = true;
 	$('aviso').hidden = true;
+}
+
+function irAlMenu() {
+	juego.estado = 'inicio';
+	salirDeLaPartida();
+	$('record-inicio').textContent = almacen.leerRecord();
+	$('b-dia').textContent = `📅 Laberinto del día · ${fechaCorta(hoy())}`;
+	const mejor = mejorDelDia(diaGuardado());
+	$('menu-dia').hidden = !mejor;
+	if (mejor) $('menu-dia').textContent = `Laberinto del día: hoy lo hiciste en ${tiempo(mejor.pasos)}`;
 	mostrar('p-inicio');
+}
+
+// La pantalla del laberinto del día: la fecha, cómo te fue hoy y Jugar (o volver a jugar, sin ranking)
+function abrirDia() {
+	juego.estado = 'dia';
+	salirDeLaPartida();
+	const dia = diaGuardado();
+	const mejor = mejorDelDia(dia);
+	$('dia-fecha').textContent = fechaCorta(dia.fecha);
+	$('dia-estado').textContent = estadoDelDia(dia);
+	$('b-dia-jugar').textContent = dia.intentos >= INTENTOS_DEL_DIA ? '▶ Volver a jugar (sin ranking)' : dia.intentos ? '▶ Segundo intento' : '▶ Jugar';
+	$('b-dia-compartir').hidden = !mejor;
+	juego.ultima = mejor && { fecha: dia.fecha, ...mejor };
+	mostrar('p-dia');
+	$('b-dia-jugar').focus();
+}
+
+async function compartir() {
+	if (!juego.ultima) return;
+	const texto = textoParaCompartir({ ...juego.ultima, url: LINK_DEL_DIA });
+	if (navigator.share) {
+		try {
+			await navigator.share({ text: texto });
+			return;
+		} catch (error) {
+			if (error.name === 'AbortError') return;
+		}
+	}
+	try {
+		await navigator.clipboard.writeText(texto);
+		avisar('¡Copiado!');
+	} catch {
+		avisar('No se pudo copiar');
+	}
 }
 
 // Al empezar cada laberinto, se lo ve entero un momento para ubicarse
@@ -85,7 +138,15 @@ function verLaberinto() {
 function empezar(modo) {
 	activarAudio();
 	juego.modo = modo;
-	juego.partida = modo === 'dia' ? nuevoEstado({ modo, fecha: hoy() }) : nuevoEstado({ modo, semilla: semillaNueva() });
+	juego.conRanking = false;
+	if (modo === 'dia') {
+		const fecha = hoy();
+		const intento = empezarIntento(almacen.leer().dia, fecha);
+		almacen.escribir({ dia: intento.dia });
+		juego.conRanking = intento.conRanking;
+		juego.partida = nuevoEstado({ modo, fecha });
+	} else juego.partida = nuevoEstado({ modo, semilla: semillaNueva() });
+	$('pausa-aviso').hidden = !juego.conRanking;
 	juego.estado = 'jugando';
 	juego.terminaEn = 0;
 	juego.marcador = '';
@@ -120,8 +181,16 @@ function terminar() {
 	$('hud').hidden = true;
 	$('aviso').hidden = true;
 	if (p.modo === 'dia') {
-		$('dia-tiempo').textContent = tiempo(segundos(p));
+		const jugada = { pasos: p.pasos, atrapadas: p.atrapadas, conRanking: juego.conRanking };
+		const antes = mejorDelDia(diaGuardado(p.fecha));
+		const dia = anotarJugada(almacen.leer().dia, p.fecha, jugada);
+		almacen.escribir({ dia });
+		juego.ultima = { fecha: p.fecha, ...jugada };
+		$('dia-tiempo').textContent = tiempo(p.pasos);
 		$('dia-atrapadas').textContent = p.atrapadas === 0 ? '¡Sin que te atrapen!' : `Te atraparon ${p.atrapadas} ${p.atrapadas === 1 ? 'vez' : 'veces'}`;
+		const mejora = !antes ? '' : p.pasos < antes.pasos ? ' · ¡tu mejor tiempo de hoy!' : ` · tu mejor de hoy: ${tiempo(antes.pasos)}`;
+		$('dia-intento').textContent = (juego.conRanking ? `Intento ${dia.intentos} de ${INTENTOS_DEL_DIA} para el ranking` : 'Práctica, sin ranking') + mejora;
+		$('b-dia-otra-vez').textContent = dia.intentos >= INTENTOS_DEL_DIA ? 'Volver a jugar (sin ranking)' : 'Segundo intento';
 		mostrar('p-fin-dia');
 		return;
 	}
@@ -218,9 +287,9 @@ addEventListener('keydown', (e) => {
 		if (e.repeat || teclas.includes(dir)) return;
 		teclas.push(dir);
 		ordenar(dir);
-	} else if (e.code === 'Space' && juego.estado === 'inicio' && !e.repeat) {
+	} else if (e.code === 'Space' && ['inicio', 'dia'].includes(juego.estado) && !e.repeat) {
 		e.preventDefault();
-		empezar('infinito');
+		empezar(juego.estado === 'dia' ? 'dia' : 'infinito');
 	} else if (e.code === 'KeyP' || e.code === 'Escape') juego.estado === 'pausa' ? seguir() : pausar();
 	else if (e.code === 'KeyM') {
 		alternarSilencio();
@@ -240,7 +309,11 @@ addEventListener('keyup', (e) => {
 addEventListener('blur', () => (teclas.length = 0));
 
 $('b-infinito').addEventListener('click', () => empezar('infinito'));
-$('b-dia').addEventListener('click', () => empezar('dia'));
+$('b-dia').addEventListener('click', abrirDia);
+$('b-dia-jugar').addEventListener('click', () => empezar('dia'));
+$('b-menu-desde-dia').addEventListener('click', irAlMenu);
+$('b-dia-compartir').addEventListener('click', compartir);
+$('b-fin-compartir').addEventListener('click', compartir);
 $('b-otra-vez').addEventListener('click', () => empezar('infinito'));
 $('b-dia-otra-vez').addEventListener('click', () => empezar('dia'));
 for (const id of ['b-menu-pausa', 'b-menu-fin', 'b-menu-dia']) $(id).addEventListener('click', irAlMenu);
@@ -254,5 +327,7 @@ $('b-sonido').addEventListener('click', () => {
 alOcultar(pausar);
 
 if (DEBUG) window.juego = juego;
-irAlMenu();
+// ?modo=dia (el link que se comparte) abre directo el laberinto del día
+if (PARAMETROS.get('modo') === 'dia') abrirDia();
+else irAlMenu();
 bucle.arrancar();

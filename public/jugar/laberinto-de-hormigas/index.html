@@ -52,6 +52,7 @@
 				<p class="ayuda tactil">Deslizá el dedo para caminar y tocá para frenar.</p>
 				<p class="ayuda teclado">En la compu: flechas o WASD para caminar (soltá para frenar), Espacio para empezar, P para pausa, M para el sonido.</p>
 				<p class="ayuda">Récord: <span id="record-inicio">0</span> laberintos</p>
+				<p class="ayuda" id="menu-dia" hidden></p>
 				<div class="acciones-pantalla">
 					<button type="button" class="boton" id="b-infinito">▶ Laberinto infinito</button>
 					<button type="button" class="boton" id="b-dia">📅 Laberinto del día</button>
@@ -60,9 +61,23 @@
 			</div>
 		</section>
 
+		<section id="p-dia" class="pantalla" data-sin-salto hidden>
+			<div class="cartel">
+				<h2>Laberinto del día · <span id="dia-fecha"></span></h2>
+				<p class="bajada">Un laberinto difícil, el mismo para todos hoy. Gana quien sale más rápido: cada vez que te atrapan, volvés a empezar y el reloj sigue.</p>
+				<p class="ayuda" id="dia-estado"></p>
+				<div class="acciones-pantalla">
+					<button type="button" class="boton" id="b-dia-jugar">▶ Jugar</button>
+					<button type="button" class="boton claro" id="b-dia-compartir" hidden>📤 Compartir</button>
+					<button type="button" class="boton claro" id="b-menu-desde-dia">Menú</button>
+				</div>
+			</div>
+		</section>
+
 		<section id="p-pausa" class="pantalla" data-sin-salto hidden>
 			<div class="cartel">
 				<h2>Pausa</h2>
+				<p class="ayuda" id="pausa-aviso" hidden>Si volvés al menú, este intento para el ranking se pierde.</p>
 				<div class="acciones-pantalla">
 					<button type="button" class="boton" id="b-seguir">▶ Seguir</button>
 					<button type="button" class="boton claro" id="b-menu-pausa">Menú</button>
@@ -88,8 +103,10 @@
 				<h2>¡Saliste!</h2>
 				<p class="puntaje-final">⏱️ <strong id="dia-tiempo">0:00</strong></p>
 				<p class="ayuda" id="dia-atrapadas"></p>
+				<p class="ayuda" id="dia-intento"></p>
 				<div class="acciones-pantalla">
-					<button type="button" class="boton" id="b-dia-otra-vez">Jugar otra vez</button>
+					<button type="button" class="boton" id="b-fin-compartir">📤 Compartir</button>
+					<button type="button" class="boton claro" id="b-dia-otra-vez">Jugar otra vez</button>
 					<button type="button" class="boton claro" id="b-menu-dia">Menú</button>
 				</div>
 			</div>

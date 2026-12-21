@@ -13,3 +13,6 @@
 
 /* Los avisos, a media altura: arriba está la salida y abajo la entrada */
 .anuncio { top: 42%; }
+
+/* "¡Copiado!" también se ve sobre los carteles */
+#aviso { z-index: 10; }
