@@ -1,10 +1,9 @@
 // El laberinto de las hormigas: une el modelo (reglas.js), el dibujo (dibujo.js) y la base común (../comun/).
-import { MUNDO, PASO } from './config.js';
-import { nuevoEstado, avanzar, elegirDireccion, puedePasar } from './reglas.js';
-import { dibujar, geometria, centroDe } from './dibujo.js';
+import { PASO, PANTALLA, ATRAPADAS } from './config.js';
+import { nuevoEstado, avanzar, controlar, segundos, fechaArgentina, irAlLaberinto } from './reglas.js';
+import { dibujar, camaraPara } from './dibujo.js';
 import { crearVista } from '../comun/lienzo.js';
 import { crearBucle, alOcultar } from '../comun/bucle.js';
-import { crearArrastre } from '../comun/entrada.js';
 import { mostrar, llenarFin } from '../comun/pantallas.js';
 import { crearAlmacen } from '../comun/guardado.js';
 import { semillaNueva } from '../comun/azar.js';
@@ -14,74 +13,88 @@ const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
 const $ = (id) => document.getElementById(id);
 const lienzo = $('lienzo');
 const ctx = lienzo.getContext('2d', { alpha: false });
-const { vista, preparar, aMundo } = crearVista(lienzo, { alto: MUNDO.alto, anchoMin: MUNDO.anchoMin, anchoMax: MUNDO.anchoMax });
-const dedo = crearArrastre(lienzo, aMundo, { alApoyar() {}, alMover() {}, alSoltar() {} });
+const { vista, preparar } = crearVista(lienzo, PANTALLA);
 
 const almacen = crearAlmacen('gramonia-laberinto-de-hormigas');
 const silencio = Boolean(almacen.leer().silencio);
 configurarSonido({ preferencias: { efectos: !silencio, musica: !silencio }, volumen: 0.5, alCambiar: ({ efectos }) => almacen.escribir({ silencio: !efectos }) });
 
 const sonidos = {
-	paso: () => tono(520, 480, 0.03, 'sine', 0.03),
-	golpe: () => tono(220, 90, 0.3, 'sawtooth', 0.15),
+	visto: () => melodia([880, 1175], 0.07, 'square', 0.08),
+	pierde: () => melodia([660, 523], 0.09, 'sine', 0.12),
+	atrapado: () => melodia([523, 440, 349], 0.1, 'triangle', 0.18),
 	salida: () => melodia([523, 659, 784, 1046], 0.08, 'triangle', 0.2),
-	vida: () => melodia([523, 659, 784], 0.07, 'sine', 0.2),
 	fin: () => melodia([523, 440, 349, 262], 0.16, 'triangle', 0.2),
+	frena: () => tono(330, 300, 0.04, 'sine', 0.05),
 };
 
-const TECLAS = { ArrowUp: 'arriba', KeyW: 'arriba', ArrowDown: 'abajo', KeyS: 'abajo', ArrowLeft: 'izquierda', KeyA: 'izquierda', ArrowRight: 'derecha', KeyD: 'derecha' };
-const apretadas = []; // la última apretada manda
+const juego = { estado: 'inicio', modo: 'infinito', partida: null, reloj: 0, previa: 0, terminaEn: 0, camara: null, aviso: null, marcador: '' };
 
-const juego = { estado: 'inicio', partida: null, t: 0, aviso: null };
+const dosCifras = (n) => String(n).padStart(2, '0');
+const tiempo = (s) => `${Math.floor(s / 60)}:${dosCifras(Math.floor(s % 60))}`;
+const fechaCorta = (fecha) => `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
+const hoy = () => fechaArgentina(Date.now());
+const enJuego = () => juego.estado === 'jugando' && juego.previa <= 0 && juego.terminaEn <= 0;
 
-// Con el dedo: hacia donde está el dedo, por el eje más largo; si ahí hay pared, por el otro
-function direccionDelDedo(p) {
-	const pos = dedo.posicion();
-	if (!pos) return null;
-	const g = geometria(vista, p.lab);
-	const c = centroDe(g, p.jugador);
-	const dx = pos.x - c.x, dy = pos.y - c.y;
-	if (Math.max(Math.abs(dx), Math.abs(dy)) < g.celda * 0.5) return null;
-	const horizontal = dx > 0 ? 'derecha' : 'izquierda';
-	const vertical = dy > 0 ? 'abajo' : 'arriba';
-	const [primera, segunda] = Math.abs(dx) > Math.abs(dy) ? [horizontal, vertical] : [vertical, horizontal];
-	const { x, y } = p.jugador;
-	if (puedePasar(p.lab, x, y, primera)) return primera;
-	const chica = Math.min(Math.abs(dx), Math.abs(dy));
-	return chica > g.celda * 0.25 && puedePasar(p.lab, x, y, segunda) ? segunda : primera;
+// La orden de quien juega (deslizar, tocar o teclas): solo con la partida en marcha
+function ordenar(orden) {
+	if (!enJuego()) return;
+	controlar(juego.partida, orden);
 }
 
 function actualizarHud() {
 	const p = juego.partida;
-	$('puntos').textContent = p ? p.nivel : 1;
-	$('vidas').textContent = p ? '♥'.repeat(p.vidas.quedan) || '–' : '';
+	if (!p) return;
+	const marcador = p.modo === 'dia' ? tiempo(segundos(p)) : `Laberinto ${p.nivel + 1}`;
+	if (marcador !== juego.marcador) {
+		juego.marcador = marcador;
+		$('marcador').textContent = marcador;
+	}
+	$('marcador').setAttribute('aria-label', p.modo === 'dia' ? 'Tiempo' : 'Laberinto');
+	$('atrapadas').textContent = p.modo === 'dia' ? `🐜 ${p.atrapadas}` : '♥'.repeat(Math.max(0, ATRAPADAS - p.atrapadas)) || '–';
+	$('atrapadas').setAttribute('aria-label', p.modo === 'dia' ? 'Veces que te atraparon' : 'Intentos que quedan');
 	$('b-sonido').textContent = estaSilenciado() ? '🔇' : '🔊';
 	$('b-sonido').setAttribute('aria-label', estaSilenciado() ? 'Activar sonido' : 'Silenciar');
 }
 
-function avisar(texto) {
+function avisar(texto, segundosVisible = 1.5) {
 	clearTimeout(juego.aviso);
 	$('aviso').textContent = texto;
 	$('aviso').hidden = false;
-	juego.aviso = setTimeout(() => ($('aviso').hidden = true), 1500);
+	juego.aviso = setTimeout(() => ($('aviso').hidden = true), segundosVisible * 1000);
 }
 
-function irAlInicio() {
+function irAlMenu() {
 	juego.estado = 'inicio';
+	juego.partida = null;
 	$('record-inicio').textContent = almacen.leerRecord();
+	$('b-dia').textContent = `📅 Laberinto del día · ${fechaCorta(hoy())}`;
 	$('hud').hidden = true;
+	$('aviso').hidden = true;
 	mostrar('p-inicio');
 }
 
-function empezar() {
+// Al empezar cada laberinto, se lo ve entero un momento para ubicarse
+function verLaberinto() {
+	const p = juego.partida;
+	juego.previa = PANTALLA.previa;
+	juego.camara = camaraPara(vista, p, true);
+	avisar(p.modo === 'dia' ? `Laberinto del día · ${fechaCorta(p.fecha)}` : `Laberinto ${p.nivel + 1}`, PANTALLA.previa);
+}
+
+function empezar(modo) {
 	activarAudio();
-	juego.partida = nuevoEstado({ semilla: semillaNueva() });
+	juego.modo = modo;
+	juego.partida = modo === 'dia' ? nuevoEstado({ modo, fecha: hoy() }) : nuevoEstado({ modo, semilla: semillaNueva() });
 	juego.estado = 'jugando';
-	dedo.cancelar();
-	apretadas.length = 0;
+	juego.terminaEn = 0;
+	juego.marcador = '';
+	teclas.length = 0;
+	toque = null;
 	$('hud').hidden = false;
 	mostrar(null);
 	actualizarHud();
+	verLaberinto();
 	bucle.reiniciarReloj();
 }
 
@@ -95,72 +108,142 @@ function pausar() {
 function seguir() {
 	if (juego.estado !== 'pausa') return;
 	juego.estado = 'jugando';
-	dedo.cancelar();
-	apretadas.length = 0;
+	teclas.length = 0;
+	toque = null;
 	mostrar(null);
 	bucle.reiniciarReloj();
 }
 
 function terminar() {
+	const p = juego.partida;
 	juego.estado = 'fin';
-	const puntos = juego.partida.nivel - 1;
-	const nuevoRecord = almacen.guardarRecord(puntos);
-	llenarFin($('p-fin'), { puntos, record: almacen.leerRecord(), nuevoRecord });
-	sonidos.fin();
+	$('hud').hidden = true;
+	$('aviso').hidden = true;
+	if (p.modo === 'dia') {
+		$('dia-tiempo').textContent = tiempo(segundos(p));
+		$('dia-atrapadas').textContent = p.atrapadas === 0 ? '¡Sin que te atrapen!' : `Te atraparon ${p.atrapadas} ${p.atrapadas === 1 ? 'vez' : 'veces'}`;
+		mostrar('p-fin-dia');
+		return;
+	}
+	const nuevoRecord = almacen.guardarRecord(p.pasados);
+	llenarFin($('p-fin'), { puntos: p.pasados, record: almacen.leerRecord(), nuevoRecord });
+	$('fin-laberintos').textContent = p.pasados === 1 ? 'laberinto' : 'laberintos';
 	mostrar('p-fin');
 }
 
 function paso(dt) {
-	juego.t += dt;
+	juego.reloj += dt;
 	if (juego.estado !== 'jugando') return;
+	if (juego.previa > 0) {
+		juego.previa -= dt;
+		return;
+	}
+	if (juego.terminaEn > 0) {
+		juego.terminaEn -= dt;
+		if (juego.terminaEn <= 0) terminar();
+		return;
+	}
 	const p = juego.partida;
-	elegirDireccion(p, direccionDelDedo(p) ?? apretadas[apretadas.length - 1] ?? null);
-	const pasa = avanzar(p, dt);
-	if (pasa.paso) sonidos.paso();
-	if (pasa.golpe) {
-		sonidos.golpe();
-		avisar('¡Te vio una guardiana!');
+	const pasa = avanzar(p);
+	if (pasa.visto.length) sonidos.visto();
+	if (pasa.pierde.length) sonidos.pierde();
+	if (pasa.atrapado) {
+		sonidos.atrapado();
+		if (!pasa.fin) avisar('¡Te encontraron!', 1.6);
 	}
 	if (pasa.salida) {
 		sonidos.salida();
-		avisar(`Laberinto ${p.nivel}`);
+		if (!pasa.fin) verLaberinto();
 	}
-	if (pasa.vidaExtra) sonidos.vida();
-	if (pasa.golpe || pasa.salida) actualizarHud();
-	if (pasa.fin) terminar();
+	if (pasa.fin) {
+		if (!p.ganado) sonidos.fin();
+		juego.terminaEn = 1;
+	}
+	actualizarHud();
 }
 
 const bucle = crearBucle({
 	paso: PASO,
 	activo: () => juego.estado !== 'pausa',
 	actualizar: paso,
-	dibujar() {
-		ctx.setTransform(1, 0, 0, 1, 0, 0);
-		preparar(ctx);
-		dibujar(ctx, vista, juego.partida);
+	dibujar(dt) {
+		const p = juego.estado === 'inicio' ? null : juego.partida;
+		if (p) {
+			const meta = camaraPara(vista, p, juego.previa > 0.4);
+			juego.camara ??= meta;
+			const k = 1 - Math.exp(-Math.min(dt, 0.1) * 8);
+			for (const c of ['cx', 'cy', 'celda']) juego.camara[c] += (meta[c] - juego.camara[c]) * k;
+		}
+		dibujar(ctx, vista, preparar, p, { camara: juego.camara, t: juego.reloj });
 	},
 });
 
+// Deslizar el dedo: camina para ese lado (se puede seguir deslizando sin levantarlo). Tocar sin deslizar: frena.
+const DESLIZAR = 18; // px de pantalla
+const TOQUE = { px: 10, ms: 350 };
+let toque = null;
+lienzo.addEventListener('pointerdown', (e) => {
+	if (juego.estado !== 'jugando' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+	e.preventDefault();
+	lienzo.setPointerCapture?.(e.pointerId);
+	toque = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), deslizo: false };
+});
+lienzo.addEventListener('pointermove', (e) => {
+	if (!toque || e.pointerId !== toque.id) return;
+	const dx = e.clientX - toque.x, dy = e.clientY - toque.y;
+	if (Math.hypot(dx, dy) < DESLIZAR) return;
+	ordenar(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'derecha' : 'izquierda') : dy > 0 ? 'abajo' : 'arriba');
+	Object.assign(toque, { x: e.clientX, y: e.clientY, deslizo: true });
+});
+const soltar = (e) => {
+	if (!toque || e.pointerId !== toque.id) return;
+	const quieto = !toque.deslizo && Math.hypot(e.clientX - toque.x0, e.clientY - toque.y0) < TOQUE.px && performance.now() - toque.t0 < TOQUE.ms;
+	toque = null;
+	if (quieto && e.type === 'pointerup') {
+		ordenar('parar');
+		sonidos.frena();
+	}
+};
+lienzo.addEventListener('pointerup', soltar);
+lienzo.addEventListener('pointercancel', soltar);
+lienzo.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// Teclado: la última flecha apretada manda; al soltar todas, frena en la próxima casilla
+const TECLAS = { ArrowUp: 'arriba', KeyW: 'arriba', ArrowDown: 'abajo', KeyS: 'abajo', ArrowLeft: 'izquierda', KeyA: 'izquierda', ArrowRight: 'derecha', KeyD: 'derecha' };
+const teclas = [];
 addEventListener('keydown', (e) => {
 	const dir = TECLAS[e.code];
-	if (dir) {
+	if (dir && juego.estado === 'jugando') {
 		e.preventDefault();
-		if (!apretadas.includes(dir)) apretadas.push(dir);
-	} else if (e.code === 'Space' && juego.estado === 'inicio' && !e.repeat) empezar();
-	else if (e.code === 'KeyP' || e.code === 'Escape') juego.estado === 'pausa' ? seguir() : pausar();
+		if (e.repeat || teclas.includes(dir)) return;
+		teclas.push(dir);
+		ordenar(dir);
+	} else if (e.code === 'Space' && juego.estado === 'inicio' && !e.repeat) {
+		e.preventDefault();
+		empezar('infinito');
+	} else if (e.code === 'KeyP' || e.code === 'Escape') juego.estado === 'pausa' ? seguir() : pausar();
 	else if (e.code === 'KeyM') {
 		alternarSilencio();
+		actualizarHud();
+	} else if (DEBUG && e.code === 'KeyN' && juego.estado === 'jugando' && juego.partida.modo === 'infinito') {
+		irAlLaberinto(juego.partida, juego.partida.nivel + 1);
+		verLaberinto();
 		actualizarHud();
 	}
 });
 addEventListener('keyup', (e) => {
-	const i = apretadas.indexOf(TECLAS[e.code]);
-	if (i >= 0) apretadas.splice(i, 1);
+	const i = teclas.indexOf(TECLAS[e.code]);
+	if (i < 0) return;
+	teclas.splice(i, 1);
+	ordenar(teclas.at(-1) ?? 'parar');
 });
-addEventListener('blur', () => (apretadas.length = 0));
+addEventListener('blur', () => (teclas.length = 0));
 
-$('b-jugar').addEventListener('click', empezar);
-$('b-otra-vez').addEventListener('click', empezar);
+$('b-infinito').addEventListener('click', () => empezar('infinito'));
+$('b-dia').addEventListener('click', () => empezar('dia'));
+$('b-otra-vez').addEventListener('click', () => empezar('infinito'));
+$('b-dia-otra-vez').addEventListener('click', () => empezar('dia'));
+for (const id of ['b-menu-pausa', 'b-menu-fin', 'b-menu-dia']) $(id).addEventListener('click', irAlMenu);
 $('b-seguir').addEventListener('click', seguir);
 $('b-pausa').addEventListener('click', pausar);
 $('b-sonido').addEventListener('click', () => {
@@ -171,5 +254,5 @@ $('b-sonido').addEventListener('click', () => {
 alOcultar(pausar);
 
 if (DEBUG) window.juego = juego;
-irAlInicio();
+irAlMenu();
 bucle.arrancar();

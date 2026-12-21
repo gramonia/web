@@ -1,6 +1,6 @@
 # El laberinto de las hormigas (`/jugar/laberinto-de-hormigas/`)
 
-- **Categoría**: Laberintos · **Zona**: Bosque de las Hormigas · **Estado**: Próximamente. En construcción por fases (ver abajo): está hecho el modelo con sus tests; `principal.js` y `dibujo.js` son todavía los del esqueleto y no andan con el modelo nuevo.
+- **Categoría**: Laberintos · **Zona**: Bosque de las Hormigas · **Estado**: Próximamente. En construcción por fases (ver abajo): se juega con formas dibujadas en código, sin ranking ni dibujos todavía.
 - **Idea**: **Tomás** (el del cuento "Tomás y el Pozo Sanador") cruza los laberintos del bosque sin que lo vean las hormigas que patrullan. Las hormigas no son malas: cuidan su bosque; si lo atrapan, lo "acompañan" de vuelta al inicio.
 
 ## Modos
@@ -22,13 +22,24 @@
 ## Tests (`tests/laberinto-de-hormigas.test.mjs`)
 La tabla, la semilla, que el laberinto tenga vueltas y se llegue a todos lados, hormigas y arbustos según la tabla, la **regla de justicia** (300 laberintos de todos los niveles y un mes de laberintos del día: el camino de `caminoSigiloso`, jugado de verdad con el modelo, llega sin que lo vean), que las patrullas del modelo sean las de `enPatrulla`, los controles, ver, perseguir, perder, buscar y volver, atrapar, el arbusto, la salida, las atrapadas de cada modo y el laberinto del día. `nuevoEstado({ lab })` arranca con un laberinto hecho a mano.
 
+## Controles
+- **Celu**: deslizar el dedo para un lado (se puede seguir deslizando sin levantarlo); tocar sin deslizar frena (`'parar'`). **Compu**: flechas o WASD; la última apretada manda y al soltar todas frena. Espacio empieza el infinito, P pausa, M sonido.
+- En el menú, tocar la pantalla no arranca: solo los botones "Laberinto infinito" y "Laberinto del día" (o Espacio). Durante la vista previa y la atrapada no se toman órdenes.
+- **Con `?debug=1`**: `window.juego` y N pasa al laberinto siguiente (infinito).
+
+## Pantalla (`PANTALLA`, `dibujo.js`)
+- Mundo de 640 de alto y 360 a 760 de ancho; arriba, el HUD (`#marcador`: "Laberinto N" o el reloj del día; `#atrapadas`: ♥ por intento que queda o 🐜 con las atrapadas del día).
+- La cámara (`camaraPara`) muestra el laberinto entero si entra con casillas de al menos `celdaMin`; si no, sigue a Tomás. Al empezar cada laberinto se ve entero `previa` segundos con un cartel; principal.js suaviza la cámara.
+- Provisorio, en código: seto (paredes), piso, la salida (hueco luminoso con flechita), la entrada (piso más claro), la vista de cada hormiga sombreada en el piso (roja si persigue), arbustos (semitransparentes y con los ojitos de Tomás si está escondido; sacudiéndose si se mueve adentro), hormigas que miran para donde van, "!" y "?" en globitos, Tomás en 4 direcciones y estrellitas al atraparlo.
+
 ## Archivos
-- `config.js`: todo lo ajustable (`DIFICULTAD`, `TOMAS`, `HORMIGAS`, `ATRAPADA`, `SEGURO`, `NIVEL_DEL_DIA`). `laberinto.js`: el laberinto de un nivel. `reglas.js`: la partida.
-- `dibujo.js`, `principal.js`, `index.html`, `estilos.css`: del esqueleto, se rehacen en la fase 2.
+- `config.js`: todo lo ajustable (`DIFICULTAD`, `TOMAS`, `HORMIGAS`, `ATRAPADA`, `SEGURO`, `NIVEL_DEL_DIA`, `PANTALLA`). `laberinto.js`: el laberinto de un nivel. `reglas.js`: la partida.
+- `dibujo.js`: todo el dibujo y la cámara. `principal.js`: bucle, controles, HUD, pantallas y sonidos (tonos) sobre `../comun/`.
+- `index.html`: HUD y pantallas (`p-inicio` con los dos modos, `p-pausa`, `p-fin` del infinito, `p-fin-dia`). `estilos.css`: importa `../comun/juego.css`.
 
 ## Fases
 1. Modelo y tests. **Hecha.**
-2. Jugable con formas: los dos modos, deslizar y teclado, vista en el piso, "!" y "?", cámara y vista previa, HUD.
+2. Jugable con formas: los dos modos, deslizar y teclado, vista en el piso, "!" y "?", cámara y vista previa, HUD. **Hecha.**
 3. Laberinto del día completo: menú con fecha y estado, intentos con ranking, compartir.
 4. Rankings: el Worker con orden por juego y ranking diario.
 5. Arte y sonido (dibujos en `temp/laberinto/`).

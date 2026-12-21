@@ -1,2 +1,15 @@
 /* La base (pantallas, carteles, botones, HUD) es la común. Acá, solo lo propio de El laberinto de las hormigas. */
 @import url("../comun/juego.css");
+
+/* El reloj del laberinto del día no salta de ancho al cambiar los números */
+#marcador { font-variant-numeric: tabular-nums; }
+
+/* La ayuda táctil, donde no hay mouse */
+@media (hover: hover) and (pointer: fine) {
+	.tactil { display: none; }
+}
+
+#marcador { white-space: nowrap; }
+
+/* Los avisos, a media altura: arriba está la salida y abajo la entrada */
+.anuncio { top: 42%; }

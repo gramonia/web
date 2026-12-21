@@ -48,3 +48,8 @@ export const NIVEL_DEL_DIA = 10;
 
 // Argentina no tiene horario de verano: el día cambia a las 0 h de UTC−3
 export const HUSO_ARGENTINA = -3;
+
+// Cómo se ve (no cambia el juego): el mundo mide `alto` y de `anchoMin` a `anchoMax` de ancho; arriba queda lugar
+// para el HUD. Las casillas miden de `celdaMin` a `celdaMax`: si con `celdaMin` el laberinto no entra, la cámara
+// sigue a Tomás. Al empezar cada laberinto se lo ve entero `previa` segundos.
+export const PANTALLA = { alto: 640, anchoMin: 360, anchoMax: 760, arriba: 64, margen: 12, celdaMin: 24, celdaMax: 64, previa: 1.5 };

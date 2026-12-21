@@ -39,6 +39,12 @@ export function nuevoEstado({ modo = 'infinito', semilla = 1, fecha = null, lab 
 	return e;
 }
 
+/** Pasa al laberinto `nivel` del infinito (solo para probar, con ?debug=1). */
+export function irAlLaberinto(e, nivel) {
+	e.nivel = nivel;
+	empezarLaberinto(e);
+}
+
 function empezarLaberinto(e) {
 	e.lab = armarLaberinto(e.modo === 'dia' ? e.semilla : semillaDeNivel(e.semilla, e.nivel), e.nivel);
 	volverAlInicio(e);
