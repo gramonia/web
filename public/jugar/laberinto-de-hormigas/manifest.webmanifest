@@ -1,0 +1,19 @@
+{
+	"id": "/jugar/laberinto-de-hormigas/",
+	"name": "Tomás y el Laberinto del Bosque",
+	"short_name": "Laberinto",
+	"description": "Ayudá a Tomás a cruzar los laberintos del Bosque de las Hormigas sin que lo vean. Un juego de Gramonia.",
+	"lang": "es-AR",
+	"start_url": "/jugar/laberinto-de-hormigas/",
+	"scope": "/jugar/laberinto-de-hormigas/",
+	"display": "fullscreen",
+	"orientation": "any",
+	"background_color": "#b9a3dc",
+	"theme_color": "#8a5cb5",
+	"categories": ["games", "kids"],
+	"icons": [
+		{ "src": "iconos/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+		{ "src": "iconos/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+		{ "src": "iconos/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+	]
+}

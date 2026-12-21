@@ -185,26 +185,29 @@
     "requisitos": "Se juega en el navegador, mejor en el celular"
   },
   {
-    "nombre": "El laberinto de las hormigas",
+    "nombre": "Tomás y el Laberinto del Bosque",
     "slug": "laberinto-de-hormigas",
-    "descripcion": "Llevá a la hormiguita hasta la miga de pan por los túneles del Bosque de las Hormigas. Cada laberinto es más grande, y las Hormigas guardianas patrullan los pasillos.",
-    "portada": "/img/juegos/proximamente.webp",
+    "descripcion": "Ayudá a Tomás a cruzar los laberintos del Bosque de las Hormigas. Las hormigas patrullan los pasillos: mirá hacia dónde miran, esperá tu momento y escondete en los arbustos para pasar sin que te vean. Jugá el laberinto infinito o el laberinto del día, el mismo para todos.",
+    "portada": "/img/juegos/laberinto-de-hormigas.webp",
     "tipo": "Laberintos",
-    "estado": "Próximamente",
+    "estado": "En desarrollo",
     "categoria": "laberinto",
     "tags": [
       "pensar",
-      "niveles",
+      "infinito",
       "vidas",
-      "esquivar"
+      "esquivar",
+      "ranking"
     ],
     "zona": "bosque-de-las-hormigas",
     "personajes": [
+      "Tomás",
       "Hormigas"
     ],
     "plataformas": {
       "local": "/jugar/laberinto-de-hormigas/"
-    }
+    },
+    "requisitos": "Se juega en el navegador, en compu o celular"
   },
   {
     "nombre": "Batalla de Caperucitas",

@@ -24,7 +24,7 @@ if (accion === 'listar') {
 		console.error('Juego inválido (minúsculas, números y guiones).');
 		process.exit(1);
 	}
-	d1(`SELECT id, apodo, puntaje, nivel, creado FROM puntajes WHERE juego = '${juego}' ORDER BY id DESC LIMIT 50`);
+	d1(`SELECT id, apodo, puntaje, nivel, dia, creado FROM puntajes WHERE juego = '${juego}' ORDER BY id DESC LIMIT 50`);
 } else if (accion === 'borrar') {
 	if (!/^\d+$/.test(valor ?? '')) {
 		console.error('Uso: node scripts/ranking.mjs borrar <id> [--remote]   (el id sale de "listar")');

@@ -3,9 +3,9 @@
 //   node scripts/imagenes-og.mjs
 // Para generar solo algunas, se nombran: node scripts/imagenes-og.mjs keimy
 // Salida (se versiona):
-//   public/img/og/{inicio,juegos,cuentos,caperucita,keimy,quesos-de-kiribiki}.jpg
-//   public/jugar/{caperucita,keimy}/iconos/{icono-192,icono-512,icono-maskable-512,apple-touch-icon}.png
-//   public/img/juegos/keimy.webp (portada provisoria, hasta que esté el dibujo de Keimy)
+//   public/img/og/{inicio,juegos,cuentos,caperucita,keimy,quesos-de-kiribiki,laberinto-de-hormigas}.jpg
+//   public/jugar/{caperucita,keimy,laberinto-de-hormigas}/iconos/{icono-192,icono-512,icono-maskable-512,apple-touch-icon}.png
+//   public/img/juegos/keimy.webp (portada provisoria, hasta que estén los dibujos) y laberinto-de-hormigas.webp
 //
 // JPG y no webp: WhatsApp no siempre muestra la vista previa si la imagen es webp.
 // La portada de Cuentos sale del cuento más nuevo de cuentos/*.md: se baja de la CDN de Substack.
@@ -265,6 +265,43 @@ async function kiribiki() {
 	);
 }
 
+// ---------- Tomás y el Laberinto del Bosque: de las portadas del menú (scripts/sprites-laberinto.mjs) ----------
+const portadaLaberinto = (forma) => pub('jugar', 'laberinto-de-hormigas', 'img', `portada-${forma}.webp`);
+
+// Catálogo: el cuadrado de abajo de la portada parada (Tomás y las hormigas), con la marca mientras esté en desarrollo.
+// Los íconos: Tomás de cerca, sin la marca
+async function laberintoPortada() {
+	const parada = sharp(portadaLaberinto('v'));
+	const { width, height } = await parada.metadata();
+	const cuadro = await sharp(portadaLaberinto('v')).extract({ left: 0, top: height - width, width, height: width }).resize(512, 512).png().toBuffer();
+	const lado = 512;
+	const contenido = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${lado}" height="${lado}" viewBox="0 0 ${lado} ${lado}">
+		<image href="${await dataUrl(cuadro)}" width="${lado}" height="${lado}"/>
+		${enDesarrollo(56, 430, 400, 64, 40)}
+	</svg>`;
+	const archivo = pub('img', 'juegos', 'laberinto-de-hormigas.webp');
+	await sharp(Buffer.from(contenido)).resize(256, 256).webp({ quality: 86 }).toFile(archivo);
+	console.log('✔', archivo.replace(raiz + '/', ''));
+	const tomas = Math.round(width * 0.62);
+	return sharp(portadaLaberinto('v')).extract({ left: 0, top: Math.round(height * 0.62), width: tomas, height: tomas }).resize(512, 512).png().toBuffer();
+}
+
+async function laberinto() {
+	const acostada = await sharp(portadaLaberinto('h')).resize(ANCHO).toBuffer();
+	const { height } = await sharp(acostada).metadata();
+	const fondo = await sharp(acostada).extract({ left: 0, top: height - ALTO, width: ANCHO, height: ALTO }).toBuffer();
+	await guardarJpg(
+		svg(`<image href="${await dataUrl(fondo)}" width="${ANCHO}" height="${ALTO}"/>
+			<g transform="translate(0 6)">${titulo('Tomás y el', 50, 115, 92, 'start').replace(`fill="${ORO}"`, `fill="${CONTORNO}"`)}${titulo('Laberinto del Bosque', 50, 215, 76, 'start').replace(`fill="${ORO}"`, `fill="${CONTORNO}"`)}</g>
+			${titulo('Tomás y el', 50, 115, 92, 'start')}
+			${titulo('Laberinto del Bosque', 50, 215, 76, 'start')}
+			<rect x="760" y="440" width="400" height="74" rx="37" fill="#ffffff" stroke="${CONTORNO}" stroke-width="6"/>
+			<text x="960" y="491" text-anchor="middle" font-family="Luckiest Guy" font-size="40" fill="${CONTORNO}">Laberinto del día</text>
+			${enDesarrollo(780, 534, 360, 64, 40)}`),
+		pub('img', 'og', 'laberinto-de-hormigas.jpg'),
+	);
+}
+
 const TAREAS = {
 	inicio,
 	juegos,
@@ -279,6 +316,11 @@ const TAREAS = {
 		await iconos('keimy', portada);
 	},
 	'quesos-de-kiribiki': kiribiki,
+	'laberinto-de-hormigas': async () => {
+		const portada = await laberintoPortada();
+		await laberinto();
+		await iconos('laberinto-de-hormigas', portada);
+	},
 };
 const elegidas = process.argv.slice(2);
 for (const nombre of elegidas) if (!TAREAS[nombre]) throw new Error(`No existe la tarea "${nombre}". Hay: ${Object.keys(TAREAS).join(', ')}`);

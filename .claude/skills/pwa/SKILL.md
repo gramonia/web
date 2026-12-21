@@ -32,4 +32,5 @@ npm run build
 python3 -m http.server 4330 --bind 127.0.0.1 --directory dist
 NODE_PATH=<tmp>/node_modules node .claude/skills/pwa/scripts/probar-pwa.mjs http://127.0.0.1:4330/jugar/<slug>/
 ```
+Si el botón de jugar no es `#b-jugar`, pasarlo de segundo argumento (el laberinto: `'#b-infinito'`).
 Playwright se instala en un directorio temporal (`npm i playwright`). No usar `astro preview` (sirve copias viejas). El build tiene que loguear `sw.js del juego …: versión …, N archivos`.

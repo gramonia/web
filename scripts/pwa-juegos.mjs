@@ -33,6 +33,11 @@ export const JUEGOS = [
 			'favicon.svg',
 		],
 	},
+	{
+		nombre: 'Tomás y el Laberinto del Bosque',
+		carpeta: 'jugar/laberinto-de-hormigas',
+		deAfuera: [COMUN, ...FUENTES, 'favicon.svg'],
+	},
 ];
 
 async function archivos(raiz, ruta) {

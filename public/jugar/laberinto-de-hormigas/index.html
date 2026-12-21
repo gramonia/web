@@ -3,26 +3,29 @@
 <head>
 	<meta charset="utf-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-	<title>El laberinto de las hormigas · Juegos de Gramonia</title>
-	<meta name="description" content="El laberinto de las hormigas: llegá a la miga de pan sin que te vean las hormigas guardianas. Un juego de Gramonia para chicas y chicos." />
-	<!-- Mientras esté "Próximamente", fuera de los buscadores. Al publicarlo: borrar esta línea y sumarlo al sitemap -->
+	<title>Tomás y el Laberinto del Bosque · Juegos de Gramonia</title>
+	<meta name="description" content="Tomás y el Laberinto del Bosque: ayudá a Tomás a cruzar los laberintos del Bosque de las Hormigas sin que lo vean. Un juego de Gramonia para chicas y chicos." />
+	<!-- Mientras esté "En desarrollo", fuera de los buscadores. Al publicarlo: borrar esta línea y sumarlo al sitemap -->
 	<meta name="robots" content="noindex" />
 	<link rel="canonical" href="https://gramonia.com.ar/jugar/laberinto-de-hormigas/" />
 	<meta property="og:type" content="website" />
 	<meta property="og:site_name" content="Gramonia" />
 	<meta property="og:locale" content="es_AR" />
 	<meta property="og:url" content="https://gramonia.com.ar/jugar/laberinto-de-hormigas/" />
-	<meta property="og:title" content="El laberinto de las hormigas · Juegos de Gramonia" />
-	<meta property="og:description" content="Llegá a la miga de pan sin que te vean las hormigas guardianas." />
-	<meta property="og:image" content="https://gramonia.com.ar/img/og/juegos.jpg" />
+	<meta property="og:title" content="Tomás y el Laberinto del Bosque · Juegos de Gramonia" />
+	<meta property="og:description" content="Ayudá a Tomás a cruzar los laberintos del Bosque de las Hormigas sin que lo vean." />
+	<meta property="og:image" content="https://gramonia.com.ar/img/og/laberinto-de-hormigas.jpg" />
 	<meta property="og:image:width" content="1200" />
 	<meta property="og:image:height" content="630" />
-	<meta property="og:image:alt" content="Las portadas de los juegos de Gramonia" />
+	<meta property="og:image:alt" content="Tomás, con su gorra y su mochila, entra a un laberinto de setos del bosque donde dos hormigas patrullan el camino" />
 	<meta name="twitter:card" content="summary_large_image" />
 	<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+	<link rel="manifest" href="manifest.webmanifest" />
+	<link rel="apple-touch-icon" href="iconos/apple-touch-icon.png" />
 	<link rel="preload" href="/fuentes/LuckiestGuy-Regular.ttf" as="font" type="font/ttf" crossorigin />
 	<link rel="stylesheet" href="estilos.css" />
 	<script type="module" src="principal.js"></script>
+	<script type="module" src="../comun/sin-conexion.js"></script>
 </head>
 <body>
 	<main id="juego">
@@ -30,8 +33,8 @@
 
 		<div id="hud" hidden>
 			<div class="hud-grupo">
-				<span class="pastilla vidas" id="vidas" aria-label="Vidas"></span>
-				<span class="pastilla" id="puntos" aria-label="Laberinto">1</span>
+				<span class="pastilla" id="marcador" aria-label="Laberinto">Laberinto 1</span>
+				<span class="pastilla vidas" id="atrapadas" aria-label="Atrapadas"></span>
 			</div>
 			<div class="hud-grupo">
 				<button type="button" class="redondo" id="b-pausa" aria-label="Pausa">❚❚</button>
@@ -45,39 +48,96 @@
 			<div class="cartel"><p>Cargando…</p></div>
 		</section>
 
-		<section id="p-inicio" class="pantalla" data-sin-salto hidden>
+		<section id="p-inicio" class="pantalla portada" data-sin-salto hidden>
+			<div class="portada-fondo"><p class="globo-tomas">Ayudame a intentar atravesar este laberinto</p></div>
+			<h1>Tomás y el Laberinto del Bosque</h1>
 			<div class="cartel">
-				<h1>El laberinto de las hormigas</h1>
-				<p class="bajada">Llevá a la hormiguita hasta la miga de pan. Las guardianas van y vienen por los pasillos: si te cruzás con una, volvés a la entrada.</p>
-				<p class="ayuda">Con el dedo apoyado, la hormiguita camina hacia el dedo.</p>
-				<p class="ayuda teclado">En la compu: flechas para caminar, Espacio para empezar, P para pausa, M para el sonido.</p>
-				<p class="ayuda">Récord: <span id="record-inicio">0</span></p>
+				<p class="bajada">Las hormigas cuidan su bosque: mirá hacia dónde miran, pasá sin que te vean y escondete en los arbustos.</p>
+				<p class="ayuda tactil">Deslizá el dedo para caminar y tocá para frenar.</p>
+				<p class="ayuda teclado">En la compu: flechas o WASD para caminar (soltá para frenar), Espacio para empezar, P para pausa, M para el sonido.</p>
+				<p class="ayuda">Récord: <span id="record-inicio">0</span> laberintos</p>
+				<p class="ayuda" id="menu-dia" hidden></p>
 				<div class="acciones-pantalla">
-					<button type="button" class="boton" id="b-jugar">▶ Jugar</button>
+					<button type="button" class="boton" id="b-infinito">▶ Laberinto infinito</button>
+					<button type="button" class="boton" id="b-dia">📅 Laberinto del día</button>
+					<button type="button" class="boton claro" id="b-ranking">🏆 Ranking</button>
 					<a class="boton claro" href="/mapa/">Volver al mapa</a>
 				</div>
+			</div>
+		</section>
+
+		<section id="p-dia" class="pantalla" data-sin-salto hidden>
+			<div class="cartel">
+				<h2>Laberinto del día · <span id="dia-fecha"></span></h2>
+				<p class="bajada">Un laberinto difícil, el mismo para todos hoy. Gana quien sale más rápido: cada vez que te atrapan, volvés a empezar y el reloj sigue.</p>
+				<p class="ayuda" id="dia-estado"></p>
+				<div class="acciones-pantalla">
+					<button type="button" class="boton" id="b-dia-jugar">▶ Jugar</button>
+					<button type="button" class="boton claro" id="b-dia-ranking">🏆 Ranking de hoy</button>
+					<button type="button" class="boton claro" id="b-menu-desde-dia">Menú</button>
+				</div>
+				<div id="dia-compartir" data-sin-salto hidden></div>
 			</div>
 		</section>
 
 		<section id="p-pausa" class="pantalla" data-sin-salto hidden>
 			<div class="cartel">
 				<h2>Pausa</h2>
+				<p class="ayuda" id="pausa-aviso" hidden>Si volvés al menú, este intento para el ranking se pierde.</p>
 				<div class="acciones-pantalla">
 					<button type="button" class="boton" id="b-seguir">▶ Seguir</button>
-					<a class="boton claro" href="/mapa/">Volver al mapa</a>
+					<button type="button" class="boton claro" id="b-menu-pausa">Menú</button>
 				</div>
 			</div>
 		</section>
 
 		<section id="p-fin" class="pantalla" data-sin-salto hidden>
 			<div class="cartel">
-				<h2>¡Se terminó!</h2>
-				<p class="puntaje-final">Laberintos: <strong data-fin="puntos">0</strong></p>
+				<h2>¡Te acompañaron fuera del bosque!</h2>
+				<p class="puntaje-final">Pasaste <strong data-fin="puntos">0</strong> <span id="fin-laberintos">laberintos</span></p>
 				<p class="nuevo-record" data-fin="nuevo-record" hidden>¡Récord nuevo!</p>
 				<p class="ayuda">Récord: <span data-fin="record">0</span></p>
+				<div id="fin-ranking" data-sin-salto hidden></div>
+				<div id="fin-compartir" data-sin-salto hidden></div>
 				<div class="acciones-pantalla">
 					<button type="button" class="boton" id="b-otra-vez">Jugar otra vez</button>
-					<a class="boton claro" href="/mapa/">Volver al mapa</a>
+					<button type="button" class="boton claro" id="b-menu-fin">Menú</button>
+				</div>
+			</div>
+		</section>
+
+		<section id="p-fin-dia" class="pantalla" data-sin-salto hidden>
+			<div class="cartel">
+				<h2>¡Saliste!</h2>
+				<p class="puntaje-final">⏱️ <strong id="dia-tiempo">0:00</strong></p>
+				<p class="ayuda" id="dia-atrapadas"></p>
+				<p class="ayuda" id="dia-intento"></p>
+				<div id="fin-dia-ranking" data-sin-salto hidden></div>
+				<div id="fin-dia-compartir" data-sin-salto hidden></div>
+				<div class="acciones-pantalla">
+					<button type="button" class="boton" id="b-dia-otra-vez">Jugar otra vez</button>
+					<button type="button" class="boton claro" id="b-menu-dia">Menú</button>
+				</div>
+			</div>
+		</section>
+
+		<section id="p-ranking" class="pantalla" data-sin-salto hidden>
+			<div class="cartel" role="dialog" aria-modal="true" aria-labelledby="ranking-titulo">
+				<h2 id="ranking-titulo">Ranking</h2>
+				<div class="pestanas" role="group" aria-label="Qué ranking">
+					<button type="button" class="boton claro" id="b-ver-infinito" aria-pressed="true">Infinito</button>
+					<button type="button" class="boton claro" id="b-ver-dia" aria-pressed="false">Del día</button>
+				</div>
+				<p class="ayuda" id="ranking-bajada"></p>
+				<p id="ranking-estado" class="ayuda" role="status"></p>
+				<div class="ranking-caja">
+					<table id="ranking-tabla" class="ranking-tabla" hidden>
+						<thead><tr><th scope="col">#</th><th scope="col">Apodo</th><th scope="col" id="ranking-col-nivel">Tiempo</th><th scope="col" id="ranking-col-puntaje">Laberintos</th></tr></thead>
+						<tbody></tbody>
+					</table>
+				</div>
+				<div class="acciones-pantalla">
+					<button type="button" class="boton" id="b-ranking-volver">Volver</button>
 				</div>
 			</div>
 		</section>
