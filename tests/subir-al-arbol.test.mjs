@@ -1,8 +1,8 @@
 // Tests del modelo de Subir al Árbol (public/jugar/subir-al-arbol/reglas.js). No se testea el dibujo.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nuevoEstado, avanzar, controlar, metros, puntaje, etapaDe, alturaDeSalto, maximoParaCruzar, arbolCompleto, BORDE_TRONCO, ALTURA_COPA } from '../public/jugar/subir-al-arbol/reglas.js';
-import { PASO, FISICA, METRO, COPA, PERSONAJE, CAMINO, TIPOS, VIDAS, PUNTAJE, MUNDO, PLUMAS, INVULNERABLE } from '../public/jugar/subir-al-arbol/config.js';
+import { nuevoEstado, avanzar, controlar, metros, puntaje, etapaDe, alturaDeSalto, maximoParaCruzar, arbolCompleto, BORDE_TRONCO, ALTURA_COPA, ALTURA_ESPACIO } from '../public/jugar/subir-al-arbol/reglas.js';
+import { PASO, FISICA, METRO, COPA, PERSONAJE, CAMINO, TIPOS, VIDAS, PUNTAJE, MUNDO, PLUMAS, INVULNERABLE, ESTRELLAS, CASCO } from '../public/jugar/subir-al-arbol/config.js';
 import { perfecto } from './subir-al-arbol-jugador.mjs';
 
 // Juega hasta `segundos`; `decidir(estado)` devuelve [dirección (-1, 0, 1), saltar]
@@ -314,4 +314,70 @@ test('puntaje: metros + plumas × 5 + vidas × 10', () => {
 	const llego = jugar(1, 600, perfecto()).e;
 	assert.ok(llego.ganado);
 	assert.equal(puntaje(llego), COPA + llego.plumas * 5 + llego.vidas.quedan * 10);
+});
+
+test('las estrellas fugaces: solo en el espacio, de la semilla, y no cambian el árbol ni las plumas', () => {
+	const con = arbolCompleto(21);
+	assert.ok(con.estrellas.length >= 10, `${con.estrellas.length} estrellas`);
+	assert.ok(con.estrellas.every((s, i) => s.y0 >= ALTURA_ESPACIO && s.y0 < ALTURA_COPA && (i === 0 || s.y0 - con.estrellas[i - 1].y0 >= ESTRELLAS.separacion[0])));
+	assert.ok(con.estrellas.some((s) => s.grande) && con.estrellas.some((s) => !s.grande), 'chicas y grandes');
+	assert.ok(con.estrellas.some((s) => s.dir > 0) && con.estrellas.some((s) => s.dir < 0), 'para los dos lados');
+	assert.deepEqual(arbolCompleto(21).estrellas, con.estrellas);
+});
+
+test('tocar una estrella da 2 plumas, que no cuentan para las vidas', () => {
+	const e = nuevoEstado({ semilla: 3 });
+	e.vidas.quedan = 2;
+	e.plumasQueCaen = 2; // a una pluma de la vida extra
+	const s = { id: 0, y0: e.y + 30, x0: e.x, x: e.x, y: e.y + 30, dir: 1, v: 0, grande: true, radio: 17, vuela: 0 };
+	e.estrellas = [s];
+	const p = avanzar(e, PASO);
+	assert.equal(p.estrella, s);
+	assert.equal(e.plumas, ESTRELLAS.plumas);
+	assert.equal(p.vidaExtra, false);
+	assert.equal(e.vidas.quedan, 2);
+	assert.equal(e.estrellas.length, 0);
+});
+
+test('una estrella arranca al entrar en la pantalla, cruza de costado y se va', () => {
+	const e = nuevoEstado({ semilla: 3 });
+	const s = e.estrellas[0];
+	e.estrellas = [s];
+	e.camara = s.y0 - MUNDO.alto + ESTRELLAS.entra + 1;
+	const lejos = { x: MUNDO.ancho / 2, y: e.camara + 200, apoyo: null, vy: 0 }; // debajo de su camino, sin mover la cámara
+	Object.assign(e, lejos);
+	avanzar(e, PASO);
+	assert.ok(s.vuela > 0 && Math.abs(s.x - s.x0) < 5, 'arrancó');
+	for (let i = 0; i < 1200 && e.estrellas.length; i++) {
+		Object.assign(e, lejos);
+		avanzar(e, PASO);
+	}
+	assert.equal(e.estrellas.length, 0);
+	assert.ok(!s.agarrada && Math.abs(s.x - MUNDO.ancho / 2) > MUNDO.ancho / 2 + 100, 'se fue por el otro costado');
+	assert.ok(s.y > s.y0, 'subiendo un poco');
+});
+
+test('el casco: espera en la primera rama común del espacio, se agarra tocándolo y, si no, vuela hasta Sofía', () => {
+	const e = nuevoEstado({ semilla: 7 });
+	// Sube la cámara hasta que aparece (con Sofía en el aire, lejos)
+	while (!e.casco) {
+		e.camara += 500;
+		Object.assign(e, { y: e.camara + 300, apoyo: null, vy: 0 });
+		avanzar(e, PASO);
+	}
+	const rama = arbolCompleto(7).ramas.find((r) => r.camino && r.y >= ALTURA_ESPACIO && r.tipo !== 'seca' && r.tipo !== 'nube');
+	assert.ok(Math.abs(e.casco.y - CASCO.radio - rama.y) < 1e-9 && e.casco.x === rama.x && !e.casco.vuela, 'en la primera rama común del espacio');
+	// Tocándolo
+	const a = structuredClone({ x: e.casco.x, y: e.casco.y });
+	Object.assign(e, { x: a.x, y: a.y - 10, apoyo: null, vy: 0, camara: a.y - 300 });
+	assert.ok(avanzar(e, PASO).casco && e.casco.puesto);
+	// Dejado atrás: vuela solo
+	const f = nuevoEstado({ semilla: 7 });
+	f.casco = { x: 300, y: 100, vuela: false, puesto: false };
+	f.x = 40;
+	f.y = 100 + CASCO.dejado + 1;
+	f.apoyo = { y: f.y, x: 40, ancho: 80, cae: false, tipo: 'gruesa' };
+	let puesto = false;
+	for (let i = 0; i < 240 && !puesto; i++) puesto = avanzar(f, PASO).casco;
+	assert.ok(puesto && f.casco.vuela, 'llegó volando');
 });

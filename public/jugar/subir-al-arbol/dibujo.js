@@ -1,17 +1,21 @@
 // Dibujo de Subir al Árbol en unidades del mundo (360 de ancho, ver comun/lienzo.js). La altura del modelo crece
 // hacia arriba; en pantalla, hacia abajo. Sofía, el tronco, las ramas, la nube, la copa y el pasto son dibujos
 // (img/, ver scripts/sprites-sofia.mjs, sprites-arbol.mjs y sprites-rama.mjs); la pluma que cae es la del Rocanón
-// (/img/personajes/rocanon/pluma.webp). El cielo se dibuja acá.
-import { MUNDO, PERSONAJE, ETAPAS, TIPOS, TRONCO } from './config.js';
+// (/img/personajes/rocanon/pluma.webp). En el espacio, el casco, Sofía con el casco puesto y las estrellas fugaces.
+// El cielo se dibuja acá.
+import { MUNDO, PERSONAJE, ETAPAS, TIPOS, TRONCO, CASCO } from './config.js';
 import { etapaDe, metros, PIES, ALTURA_COPA } from './reglas.js';
 
 // Sofía: los dibujos van a 2 px por unidad (parada mide ~75 unidades). Las poses sentadas, un poco más chicas.
-const SOFIA = { escala: 0.5, sentada: 0.42, poses: ['parada', 'salta', 'herida', 'duerme', 'despierta', 'pluma'] };
+const SOFIA = { escala: 0.5, sentada: 0.42, poses: ['parada', 'salta', 'herida', 'duerme', 'despierta', 'pluma', 'casco'], enPie: ['parada', 'salta', 'casco'] };
 // La copa, medida sobre el dibujo: el nido (donde termina el árbol) a `nido` del alto y `centro` del ancho; el
 // tronco del dibujo ocupa `tronco` del ancho, y se lo hace coincidir con el del juego.
 const COPA_ARTE = { nido: 0.558, centro: 0.506, tronco: 0.235 };
 // La nube, medida sobre el dibujo: lo dibujado ocupa `ancho` del ancho de la imagen y se pisa a `superficie` del alto
 const NUBE_ARTE = { ancho: 0.762, superficie: 0.25 };
+// La estrella fugaz, medida sobre el dibujo: la cabeza (donde se toca) en `cabeza` del ancho y del alto; el dibujo
+// entero mide `ancho` veces el radio
+const ESTRELLA_ARTE = { cabeza: [0.832, 0.274], ancho: 9 };
 
 // Colores del escenario, propios de este juego: cielo de arriba y de abajo por etapa
 const CIELOS = {
@@ -37,9 +41,9 @@ function cargarImagen(src) {
 
 const aqui = (ruta) => new URL(ruta, import.meta.url).href;
 
-/** Sofía, el tronco, las ramas, la nube, la copa, el pasto y la pluma del Rocanón. */
+/** Sofía, el tronco, las ramas, la nube, la copa, el pasto, la pluma del Rocanón, el casco y la estrella fugaz. */
 export async function cargarSprites() {
-	const [sofia, tronco, troncoBase, rama, ramaSeca, ramaSecaRota, ramaDatos, nube, copa, pasto, pluma] = await Promise.all([
+	const [sofia, tronco, troncoBase, rama, ramaSeca, ramaSecaRota, ramaDatos, nube, copa, pasto, pluma, casco, estrella] = await Promise.all([
 		Promise.all(SOFIA.poses.map((p) => cargarImagen(aqui(`./img/sofia/${p}.webp`)))).then((imgs) => Object.fromEntries(SOFIA.poses.map((p, i) => [p, imgs[i]]))),
 		cargarImagen(aqui('./img/tronco.webp')),
 		cargarImagen(aqui('./img/tronco-base.webp')),
@@ -51,8 +55,10 @@ export async function cargarSprites() {
 		cargarImagen(aqui('./img/copa.webp')),
 		cargarImagen(aqui('./img/pasto.webp')),
 		cargarImagen('/img/personajes/rocanon/pluma.webp'),
+		cargarImagen(aqui('./img/casco.webp')),
+		cargarImagen(aqui('./img/estrella.webp')),
 	]);
-	return { sofia, tronco, troncoBase, rama, ramaSeca, ramaSecaRota, ramaDatos, nube, copa, pasto, pluma };
+	return { sofia, tronco, troncoBase, rama, ramaSeca, ramaSecaRota, ramaDatos, nube, copa, pasto, pluma, casco, estrella };
 }
 
 const azar = (n) => Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1; // solo para el dibujo: siempre igual
@@ -271,9 +277,37 @@ function plumaQueCae(ctx, s, p, aPantalla, t) {
 	ctx.restore();
 }
 
+// Estrella fugaz: espejada si va a la izquierda, con la cabeza donde se toca
+function estrellaFugaz(ctx, s, f, aPantalla, t) {
+	const ancho = f.radio * ESTRELLA_ARTE.ancho;
+	const alto = (s.estrella.height / s.estrella.width) * ancho;
+	ctx.save();
+	ctx.translate(f.x, aPantalla(f.y));
+	ctx.scale(f.dir, 1);
+	ctx.globalAlpha = 0.85 + 0.15 * Math.sin(t * 9 + f.id);
+	ctx.drawImage(s.estrella, -ESTRELLA_ARTE.cabeza[0] * ancho, -ESTRELLA_ARTE.cabeza[1] * alto, ancho, alto);
+	ctx.restore();
+}
+
+// El casco, esperando en su rama (flota un poquito y brilla) o volando hasta Sofía
+function casco(ctx, s, c, aPantalla, t) {
+	const ancho = CASCO.radio * 2.3;
+	const flota = c.vuela ? 0 : Math.sin(t * 3) * 3 - 4;
+	const x = c.x, y = aPantalla(c.y) + flota;
+	ctx.save();
+	ctx.globalAlpha = 0.3 + 0.12 * Math.sin(t * 4);
+	ctx.fillStyle = ESTRELLA;
+	ctx.beginPath();
+	ctx.arc(x, y, ancho * 0.7, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.globalAlpha = 1;
+	ctx.drawImage(s.casco, x - ancho / 2, y - ancho / 2, ancho, ancho);
+	ctx.restore();
+}
+
 function pose(ctx, s, nombre, x, y, espejo = false) {
 	const img = s.sofia[nombre];
-	const escala = ['parada', 'salta'].includes(nombre) ? SOFIA.escala : SOFIA.sentada;
+	const escala = SOFIA.enPie.includes(nombre) ? SOFIA.escala : SOFIA.sentada;
 	const w = img.width * escala, h = img.height * escala;
 	ctx.save();
 	ctx.translate(x, y);
@@ -290,10 +324,12 @@ function sofia(ctx, s, e, aPantalla, t) {
 	const y = aPantalla(e.y);
 	if (e.triste > 0) return pose(ctx, s, 'herida', e.x, y + 2, mirando < 0);
 	if (e.invulnerable > 0 && Math.floor(t * 10) % 2) return;
-	if (!e.apoyo) return pose(ctx, s, 'salta', e.x, y, mirando < 0);
+	// Con el casco puesto, el mismo dibujo parada y en el aire
+	const conCasco = e.casco?.puesto;
+	if (!e.apoyo) return pose(ctx, s, conCasco ? 'casco' : 'salta', e.x, y, mirando < 0);
 	// Caminando por la rama, un saltito al paso
 	const paso = Math.abs(e.vx) > 20 ? Math.abs(Math.sin(t * 14)) * 3 : 0;
-	pose(ctx, s, 'parada', e.x, y - paso, mirando < 0);
+	pose(ctx, s, conCasco ? 'casco' : 'parada', e.x, y - paso, mirando < 0);
 }
 
 function cajas(ctx, e, aPantalla) {
@@ -333,6 +369,8 @@ export function dibujar(ctx, vista, preparar, s, e, { verCajas = false, escena =
 	estrellas(ctx, { ancho: ancho + lado * 2, alto: MUNDO.alto }, camara, mo, t);
 	nubes(ctx, { ancho: ancho + lado * 2, alto: MUNDO.alto }, camara, mo, t, false);
 	ctx.restore();
+	// Las estrellas fugaces cruzan el cielo, lejos: detrás del tronco
+	if (e && !despierta) for (const f of e.estrellas) if (f.vuela !== undefined) estrellaFugaz(ctx, s, f, aPantalla, t);
 	tronco(ctx, s, aPantalla, camara);
 	copa(ctx, s, aPantalla);
 	nubes(ctx, { ancho, alto: MUNDO.alto }, camara, mo, t, true);
@@ -345,6 +383,7 @@ export function dibujar(ctx, vista, preparar, s, e, { verCajas = false, escena =
 			else ramaDibujada(ctx, s, r, aPantalla, t);
 		}
 		for (const p of e.plumasEnElAire) if (p.cayendo) plumaQueCae(ctx, s, p, aPantalla, t);
+		if (e.casco && !e.casco.puesto) casco(ctx, s, e.casco, aPantalla, t);
 	}
 	if (escena) pose(ctx, s, escena.pose, escena.x, aPantalla(0) + 6);
 	else if (e) sofia(ctx, s, e, aPantalla, t);

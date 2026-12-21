@@ -8,11 +8,12 @@
 //     ['a', paso, id]      se apoyó en la rama `id` (al caer sobre ella o al pasar caminando a la de al lado)
 //     ['r', paso]          se apoyó otra vez en la rama de rescate (no sale de la semilla: no tiene id)
 //     ['p', paso, id]      agarró la pluma `id` (cada 3, una vida más)
+//     ['e', paso, id]      tocó la estrella fugaz `id` (2 plumas más, que no cuentan para las vidas)
 //     ['v', paso]          perdió una vida (se cayó del árbol) y quedó en la rama de rescate
 //     ['f', paso, metros]  terminó la partida (llegó a la copa o se quedó sin vidas) con esos metros
 //   `paso` cuenta los pasos de física desde que empezó (120 por segundo; en pausa no avanza).
 // - Acá se repasa la lista. Se rechaza si:
-//     · una rama o una pluma no existe en ese árbol, o una pluma se agarra dos veces o antes de que pudiera verse;
+//     · una rama, una pluma o una estrella no existe en ese árbol, o se agarra dos veces o antes de que pudiera verse;
 //     · se sube más de lo que da un salto, o en menos tiempo del que tarda el salto en subir y volver a bajar hasta ahí;
 //     · hay eventos después de la copa o de quedarse sin vidas, o la partida no termina (las vidas de más se cuentan
 //       con lo más alto que pudo llegar, así que puede creer que quedan vidas: terminar antes no da ventaja);
@@ -20,7 +21,7 @@
 //     · la partida dice durar más que el tiempo real que pasó desde que el servidor la abrió.
 // No repite la física paso a paso (sería caro para el Worker): lo más alto que se puede inventar es una partida
 // perfecta, saltando de rama en rama sin perder tiempo, jugada en tiempo real.
-import { METRO, COPA, FISICA, VIDAS, PASO, MUNDO, PLUMAS } from './config.js';
+import { METRO, COPA, FISICA, VIDAS, PASO, MUNDO, PLUMAS, ESTRELLAS } from './config.js';
 import { arbolCompleto, alturaDeSalto, gravedadEn, puntaje, vidaPorPluma } from './reglas.js';
 import { nuevasVidas, perderVida, sinVidas } from '../comun/vidas.js';
 
@@ -86,6 +87,8 @@ export function verificarPartida({ semilla, nivelInicial, eventos, segundosReale
 	const ramas = new Map(arbol.ramas.map((r) => [r.id, r]));
 	const plumas = new Map(arbol.plumas.map((p) => [p.id, p]));
 	const agarradas = new Set();
+	const estrellas = new Map(arbol.estrellas.map((s) => [s.id, s]));
+	const tocadas = new Set();
 	const vidas = nuevasVidas({ inicio: VIDAS.inicio, max: VIDAS.max });
 	let actual = ramas.get(0); // el piso
 	// masAlta: la rama más alta pisada. techo: lo más alto que pudo llegar (eso más un salto, o un salto desde el rescate)
@@ -122,6 +125,12 @@ export function verificarPartida({ semilla, nivelInicial, eventos, segundosReale
 			if (p.y0 > techo + MUNDO.alto + PLUMAS.radio * 2) return { error: `evento ${i}: la pluma todavía no se veía` };
 			agarradas.add(p.id);
 			vidaPorPluma(vidas, agarradas.size);
+		} else if (tipo === 'e') {
+			const s = estrellas.get(ev[2]);
+			if (!s || tocadas.has(s.id)) return { error: `evento ${i}: la estrella ${ev[2]} no existe o ya se tocó` };
+			// Arranca al entrar en la pantalla, como las plumas
+			if (s.y0 > techo + MUNDO.alto) return { error: `evento ${i}: la estrella todavía no se veía` };
+			tocadas.add(s.id);
 		} else if (tipo === 'v') {
 			perderVida(vidas);
 			// La rama de rescate aparece un poco arriba del borde de abajo de la pantalla, que nunca pasa la altura
@@ -142,5 +151,5 @@ export function verificarPartida({ semilla, nivelInicial, eventos, segundosReale
 
 	if (final === null) return { error: 'la partida no terminó' };
 	if (ultimoPaso / PASOS_POR_SEGUNDO > segundosReales + 3) return { error: 'la partida dura más que el tiempo real' };
-	return { puntaje: puntaje({ maxima: final * METRO, plumas: agarradas.size, vidas }), nivel: final };
+	return { puntaje: puntaje({ maxima: final * METRO, plumas: agarradas.size + tocadas.size * ESTRELLAS.plumas, vidas }), nivel: final };
 }
