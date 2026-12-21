@@ -33,6 +33,11 @@ export const JUEGOS = [
 			'favicon.svg',
 		],
 	},
+	{
+		nombre: 'El laberinto de las hormigas',
+		carpeta: 'jugar/laberinto-de-hormigas',
+		deAfuera: [COMUN, ...FUENTES, 'favicon.svg'],
+	},
 ];
 
 async function archivos(raiz, ruta) {

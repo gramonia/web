@@ -13,6 +13,7 @@ npm run build   # valida el catálogo y arma dist/
 
 - **Regina y las flores del arcoíris** (`/jugar/caperucita/`): plataformas con scroll automático; el único control es saltar. Instalable, anda sin internet y tiene ranking verificado por el servidor.
 - **Taller de limpieza de Keimy** (`/jugar/keimy/`, en desarrollo): juego ASMR para el celu; se limpian objetos del canon con el dedo. Sin ranking, progreso en el navegador.
+- **El laberinto de las hormigas** (`/jugar/laberinto-de-hormigas/`, en desarrollo): Tomás cruza laberintos sin que lo vean las hormigas que patrullan. Laberinto infinito y laberinto del día (el mismo para todos, con su ranking diario y para compartir). Instalable y con ranking verificado por el servidor.
 
 Cada juego tiene su `CLAUDE.md` con mecánica y archivos. La base compartida está en `public/jugar/comun/` (ver su README). Un juego nuevo se crea con:
 

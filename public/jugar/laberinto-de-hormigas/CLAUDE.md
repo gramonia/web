@@ -1,6 +1,7 @@
 # El laberinto de las hormigas (`/jugar/laberinto-de-hormigas/`)
 
-- **Categoría**: Laberintos · **Zona**: Bosque de las Hormigas · **Estado**: Próximamente. En construcción por fases (ver abajo): se juega con formas dibujadas en código, sin dibujos todavía.
+- **Categoría**: Laberintos · **Zona**: Bosque de las Hormigas · **Estado**: En desarrollo (en el catálogo, con `noindex` y fuera del sitemap hasta que estén los dibujos). Se juega con formas dibujadas en código. Portada, imagen para compartir (`/img/og/laberinto-de-hormigas.jpg`, con "Laberinto del día") e íconos provisorios: los arma `node scripts/imagenes-og.mjs laberinto-de-hormigas` con un laberinto de verdad del juego.
+- **Instalable** (skill `pwa`): `manifest.webmanifest`, `sw.js` y `iconos/`; está en `JUEGOS` de `scripts/pwa-juegos.mjs`. Sin internet se juega igual; el ranking no.
 - **Idea**: **Tomás** (el del cuento "Tomás y el Pozo Sanador") cruza los laberintos del bosque sin que lo vean las hormigas que patrullan. Las hormigas no son malas: cuidan su bosque; si lo atrapan, lo "acompañan" de vuelta al inicio.
 
 ## Modos
@@ -71,7 +72,7 @@ Acuarela con contorno marrón, sobre **fondo blanco liso** (el script de sprites
 3. Laberinto del día completo: menú con fecha y estado, intentos con ranking, compartir. **Hecha** (el ranking en sí, en la 4: `juego.conRanking` dice si la partida va).
 4. Rankings: el Worker con orden por juego y ranking diario. **Hecha.**
 5. Arte y sonido (dibujos en `temp/laberinto/`). Hecho: los pasos de Tomás (tono) y la música. Faltan los dibujos de arriba.
-6. Integración: catálogo, sitemap, imagen para compartir, PWA.
+6. Integración: catálogo, imagen para compartir, PWA. **Hecha** (el sitemap, al publicarlo).
 
 ## Para publicarlo
-Cambiar `estado` en `src/data/juegos.json`, sacar el `noindex` de `index.html`, sumarlo a `customPages` del sitemap (`astro.config.mjs`), portada e imagen para compartir.
+Cuando estén los dibujos: sacar `estado` de `src/data/juegos.json`, el `noindex` de `index.html`, sumarlo a `customPages` del sitemap (`astro.config.mjs`) y rehacer portada, imagen para compartir e íconos sin la marca "En desarrollo" (con el dibujo de Tomás).

@@ -3,9 +3,9 @@
 //   node scripts/imagenes-og.mjs
 // Para generar solo algunas, se nombran: node scripts/imagenes-og.mjs keimy
 // Salida (se versiona):
-//   public/img/og/{inicio,juegos,cuentos,caperucita,keimy,quesos-de-kiribiki}.jpg
-//   public/jugar/{caperucita,keimy}/iconos/{icono-192,icono-512,icono-maskable-512,apple-touch-icon}.png
-//   public/img/juegos/keimy.webp (portada provisoria, hasta que esté el dibujo de Keimy)
+//   public/img/og/{inicio,juegos,cuentos,caperucita,keimy,quesos-de-kiribiki,laberinto-de-hormigas}.jpg
+//   public/jugar/{caperucita,keimy,laberinto-de-hormigas}/iconos/{icono-192,icono-512,icono-maskable-512,apple-touch-icon}.png
+//   public/img/juegos/{keimy,laberinto-de-hormigas}.webp (portadas provisorias, hasta que estén los dibujos)
 //
 // JPG y no webp: WhatsApp no siempre muestra la vista previa si la imagen es webp.
 // La portada de Cuentos sale del cuento más nuevo de cuentos/*.md: se baja de la CDN de Substack.
@@ -265,6 +265,96 @@ async function kiribiki() {
 	);
 }
 
+// ---------- El laberinto de las hormigas (provisorio: un laberinto de verdad del juego, dibujado acá) ----------
+// Los colores son los del dibujo en código del juego (laberinto-de-hormigas/dibujo.js)
+const LAB = { bosque: '#2f4a2b', piso: '#e9d3a4', entrada: '#f3e4bf', seto: '#4f8a3c', arbusto: '#5fa646', claro: '#7cc25a', hormiga: '#8a3b2a', vista: '#fff3c4' };
+const { armarLaberinto, enRuta, vista: vistaDe, DIRECCIONES } = await import('../public/jugar/laberinto-de-hormigas/laberinto.js');
+const GIRO = { arriba: 0, derecha: 90, abajo: 180, izquierda: -90 };
+
+function laberintoSvg(lab, x0, y0, c) {
+	const { ancho, alto } = lab;
+	const px = (x) => x0 + x * c, py = (y) => y0 + y * c;
+	const centro = (i) => [px((i % ancho) + 0.5), py(Math.floor(i / ancho) + 0.5)];
+	let trazo = '';
+	for (let y = 0; y < alto; y++)
+		for (let x = 0; x < ancho; x++) {
+			const i = y * ancho + x, pa = lab.paredes[i];
+			const [a, b, d, e] = [px(x), py(y), px(x + 1), py(y + 1)];
+			if (pa & DIRECCIONES.arriba.bit && i !== lab.salida) trazo += `M${a} ${b}H${d}`;
+			if (pa & DIRECCIONES.izquierda.bit) trazo += `M${a} ${b}V${e}`;
+			if (x === ancho - 1 && pa & DIRECCIONES.derecha.bit) trazo += `M${d} ${b}V${e}`;
+			if (y === alto - 1 && pa & DIRECCIONES.abajo.bit && i !== lab.entrada) trazo += `M${a} ${e}H${d}`;
+		}
+	const hormigas = lab.hormigas.map((r) => ({ ...enRuta(lab, r, r.fase, 0), r }));
+	const vistas = hormigas
+		.flatMap((h) => vistaDe(lab, h.desde, h.mira, h.r.vision))
+		.map((i) => `<rect x="${px(i % ancho)}" y="${py(Math.floor(i / ancho))}" width="${c}" height="${c}" fill="${LAB.vista}" fill-opacity=".55"/>`)
+		.join('');
+	const arbustos = lab.casillas
+		.map((k, i) => (k === 'arbusto' ? i : -1))
+		.filter((i) => i >= 0)
+		.map((i) => {
+			const [x, y] = centro(i), r = c * 0.36;
+			const bolas = [[-0.45, 0.15, 0.55], [0.45, 0.15, 0.55], [0, -0.25, 0.62], [0, 0.35, 0.5]];
+			return `<g transform="translate(${x} ${y})">${bolas.map(([dx, dy, rr]) => `<circle cx="${dx * r}" cy="${dy * r}" r="${rr * r}" fill="${LAB.arbusto}" stroke="${CONTORNO}" stroke-width="${r * 0.12}"/>`).join('')}${bolas.map(([dx, dy, rr]) => `<circle cx="${dx * r}" cy="${dy * r}" r="${rr * r - r * 0.06}" fill="${LAB.arbusto}"/>`).join('')}<circle cx="${-0.3 * r}" cy="${-0.35 * r}" r="${r * 0.13}" fill="${LAB.claro}"/><circle cx="${0.25 * r}" cy="${-0.1 * r}" r="${r * 0.13}" fill="${LAB.claro}"/></g>`;
+		})
+		.join('');
+	const hormiga = (h) => {
+		const [x, y] = centro(h.desde), r = c * 0.3;
+		const patas = [-1, 1].flatMap((l) => [-0.35, 0.05, 0.45].map((dy) => `M0 ${dy * r}L${l * r * 0.95} ${dy * r + l * 0.1 * r}`)).join('');
+		const antenas = [-1, 1].map((l) => `M${l * r * 0.12} ${-r * 0.85}Q${l * r * 0.35} ${-r * 1.25} ${l * r * 0.45} ${-r * 1.2}`).join('');
+		const cuerpo = [[0.55, 0.42], [0, 0.28], [-0.62, 0.34]].map(([dy, rr]) => `<circle cy="${dy * r}" r="${rr * r}" fill="${LAB.hormiga}" stroke="${CONTORNO}" stroke-width="${r * 0.14}"/>`).join('');
+		const ojos = [-1, 1].map((l) => `<circle cx="${l * r * 0.14}" cy="${-r * 0.72}" r="${r * 0.08}" fill="#fff"/>`).join('');
+		return `<g transform="translate(${x} ${y}) rotate(${GIRO[h.mira]})"><path d="${patas}${antenas}" fill="none" stroke="${CONTORNO}" stroke-width="${r * 0.14}" stroke-linecap="round"/>${cuerpo}${ojos}</g>`;
+	};
+	// Tomás, provisorio (desde arriba, de espaldas): yendo hacia la salida desde la entrada
+	const [tx, ty] = centro(lab.entrada), tr = c * 0.36;
+	const tomas = `<g transform="translate(${tx} ${ty})" stroke="${CONTORNO}" stroke-width="${tr * 0.11}"><ellipse cy="${tr * 0.32}" rx="${tr * 0.55}" ry="${tr * 0.42}" fill="#4fb8ec"/><circle cy="${-tr * 0.38}" r="${tr * 0.5}" fill="#6b4423"/></g>`;
+	const [sx] = centro(lab.salida);
+	return `
+		<rect x="${x0}" y="${y0}" width="${ancho * c}" height="${alto * c}" fill="${LAB.piso}"/>
+		<rect x="${px(lab.entrada % ancho)}" y="${py(alto - 1)}" width="${c}" height="${c}" fill="${LAB.entrada}"/>
+		${vistas}
+		<defs><radialGradient id="luz"><stop offset="0" stop-color="#fff3c4" stop-opacity=".95"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></radialGradient></defs>
+		<circle cx="${sx}" cy="${y0}" r="${c * 1.2}" fill="url(#luz)"/>
+		<path d="${trazo}" fill="none" stroke="${CONTORNO}" stroke-width="${c * 0.3}" stroke-linecap="round" stroke-linejoin="round"/>
+		<path d="${trazo}" fill="none" stroke="${LAB.seto}" stroke-width="${c * 0.18}" stroke-linecap="round" stroke-linejoin="round"/>
+		${arbustos}${hormigas.map(hormiga).join('')}${tomas}`;
+}
+
+// Semilla y nivel elegidos a ojo: un laberinto con varias hormigas y arbustos a la vista
+const labPortada = () => armarLaberinto(4, 3);
+
+async function laberintoPortada() {
+	const lado = 512, lab = labPortada();
+	const c = Math.floor((lado - 120) / lab.alto);
+	const x0 = (lado - lab.ancho * c) / 2;
+	const contenido = `<svg xmlns="http://www.w3.org/2000/svg" width="${lado}" height="${lado}" viewBox="0 0 ${lado} ${lado}">
+		<rect width="${lado}" height="${lado}" fill="${LAB.bosque}"/>
+		${laberintoSvg(lab, x0, 24, c)}
+		${enDesarrollo(56, 430, 400, 64, 40)}
+	</svg>`;
+	const archivo = pub('img', 'juegos', 'laberinto-de-hormigas.webp');
+	await sharp(Buffer.from(contenido)).resize(256, 256).webp({ quality: 86 }).toFile(archivo);
+	console.log('✔', archivo.replace(raiz + '/', ''));
+	return sharp(Buffer.from(contenido)).png().toBuffer();
+}
+
+async function laberinto() {
+	const lab = labPortada();
+	const c = Math.floor((ALTO - 70) / lab.alto);
+	await guardarJpg(
+		svg(`<rect width="${ANCHO}" height="${ALTO}" fill="${LAB.bosque}"/>
+			${laberintoSvg(lab, 70, 35, c)}
+			${titulo('El laberinto', 830, 190, 96)}
+			${titulo('de las hormigas', 830, 290, 80)}
+			<rect x="610" y="350" width="440" height="78" rx="39" fill="#ffffff" stroke="${CONTORNO}" stroke-width="6"/>
+			<text x="830" y="403" text-anchor="middle" font-family="Luckiest Guy" font-size="42" fill="${CONTORNO}">Laberinto del día</text>
+			${enDesarrollo(650, 470, 360, 64, 40)}`),
+		pub('img', 'og', 'laberinto-de-hormigas.jpg'),
+	);
+}
+
 const TAREAS = {
 	inicio,
 	juegos,
@@ -279,6 +369,11 @@ const TAREAS = {
 		await iconos('keimy', portada);
 	},
 	'quesos-de-kiribiki': kiribiki,
+	'laberinto-de-hormigas': async () => {
+		const portada = await laberintoPortada();
+		await laberinto();
+		await iconos('laberinto-de-hormigas', portada);
+	},
 };
 const elegidas = process.argv.slice(2);
 for (const nombre of elegidas) if (!TAREAS[nombre]) throw new Error(`No existe la tarea "${nombre}". Hay: ${Object.keys(TAREAS).join(', ')}`);

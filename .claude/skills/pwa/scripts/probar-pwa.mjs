@@ -1,16 +1,17 @@
 // Prueba que un juego web sea instalable y ande sin internet, contra el build servido en local.
 //
 //   python3 -m http.server 4330 --bind 127.0.0.1 --directory dist   (en otra terminal)
-//   NODE_PATH=<carpeta con playwright>/node_modules node probar-pwa.mjs http://127.0.0.1:4330/jugar/<slug>/
+//   NODE_PATH=<carpeta con playwright>/node_modules node probar-pwa.mjs http://127.0.0.1:4330/jugar/<slug>/ [#boton-jugar]
 //
 // Chequea: service worker activo, manifest sin errores, instalable según Chrome, todo lo que pide el juego
 // guardado en la caché, y que sin conexión cargue el menú, se pueda jugar y el ranking avise.
-// Supone las convenciones de los juegos de Gramonia: #p-inicio (menú), #b-jugar, #hud y, si hay ranking,
+// Supone las convenciones de los juegos de Gramonia: #p-inicio (menú), #b-jugar (o el botón que se pase), #hud y, si hay ranking,
 // #b-ranking / #ranking-estado / #b-ranking-volver.
 import { createRequire } from 'node:module';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const url = process.argv[2];
+const JUGAR = process.argv[3] ?? '#b-jugar';
 if (!url) {
 	console.error('Uso: node probar-pwa.mjs http://127.0.0.1:4330/jugar/<slug>/');
 	process.exit(1);
@@ -47,7 +48,7 @@ try {
 	ok(installabilityErrors.length === 0, `Instalable según Chrome ${installabilityErrors.length ? JSON.stringify(installabilityErrors) : ''}`);
 
 	// Jugar un rato para que pida todo lo que usa (música incluida)
-	await page.click('#b-jugar');
+	await page.click(JUGAR);
 	await page.waitForTimeout(3000);
 	const guardados = await page.evaluate(async () => {
 		const urls = [];
@@ -79,7 +80,7 @@ try {
 		await page.click('#b-ranking-volver');
 	}
 
-	await page.click('#b-jugar');
+	await page.click(JUGAR);
 	await page.waitForTimeout(2500);
 	ok(await page.isVisible('#hud'), 'Sin conexión: se puede jugar');
 	ok(fallidos.length === 0, `Sin conexión: no falló ningún archivo propio ${fallidos.length ? JSON.stringify(fallidos) : ''}`);
