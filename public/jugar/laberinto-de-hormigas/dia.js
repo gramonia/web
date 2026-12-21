@@ -44,7 +44,7 @@ export function atrapadoTexto(atrapadas) {
 	return `atrapado ${atrapadas} ${atrapadas === 1 ? 'vez' : 'veces'}`;
 }
 
-/** El texto para compartir: sin datos de quien juega, solo la fecha, el tiempo y las atrapadas. */
-export function textoParaCompartir({ fecha, pasos, atrapadas, url }) {
-	return [`🐜 Laberinto de las hormigas · ${fechaCorta(fecha)}`, `⏱️ ${tiempo(pasos)} · ${atrapadoTexto(atrapadas)}`, '¿Lo podés pasar más rápido?', url].join('\n');
+/** El texto para compartir (sin el link): sin datos de quien juega, solo la fecha, el tiempo y las atrapadas. */
+export function textoParaCompartir({ fecha, pasos, atrapadas }) {
+	return [`🐜 Laberinto de las hormigas · ${fechaCorta(fecha)}`, `⏱️ ${tiempo(pasos)} · ${atrapadoTexto(atrapadas)}`, '¿Lo podés pasar más rápido?'].join('\n');
 }

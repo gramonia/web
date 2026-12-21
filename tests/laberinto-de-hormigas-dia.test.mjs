@@ -35,9 +35,9 @@ test('el texto para compartir: fecha, tiempo, atrapadas y el link, nada más', (
 	assert.equal(tiempo(102 * 120), '1:42');
 	assert.equal(tiempo(65 * 120 + 119), '1:05');
 	assert.equal(
-		textoParaCompartir({ fecha: HOY, pasos: 102 * 120, atrapadas: 2, url }),
-		`🐜 Laberinto de las hormigas · 21/12\n⏱️ 1:42 · atrapado 2 veces\n¿Lo podés pasar más rápido?\n${url}`,
+		textoParaCompartir({ fecha: HOY, pasos: 102 * 120, atrapadas: 2 }),
+		'🐜 Laberinto de las hormigas · 21/12\n⏱️ 1:42 · atrapado 2 veces\n¿Lo podés pasar más rápido?',
 	);
-	assert.match(textoParaCompartir({ fecha: HOY, pasos: 600, atrapadas: 1, url }), /atrapado 1 vez\n/);
-	assert.match(textoParaCompartir({ fecha: HOY, pasos: 600, atrapadas: 0, url }), /sin que me atrapen/);
+	assert.match(textoParaCompartir({ fecha: HOY, pasos: 600, atrapadas: 1 }), /atrapado 1 vez\n/);
+	assert.match(textoParaCompartir({ fecha: HOY, pasos: 600, atrapadas: 0 }), /sin que me atrapen/);
 });

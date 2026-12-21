@@ -11,7 +11,7 @@
 ## El laberinto del día (`dia.js`, sin DOM)
 - Se abre desde el menú o directo con `?modo=dia` (el link que se comparte): pantalla `p-dia` con la fecha, cómo te fue hoy y "Jugar".
 - **Dos intentos por día para el ranking** (`INTENTOS_DEL_DIA`): el intento se gasta **al empezar** (si se abandona, se pierde: la pausa lo avisa), así no se puede empezar de nuevo hasta tener una buena salida. Después se puede volver a jugar, sin ranking. Se guarda en `gramonia-laberinto-de-hormigas` → `dia`: `{ fecha, intentos, jugadas: [{ pasos, atrapadas, conRanking }] }`; de otro día, vacío. La partida va a la fecha en que empezó.
-- **Compartir** (en `p-dia` si ya jugaste y al terminar): `textoParaCompartir` con la fecha, el tiempo, las atrapadas y el link canónico con `?modo=dia`, sin datos de quien juega. `navigator.share` si hay; si no, al portapapeles con "¡Copiado!".
+- **Compartir** (en `p-dia` si ya jugaste y al terminar; `ofrecerCompartir` de `comun/compartir.js`): `textoParaCompartir` con la fecha, el tiempo y las atrapadas, y el link canónico con `?modo=dia`, sin datos de quien juega. El infinito comparte los laberintos pasados.
 - Tests: `tests/laberinto-de-hormigas-dia.test.mjs`.
 
 ## Ranking (`ranking.js`, `verificar-partida.js`; skill `ranking`)
