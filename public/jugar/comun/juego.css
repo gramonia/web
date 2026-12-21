@@ -236,6 +236,12 @@ h2 { font-size: clamp(26px, 5vw, 40px); font-size: clamp(26px, 5cqi, 40px); }
 .ranking-tabla tr.resaltada td { background: var(--resaltado); }
 .caperuza-icono { display: inline-flex; vertical-align: middle; }
 .caperuza-icono svg { display: block; }
+/* Compartir lo logrado (compartir.js) */
+.compartir { margin-top: 12px; }
+.compartir .redes-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+.compartir .redes-links .boton { min-height: 40px; padding: 8px 14px; font-size: 15px; }
+.compartir-estado { font-weight: 800; }
+.compartir-estado:empty { margin: 0; }
 .dia-ranking { margin-left: 6px; font-size: 13px; white-space: nowrap; }
 
 /* Pantallas bajas con el formulario: sin la imagen, para que entre todo */

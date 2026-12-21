@@ -7,6 +7,7 @@ import { crearVista } from '../comun/lienzo.js';
 import { crearBucle, alOcultar } from '../comun/bucle.js';
 import { crearArrastre } from '../comun/entrada.js';
 import { mostrar, llenarFin } from '../comun/pantallas.js';
+import { ofrecerCompartir } from '../comun/compartir.js';
 import { crearAlmacen } from '../comun/guardado.js';
 import { semillaNueva } from '../comun/azar.js';
 import { paleta } from '../comun/estetica.js';
@@ -212,6 +213,8 @@ function terminar() {
 	const fin = $('fin-kiribiki');
 	fin.src = gramos > 0 ? 'img/kiribiki-quesos.webp' : 'img/kiribiki-perdio.webp';
 	fin.alt = gramos > 0 ? 'Kiribiki, contento, con el bolso lleno de quesos' : 'Kiribiki, sentado y triste, con el bolso vacío';
+	if (gramos > 0) ofrecerCompartir($('fin-compartir'), { texto: `🧀 Los quesos de Kiribiki: junté ${kilos(gramos)} kg de queso. ¿Juntás más?` });
+	else $('fin-compartir').hidden = true;
 	ofrecerGuardado($('fin-ranking'), { registro: juego.registro, puntaje: gramos, alVerRanking: abrirRanking });
 	prepararPartida();
 	juego.estado = 'final';

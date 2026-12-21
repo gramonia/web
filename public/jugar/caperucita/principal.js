@@ -5,6 +5,7 @@ import { cargarSheets, cargarImagen, tintarCaperuza, tintarFlor, arcoirisPorMati
 import { crearDibujo } from './dibujo.js';
 import { crearBoton } from '../comun/entrada.js';
 import { mostrar as mostrarPantalla } from '../comun/pantallas.js';
+import { ofrecerCompartir } from '../comun/compartir.js';
 import { ajustarLienzo } from '../comun/lienzo.js';
 import { crearBucle, alOcultar } from '../comun/bucle.js';
 import { paleta } from '../comun/estetica.js';
@@ -480,6 +481,8 @@ function gameOver() {
 			? 'Volvés a correr hasta la pluma desde el principio del tramo, con 3 corazones. Los siete colores ya los tenés.'
 			: `Volvés a buscar flores ${COLORES[juego.nivel - 1].plural} desde 0, con 3 corazones. Los colores que ya tenés no se pierden.`;
 	mostrar('p-gameover');
+	if (juego.puntos > 0) ofrecerCompartir($('gameover-compartir'), { texto: `🌸 Regina y las flores del arcoíris: hice ${juego.puntos} puntos. ¿Me ganás?` });
+	else $('gameover-compartir').hidden = true;
 	ofrecerGuardado($('gameover-ranking'), { registro: juego.registro, puntaje: juego.puntos, alVerRanking: abrirRanking });
 	prepararPartida();
 	$('b-reintentar').focus();

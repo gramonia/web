@@ -5,6 +5,7 @@ import { dibujar, cargarSprites } from './dibujo.js';
 import { crearVista } from '../comun/lienzo.js';
 import { crearBucle, alOcultar } from '../comun/bucle.js';
 import { mostrar, llenarFin } from '../comun/pantallas.js';
+import { ofrecerCompartir } from '../comun/compartir.js';
 import { crearAlmacen } from '../comun/guardado.js';
 import { semillaNueva } from '../comun/azar.js';
 import { anotarPaso } from './registro.js';
@@ -196,6 +197,8 @@ function terminar() {
 	if (!p.ganado) sonidos.fin();
 	verJuego(false);
 	mostrar('p-fin');
+	if (puntos > 0) ofrecerCompartir($('fin-compartir'), { texto: p.ganado ? `🌳 Subir al Árbol: ¡llegué a la copa con ${puntos} puntos!` : `🌳 Subir al Árbol: subí ${metros(p)} m e hice ${puntos} puntos. ¿Me ganás?` });
+	else $('fin-compartir').hidden = true;
 	ofrecerGuardado($('fin-ranking'), { registro: juego.registro, puntaje: puntos, alVerRanking: abrirRanking });
 	prepararPartida();
 	$('b-otra-vez').focus();

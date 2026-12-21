@@ -6,6 +6,7 @@ import { crearVista } from '../comun/lienzo.js';
 import { crearBucle, alOcultar } from '../comun/bucle.js';
 import { crearBoton } from '../comun/entrada.js';
 import { mostrar, llenarFin } from '../comun/pantallas.js';
+import { ofrecerCompartir } from '../comun/compartir.js';
 import { crearAlmacen } from '../comun/guardado.js';
 import { semillaNueva } from '../comun/azar.js';
 import { configurarSonido, activarAudio, alternarSilencio, estaSilenciado, tono, melodia } from '../comun/sonido.js';
@@ -74,6 +75,8 @@ function terminar() {
 	const puntos = juego.partida.puntos;
 	const nuevoRecord = almacen.guardarRecord(puntos);
 	llenarFin($('p-fin'), { puntos, record: almacen.leerRecord(), nuevoRecord });
+	if (puntos > 0) ofrecerCompartir($('fin-compartir'), { texto: `__NOMBRE__: hice ${puntos} puntos. ¿Me ganás?` });
+	else $('fin-compartir').hidden = true;
 	sonidos.fin();
 	mostrar('p-fin');
 }
