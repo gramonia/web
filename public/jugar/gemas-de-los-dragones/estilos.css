@@ -1,0 +1,44 @@
+/* La base (pantallas, carteles, botones, HUD) y el tablero son los comunes. Acá, solo lo propio de Las gemas de los dragones. */
+@import url("../comun/juego.css");
+@import url("../comun/tablero.css");
+
+:root { --fondo-tablero: url("/img/montana-dragon/fondo.webp"); }
+
+.numero { font: normal clamp(18px, 6cqi, 30px)/1 var(--letra-titulo); }
+.fija .numero { color: var(--lila-oscuro); }
+.tablero .numero { font-size: calc(58cqw / var(--n)); font-size: calc(min(100cqw, 100cqh) * .58 / var(--n)); }
+
+/* Anotaciones: hasta 9 en chiquito */
+.casilla .notas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: center; width: 92%; height: 92%; }
+.notas img { width: 100%; height: auto; }
+.notas .numero { font: 800 calc(min(100cqw, 100cqh) * .26 / var(--n))/1.15 var(--letra-texto); text-align: center; }
+
+/* Las gemas para elegir */
+.piezas { grid-area: piezas; display: grid; grid-template-columns: repeat(var(--columnas), minmax(0, 1fr)); gap: 7px; padding-bottom: 3px; }
+.pieza {
+	display: grid;
+	place-items: center;
+	height: 44px;
+	padding: 0;
+	background: var(--tarjeta);
+	color: var(--contorno);
+	border: var(--trazo) solid var(--contorno);
+	border-radius: var(--borde-boton);
+	box-shadow: 0 3px 0 var(--contorno);
+	font: 800 14px/1 var(--letra-texto);
+	cursor: grab;
+	touch-action: none;
+}
+.pieza img { width: 34px; height: 34px; pointer-events: none; }
+.pieza.sacar { cursor: pointer; }
+.pieza.activa { background: var(--resaltado); transform: translateY(2px); box-shadow: 0 1px 0 var(--contorno), 0 0 0 3px var(--oro); }
+.pieza.completa { background: var(--pasto); }
+.pieza.completa > * { opacity: .35; }
+
+.gema-llevada { position: fixed; z-index: 5; width: 56px; height: 56px; translate: -50% -50%; pointer-events: none; }
+.gema-llevada.dedo { translate: -50% calc(-50% - 20px); }
+
+@media (orientation: landscape) and (min-height: 600px) {
+	.pieza { height: 56px; }
+	.pieza img { width: 44px; height: 44px; }
+}

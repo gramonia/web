@@ -34,6 +34,9 @@
     "computadora": ["compu", "navegador"],
     "flor": ["flor", "regina"],
     "caperucita": ["caperucita", "regina", "batalla"],
+    "sudoku": ["sudoku", "pensar"],
+    "gema": ["gema"],
+    "logica": ["pensar"],
     "dificil": ["pensar", "niveles"],
     "facil": ["relajado", "un-dedo"]
   },

@@ -230,5 +230,27 @@
     "plataformas": {
       "local": "/jugar/batalla-de-caperucitas/"
     }
+  },
+  {
+    "nombre": "Las gemas de los dragones",
+    "slug": "gemas-de-los-dragones",
+    "descripcion": "Los dragones de la Montaña Dragón aman las gemas. Ayudalos a engarzar las de las nueve islas sin repetir ninguna en la misma fila, columna ni bloque. Un sudoku con gemas en lugar de números, de 4, 6 y 9, con pistas y sin apuro.",
+    "portada": "/img/juegos/gemas-de-los-dragones.webp",
+    "tipo": "Sudoku de gemas",
+    "estado": "En desarrollo",
+    "categoria": "pensar",
+    "tags": [
+      "pensar",
+      "niveles",
+      "relajado",
+      "un-dedo"
+    ],
+    "zona": "montana-dragon",
+    "personajes": [
+      "Dragones"
+    ],
+    "plataformas": {
+      "local": "/jugar/gemas-de-los-dragones/"
+    }
   }
 ]
