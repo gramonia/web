@@ -20,6 +20,8 @@ Módulos ES sin build y sin dependencias, que usan todos los juegos de `public/j
 | `tokens.css` | Colores, letras, bordes y sombras de Gramonia (`--contorno`, `--oro`, `--letra-titulo`, `--borde-dibujo`…). Los usan el sitio y todos los juegos. Guía: `docs/estetica.md`. |
 | `estetica.js` | Los tokens para el canvas: `paleta()` → `{ contorno, oro, fuego, … }` ya resueltos, `token(nombre)`, `letra('titulo', 24)` para `ctx.font`. |
 | `juego.css` | Estilos base de pantallas, carteles, botones, HUD y `.anuncio` (aviso breve durante la partida) de la plantilla (importa `tokens.css`). |
+| `tablero.js` | Juegos de pensar con casillas, sin canvas: `crearTablero(contenedor, { n, separa, alTocar, alMover })` → `pintar(i, { clases, contenido, etiqueta, fondo })`, `animar(i, clase)`, `flecha(tecla, desde)`, `casillaDe(elemento)`; las casillas son botones y `separa(a, b)` dice dónde va línea gruesa. `pintarNiveles(contenedor, { tramos, hechos, alElegir, alAzar })`, `primerSinHacer`, `nivelAbierto`, `escucharTeclas({ alEspacio, alPausa, alSonido, alTecla })`. |
+| `tablero.css` | Lo que va con `tablero.js` (se importa después de `juego.css`): fondo con velo (`--fondo-tablero`), `.mesa` (HUD, globo, tablero, piezas y botones; acostado y en la compu, el tablero a la izquierda), casillas y sus estados, menú de niveles. |
 
 ## Dibujos compartidos (`img/`)
 
