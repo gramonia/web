@@ -5,7 +5,7 @@
 - **Controles**: tocar las casillas. En la compu, flechas y Espacio o Enter; P o Escape pausa, M sonido, Espacio empieza desde el inicio.
 
 ## Modos (`modos.js`, sin DOM; `tests/dragones-en-su-nido-modos.test.mjs`)
-- **Subir la montaña** (`subida`): tabla `SUBIDA`. Crece el tablero y, a igual tamaño, se elige el más difícil `entre` varios (`descartes`: cuántas casillas hay que descartar pensando). No se pierde ni se termina.
+- **Subir la montaña** (`subida`): tabla `SUBIDA`. Crece el tablero y cuánto hay que pensar (`piensa`: rango de `descartes`, las casillas que hay que descartar para resolverlo), siempre más que en el escalón anterior; se prueban hasta `INTENTOS` tableros. El cartel del final avisa solo cuando el que sigue sube de escalón. No se pierde ni se termina.
 - **Nido del día** (`dia`): uno por día (`DIA`), igual para todos; clave `nido-del-dia` de `semillaDelDia`, no cambiarla. Directo con `?modo=dia`. Vale la primera vez que se resuelve.
 - **Niveles** (`niveles`): los de `config.js`, y al azar por tramo.
 

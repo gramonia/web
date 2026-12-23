@@ -6,20 +6,23 @@ import { armar, armarNivel, deducir } from './reglas.js';
 import { mezclar } from '../comun/azar.js';
 import { semillaDelDia, fechaCorta, conAyudas } from '../comun/dia.js';
 
-// Dificultad de la subida: desde qué tablero (el primero es el 0), de cuántos dragones y entre cuántos se elige el que
-// más hay que pensar (a igual tamaño, un tablero puede salir muy fácil o muy difícil)
+// Dificultad de la subida: desde qué tablero (el primero es el 0), de cuántos dragones y cuánto hay que pensar
+// (`descartes`, de mínimo a máximo). A igual tamaño un tablero sale muy fácil o muy difícil: por eso se pide un rango,
+// siempre más alto que el anterior, también cuando crece el tablero.
 export const SUBIDA = [
-	{ desde: 0, n: 5, entre: 1 },
-	{ desde: 2, n: 5, entre: 4 },
-	{ desde: 4, n: 6, entre: 1 },
-	{ desde: 6, n: 6, entre: 5 },
-	{ desde: 9, n: 7, entre: 1 },
-	{ desde: 12, n: 7, entre: 5 },
-	{ desde: 16, n: 8, entre: 1 },
-	{ desde: 20, n: 8, entre: 4 },
-	{ desde: 26, n: 8, entre: 8 },
-	{ desde: 34, n: 8, entre: 16 },
+	{ desde: 0, n: 5, piensa: [1, 3] },
+	{ desde: 2, n: 5, piensa: [4, 6] },
+	{ desde: 4, n: 6, piensa: [7, 9] },
+	{ desde: 6, n: 6, piensa: [10, 12] },
+	{ desde: 9, n: 7, piensa: [13, 15] },
+	{ desde: 12, n: 7, piensa: [16, 18] },
+	{ desde: 16, n: 8, piensa: [19, 21] },
+	{ desde: 20, n: 8, piensa: [22, 24] },
+	{ desde: 26, n: 8, piensa: [25, 28] },
+	{ desde: 34, n: 8, piensa: [29, 64] },
 ];
+// Tope de tableros que se prueban, para que no tarde en un celu viejo: si ninguno entra en el rango, va el más cercano
+const INTENTOS = 60;
 
 export const DIA = { n: 7 };
 
@@ -32,12 +35,13 @@ export function descartes(p) {
 	return fuera.size;
 }
 
-function masDificil(n, entre, semilla) {
-	let mejor = null, cuanto = -1;
-	for (let k = 0; k < entre; k++) {
+function conDificultad({ n, piensa: [min, max] }, semilla) {
+	let mejor = null, lejos = Infinity;
+	for (let k = 0; k < INTENTOS && lejos > 0; k++) {
 		const p = armar(n, k ? Math.floor(mezclar(semilla + k) * 0x100000000) : semilla);
 		const d = descartes(p);
-		if (d > cuanto) [mejor, cuanto] = [p, d];
+		const falta = Math.max(min - d, d - max, 0);
+		if (falta < lejos) [mejor, lejos] = [p, falta];
 	}
 	return mejor;
 }
@@ -45,7 +49,7 @@ function masDificil(n, entre, semilla) {
 /** El tablero de una partida: `{ modo, paso, semilla }`, `{ modo, fecha }` o `{ modo, nivel | tramo, semilla }`. */
 export function armarPartida({ modo, paso, fecha, nivel, tramo, semilla }) {
 	if (modo === 'dia') return armar(DIA.n, semillaDelDia('nido-del-dia', fecha));
-	if (modo === 'subida') return masDificil(dificultad(paso).n, dificultad(paso).entre, semilla);
+	if (modo === 'subida') return conDificultad(dificultad(paso), semilla);
 	if (nivel != null) return armarNivel(nivel);
 	return armar(TRAMOS[tramo].azar, semilla);
 }

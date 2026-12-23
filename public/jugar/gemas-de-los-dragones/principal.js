@@ -1,7 +1,7 @@
 // Las gemas de los dragones: sus jugadas y su tablero. Los modos, el guardado y las pantallas, en ../comun/partidas.js.
 import { NIVELES, TRAMOS, GEMAS } from './config.js';
 import { candidatas, choques, deducir, forma } from './reglas.js';
-import { armarPartida, textoDelDia, textoDeSubida } from './modos.js';
+import { armarPartida, dificultad, textoDelDia, textoDeSubida } from './modos.js';
 import { crearTablero } from '../comun/tablero.js';
 import { crearPartidas } from '../comun/partidas.js';
 
@@ -13,6 +13,7 @@ const juego = crearPartidas({
 	tramos: TRAMOS,
 	niveles: NIVELES,
 	armarPartida,
+	dificultad,
 	inicial: (p) => p.inicio.slice(),
 	sirve: (p, t) => t.length === p.inicio.length && p.inicio.every((v, i) => !v || t[i] === v),
 	resuelta: ({ t }) => !t.includes(0),

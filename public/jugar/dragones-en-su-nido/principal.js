@@ -2,7 +2,7 @@
 // Cada casilla: 0 vacía, 1 "acá no", 2 dragón.
 import { NIVELES, TRAMOS, NIDOS } from './config.js';
 import { choca, deducir } from './reglas.js';
-import { armarPartida, textoDelDia, textoDeSubida } from './modos.js';
+import { armarPartida, dificultad, textoDelDia, textoDeSubida } from './modos.js';
 import { crearTablero } from '../comun/tablero.js';
 import { crearPartidas } from '../comun/partidas.js';
 
@@ -19,6 +19,7 @@ const juego = crearPartidas({
 	tramos: TRAMOS,
 	niveles: NIVELES,
 	armarPartida,
+	dificultad,
 	inicial: (p) => Array(p.n * p.n).fill(VACIA),
 	sirve({ n, zonas }, t) {
 		if (t.length !== n * n || !t.every((v) => [VACIA, ACA_NO, DRAGON].includes(v))) return false;

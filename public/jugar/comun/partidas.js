@@ -14,12 +14,13 @@ const $ = (id) => document.getElementById(id);
 /**
  * - `tramos` y `niveles`: los de config.js. `armarPartida(que)`: el tablero de `{ modo: 'subida', paso, semilla }`,
  *   `{ modo: 'dia', fecha }` o `{ modo: 'niveles', nivel | tramo, semilla }`; trae `n`.
+ * - `dificultad(paso)`: el escalón de la subida (el mismo objeto mientras no sube).
  * - `inicial(p)`: las casillas al empezar. `sirve(p, t)`: si unas casillas guardadas son de ese tablero.
  * - `resuelta(partida)`; `alAbrir(partida)`: arma el tablero en pantalla; `pintar()`; `alTecla(e)`: devuelve si la usó.
  * - `preferencias`: las propias del juego, con su valor inicial.
  * - `textos`: { idea, resuelto, dia ("Gemas del día"), final, finalDia, compartirDia(dia), compartirSubida(cuantos) }.
  */
-export function crearPartidas({ slug, tramos, niveles, armarPartida, inicial, sirve, resuelta, alAbrir, pintar, alTecla, preferencias = {}, textos }) {
+export function crearPartidas({ slug, tramos, niveles, armarPartida: armar, dificultad, inicial, sirve, resuelta, alAbrir, pintar, alTecla, preferencias = {}, textos }) {
 	const parametros = new URLSearchParams(location.search);
 	const almacen = crearAlmacen(`gramonia-${slug}`);
 	// `subida`: tableros resueltos subiendo. `dia`: { fecha, ayudas } del último día resuelto. `partidas`: la empezada
@@ -32,6 +33,14 @@ export function crearPartidas({ slug, tramos, niveles, armarPartida, inicial, si
 	});
 	// { que, p (tablero armado), n, t (las casillas), notas, ayudas (pistas pedidas), pasos, pista } y lo que sume el juego
 	let partida = null;
+
+	// El último tablero armado: al retomar se pide dos veces el mismo, y los difíciles tardan
+	let armado = { clave: null, p: null };
+	const armarPartida = (que) => {
+		const clave = JSON.stringify(que);
+		if (armado.clave !== clave) armado = { clave, p: armar(que) };
+		return armado.p;
+	};
 
 	const hoy = () => fechaArgentina(Date.now());
 	const sonar = (...notas) => melodia(notas, 0.11, 'triangle', 0.18);
@@ -100,7 +109,7 @@ export function crearPartidas({ slug, tramos, niveles, armarPartida, inicial, si
 		$('mesa').hidden = true;
 		const { subida } = guardado;
 		$('b-dia').textContent = `📅 ${textos.dia} · ${fechaCorta(hoy())}`;
-		$('inicio-estado').textContent = subida ? `Subiendo la montaña, vas por el tablero ${subida + 1}.` : 'Subiendo la montaña, cada tablero es un poco más difícil.';
+		$('inicio-estado').textContent = subida ? `Subiendo la montaña, vas por el tablero ${subida + 1}.` : 'Subiendo la montaña, los tableros se ponen cada vez más difíciles.';
 		mostrar('p-inicio');
 	}
 
@@ -178,7 +187,8 @@ export function crearPartidas({ slug, tramos, niveles, armarPartida, inicial, si
 		if (modo === 'subida') {
 			guardado.subida++;
 			almacen.escribir({ subida: guardado.subida });
-			$('fin-texto').textContent = `Ya subiste ${guardado.subida} ${guardado.subida === 1 ? 'tablero' : 'tableros'} de la montaña. El que sigue es un poco más difícil.`;
+			const sube = dificultad(guardado.subida) !== dificultad(guardado.subida - 1);
+			$('fin-texto').textContent = `Ya subiste ${guardado.subida} ${guardado.subida === 1 ? 'tablero' : 'tableros'} de la montaña.${sube ? ' ¡Ojo, el que sigue es más difícil!' : ''}`;
 			ofrecerCompartir(compartir, { texto: textos.compartirSubida(guardado.subida) });
 			return ['Seguir subiendo', jugarSubida];
 		}

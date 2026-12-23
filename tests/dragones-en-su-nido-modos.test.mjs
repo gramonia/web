@@ -4,22 +4,25 @@ import assert from 'node:assert/strict';
 import { SUBIDA, DIA, armarPartida, descartes, dificultad, textoDelDia, textoDeSubida } from '../public/jugar/dragones-en-su-nido/modos.js';
 import { soluciones } from '../public/jugar/dragones-en-su-nido/reglas.js';
 
-const mediana = (l) => l.sort((a, b) => a - b)[Math.floor(l.length / 2)];
-
 test('la subida es cada vez más difícil y no se termina', () => {
 	assert.equal(SUBIDA[0].desde, 0);
 	SUBIDA.slice(1).forEach((f, k) => {
 		const antes = SUBIDA[k];
 		assert.ok(f.desde > antes.desde);
-		assert.ok(f.n > antes.n || (f.n === antes.n && f.entre > antes.entre), `la fila ${k + 1} no es más difícil`);
+		assert.ok(f.n >= antes.n && f.piensa[0] > antes.piensa[1], `la fila ${k + 1} no es más difícil`);
 	});
 	assert.equal(dificultad(5000), SUBIDA.at(-1));
 });
 
-test('a igual tamaño, elegir entre más tableros da que pensar más', () => {
-	const que = (paso) => mediana(Array.from({ length: 15 }, (_, s) => descartes(armarPartida({ modo: 'subida', paso, semilla: 100 + s }))));
-	assert.ok(que(20) > que(16));
-	assert.ok(que(34) > que(20));
+test('cada tablero de la subida da que pensar lo que pide su escalón', () => {
+	for (const { desde, piensa: [min, max] } of SUBIDA) {
+		let afuera = 0;
+		for (let s = 0; s < 12; s++) {
+			const d = descartes(armarPartida({ modo: 'subida', paso: desde, semilla: 100 + s * 977 }));
+			if (d < min || d > max) afuera++;
+		}
+		assert.ok(afuera <= 1, `desde ${desde}: ${afuera} de 12 fuera del rango`); // el tope de intentos deja pasar alguno
+	}
 });
 
 test('cada escalón tiene una sola solución y la misma semilla arma el mismo', () => {
