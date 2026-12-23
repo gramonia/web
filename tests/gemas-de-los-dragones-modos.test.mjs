@@ -1,7 +1,8 @@
 // Tests de los modos de Las gemas de los dragones (public/jugar/gemas-de-los-dragones/modos.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SUBIDA, DIA, armarPartida, anotarDia, dificultad, resueltoHoy, textoDelDia, textoDeSubida } from '../public/jugar/gemas-de-los-dragones/modos.js';
+import { anotarDia, resueltoHoy } from '../public/jugar/comun/dia.js';
+import { SUBIDA, DIA, armarPartida, dificultad, textoDelDia, textoDeSubida } from '../public/jugar/gemas-de-los-dragones/modos.js';
 import { resolver } from '../public/jugar/gemas-de-los-dragones/reglas.js';
 
 const puestas = (p) => p.inicio.filter(Boolean).length;

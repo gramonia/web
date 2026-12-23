@@ -1,68 +1,48 @@
-// Las gemas de los dragones: une el modelo (reglas.js), el tablero de botones y la base común (../comun/).
+// Las gemas de los dragones: sus jugadas y su tablero. Los modos, el guardado y las pantallas, en ../comun/partidas.js.
 import { NIVELES, TRAMOS, GEMAS } from './config.js';
 import { candidatas, choques, deducir, forma } from './reglas.js';
-import { anotarDia, armarPartida, conAyudas, resueltoHoy, textoDelDia, textoDeSubida } from './modos.js';
-import { crearTablero, escucharTeclas, pintarNiveles } from '../comun/tablero.js';
-import { mostrar, pantallaVisible } from '../comun/pantallas.js';
-import { fechaArgentina, fechaCorta } from '../comun/dia.js';
-import { ofrecerCompartir, linkDelJuego } from '../comun/compartir.js';
-import { crearAlmacen } from '../comun/guardado.js';
-import { semillaNueva } from '../comun/azar.js';
-import { configurarSonido, activarAudio, alternarSilencio, estaSilenciado, melodia } from '../comun/sonido.js';
+import { armarPartida, textoDelDia, textoDeSubida } from './modos.js';
+import { crearTablero } from '../comun/tablero.js';
+import { crearPartidas } from '../comun/partidas.js';
 
-const PARAMETROS = new URLSearchParams(location.search);
-const DEBUG = PARAMETROS.get('debug') === '1';
 const $ = (id) => document.getElementById(id);
-
-const almacen = crearAlmacen('gramonia-gemas-de-los-dragones');
-// `subida`: tableros resueltos subiendo. `dia`: { fecha, ayudas } del último día resuelto. `partidas`: la empezada de
-// cada modo, así jugar el del día no pisa la subida.
-const guardado = { hechos: [], subida: 0, dia: null, partidas: {}, numeros: false, silencio: false, ...almacen.leer() };
-const hoy = () => fechaArgentina(Date.now());
-configurarSonido({
-	preferencias: { efectos: !guardado.silencio, musica: !guardado.silencio },
-	volumen: 0.5,
-	alCambiar: ({ efectos }) => almacen.escribir({ silencio: !efectos }),
-});
-const sonar = (...notas) => melodia(notas, 0.11, 'triangle', 0.18);
-
-const IDEA = 'Tocá un hueco y después la gema que va ahí. También podés arrastrarla.';
-
 let tablero = null;
-// { que ({ modo, … }: qué tablero es, ver armarPartida), p (tablero armado), n, t (lo puesto), notas, ayudas (pistas
-// pedidas), elegida, activa, anotando, pasos, pista }
-let partida = null;
+
+const juego = crearPartidas({
+	slug: 'gemas-de-los-dragones',
+	tramos: TRAMOS,
+	niveles: NIVELES,
+	armarPartida,
+	inicial: (p) => p.inicio.slice(),
+	sirve: (p, t) => t.length === p.inicio.length && p.inicio.every((v, i) => !v || t[i] === v),
+	resuelta: ({ t }) => !t.includes(0),
+	alAbrir,
+	pintar,
+	alTecla,
+	preferencias: { numeros: false },
+	textos: {
+		idea: 'Tocá un hueco y después la gema que va ahí. También podés arrastrarla.',
+		dia: 'Gemas del día',
+		resuelto: '¡Todas engarzadas!',
+		final: 'Los dragones echaron humito de la sorpresa.',
+		finalDia: 'Resolviste las gemas del día. ¡Mañana hay otras!',
+		compartirDia: textoDelDia,
+		compartirSubida: textoDeSubida,
+	},
+});
+const { guardado, decir, sonar, jugando, terminada } = juego;
 
 const mayuscula = (s) => s[0].toUpperCase() + s.slice(1);
 const nombreDe = (v) => (guardado.numeros ? `el ${v}` : GEMAS[v - 1]);
 const dibujoDe = (v) => (guardado.numeros ? `<span class="numero">${v}</span>` : `<img src="img/gema-${v}.webp" alt="" draggable="false">`);
-const decir = (texto) => { $('globo').textContent = texto; };
-const terminada = () => !partida || !partida.t.includes(0);
-const jugando = () => partida && pantallaVisible() === null && !terminada();
 
-// ---------- Partida ----------
-function guardarPartida() {
-	const { que, t, notas, ayudas } = partida;
-	if (terminada()) delete guardado.partidas[que.modo];
-	else guardado.partidas[que.modo] = { que, t, notas, ayudas };
-	almacen.escribir({ partidas: guardado.partidas });
-}
-
-const titulo = ({ modo, paso, fecha, nivel }) => {
-	if (modo === 'subida') return `Tablero ${paso + 1}`;
-	if (modo === 'dia') return `Del día · ${fechaCorta(fecha)}`;
-	return nivel == null ? 'Al azar' : `Nivel ${nivel + 1}`;
-};
-
-function abrir(que, { t, notas = {}, ayudas = 0 } = {}) {
-	activarAudio();
-	const p = armarPartida(que);
-	const { n } = p;
-	partida = { que, p, n, t: t ?? p.inicio.slice(), notas, ayudas, elegida: null, activa: 0, anotando: false, pasos: [], pista: null };
+// ---------- Tablero ----------
+function alAbrir(partida) {
+	const { n } = partida;
+	Object.assign(partida, { elegida: null, activa: 0, anotando: false });
 	const { bf, bc } = forma(n);
 	const bloque = (i) => `${Math.floor(i / n / bf)}-${Math.floor((i % n) / bc)}`;
 	tablero = crearTablero($('tablero'), { n, separa: (a, b) => bloque(a) !== bloque(b), alTocar: tocarCasilla, alMover: elegirCasilla });
-	$('nivel').textContent = titulo(que);
 	$('piezas').style.setProperty('--columnas', n === 6 ? 7 : 5);
 	$('piezas').replaceChildren(...Array.from({ length: n + 1 }, (_, k) => {
 		const v = k < n ? k + 1 : 0;
@@ -74,38 +54,10 @@ function abrir(que, { t, notas = {}, ayudas = 0 } = {}) {
 		else b.textContent = 'Sacar';
 		return b;
 	}));
-	$('mesa').hidden = false;
-	mostrar(null);
-	decir(t ? 'Seguimos donde estabas.' : IDEA);
-	guardarPartida();
-	pintar();
 }
 
-// La partida empezada de un modo, si sirve: la del día, solo hoy; y si no se puede leer (otra versión, datos rotos),
-// se empieza de nuevo en vez de trabar el juego.
-function empezada(modo) {
-	const g = guardado.partidas[modo];
-	if (!g || !Array.isArray(g.t) || g.que?.modo !== modo) return null;
-	if (modo === 'dia' && g.que.fecha !== hoy()) return null;
-	if (modo === 'subida' && g.que.paso !== guardado.subida) return null;
-	if (modo === 'niveles' && !NIVELES[g.que.nivel] && !TRAMOS[g.que.tramo]) return null;
-	const { inicio } = armarPartida(g.que);
-	return g.t.length === inicio.length && inicio.every((v, i) => !v || g.t[i] === v) ? g : null;
-}
-const seguirOAbrir = (modo, nueva) => {
-	const g = empezada(modo);
-	if (g) abrir(g.que, g);
-	else abrir({ modo, ...nueva() });
-};
-
-const jugarSubida = () => seguirOAbrir('subida', () => ({ paso: guardado.subida, semilla: semillaNueva() }));
-const jugarDia = () => seguirOAbrir('dia', () => ({ fecha: hoy() }));
-const jugarNivel = (nivel) => abrir({ modo: 'niveles', nivel });
-const jugarAlAzar = (tramo) => abrir({ modo: 'niveles', tramo, semilla: semillaNueva() });
-
-// ---------- Pantalla ----------
-function pintar({ nueva = -1, repetidas = [] } = {}) {
-	const { p, n, t, notas, elegida, activa, pista } = partida;
+function pintar() {
+	const { p, n, t, notas, elegida, activa, pista, anotando } = juego.actual;
 	const vecinas = new Set(elegida === null ? [] : forma(n).vecinas[elegida]);
 	t.forEach((v, i) => {
 		const anotadas = !v && notas[i]?.length ? notas[i] : null;
@@ -121,8 +73,6 @@ function pintar({ nueva = -1, repetidas = [] } = {}) {
 			etiqueta: v ? `${nombre(v)}${p.inicio[i] ? ', fija' : ''}` : anotadas ? `vacía, anotaste ${anotadas.map(nombre).join(', ')}` : 'vacía',
 		});
 	});
-	if (nueva >= 0) tablero.animar(nueva, 'nueva');
-	for (const i of repetidas) tablero.animar(i, 'choca');
 	for (const b of $('piezas').children) {
 		const v = Number(b.dataset.v);
 		if (!v) continue;
@@ -135,90 +85,38 @@ function pintar({ nueva = -1, repetidas = [] } = {}) {
 		b.setAttribute('aria-pressed', activa === v);
 		b.classList.toggle('completa', t.filter((x) => x === v).length === n);
 	}
-	$('b-anotar').setAttribute('aria-pressed', partida.anotando);
-	$('b-deshacer').disabled = !partida.pasos.length;
-}
-
-function pintarHud() {
+	$('b-anotar').setAttribute('aria-pressed', anotando);
 	$('b-numeros').setAttribute('aria-pressed', guardado.numeros);
-	$('b-sonido').textContent = estaSilenciado() ? '🔇' : '🔊';
-	$('b-sonido').setAttribute('aria-label', estaSilenciado() ? 'Activar sonido' : 'Silenciar');
 }
-
-function irAlInicio() {
-	$('mesa').hidden = true;
-	const { subida } = guardado;
-	$('b-dia').textContent = `📅 Gemas del día · ${fechaCorta(hoy())}`;
-	$('inicio-estado').textContent = subida ? `Subiendo la montaña, vas por el tablero ${subida + 1}.` : 'Subiendo la montaña, cada tablero es un poco más difícil.';
-	mostrar('p-inicio');
-}
-
-const compartirDia = (contenedor, dia) => ofrecerCompartir(contenedor, { texto: textoDelDia(dia), url: linkDelJuego('?modo=dia') });
-
-function irAlDia() {
-	$('mesa').hidden = true;
-	const resuelto = resueltoHoy(guardado.dia, hoy()), aMedias = empezada('dia');
-	$('dia-fecha').textContent = fechaCorta(hoy());
-	$('dia-estado').textContent = resuelto ? `Hoy ya lo resolviste: ${conAyudas(resuelto.ayudas)} · Mañana hay otro` : aMedias ? 'Lo dejaste empezado.' : 'Mañana hay otro.';
-	$('b-dia-jugar').textContent = aMedias ? '▶ Seguir' : resuelto ? '▶ Volver a jugar' : '▶ Jugar';
-	if (resuelto) compartirDia($('dia-compartir'), resuelto);
-	else $('dia-compartir').hidden = true;
-	mostrar('p-dia');
-	$('b-dia-jugar').focus();
-}
-
-function irANiveles() {
-	$('mesa').hidden = true;
-	pintarNiveles($('niveles'), { tramos: TRAMOS, hechos: guardado.hechos, alElegir: jugarNivel, alAzar: jugarAlAzar });
-	const g = empezada('niveles');
-	$('b-seguir-nivel').hidden = !g;
-	if (g) {
-		$('b-seguir-nivel').textContent = `▶ Seguir: ${titulo(g.que)}`;
-		$('b-seguir-nivel').onclick = () => abrir(g.que, g);
-	}
-	mostrar('p-niveles');
-}
-
-function pausar() {
-	if (!jugando()) return;
-	mostrar('p-pausa');
-	$('b-seguir').focus();
-}
-const seguir = () => mostrar(null);
 
 // ---------- Jugadas ----------
-const recordar = () => {
-	partida.pasos.push([partida.t.slice(), structuredClone(partida.notas)]);
-	partida.pista = null;
-};
-
 function borrarNotasVecinas(i, v) {
-	const { notas, n } = partida;
+	const { notas, n } = juego.actual;
 	for (const j of forma(n).vecinas[i]) if (notas[j]) notas[j] = notas[j].filter((x) => x !== v);
 }
 
 function anotar(i, v) {
-	recordar();
-	const l = partida.notas[i] ?? [];
-	partida.notas[i] = l.includes(v) ? l.filter((x) => x !== v) : [...l, v].sort();
+	juego.recordar();
+	const l = juego.actual.notas[i] ?? [];
+	juego.actual.notas[i] = l.includes(v) ? l.filter((x) => x !== v) : [...l, v].sort();
 	sonar(520);
-	guardarPartida();
-	pintar();
+	juego.guardar();
+	juego.repintar();
 }
 
 function sacar(i) {
-	const { t, notas } = partida;
+	const { t, notas } = juego.actual;
 	if (!t[i] && !notas[i]) return;
-	recordar();
+	juego.recordar();
 	t[i] = 0;
 	delete notas[i];
 	sonar(300);
-	guardarPartida();
-	pintar();
+	juego.guardar();
+	juego.repintar();
 }
 
-function poner(i, v, { anotando = partida.anotando } = {}) {
-	const { p, t, n } = partida;
+function poner(i, v, { anotando = juego.actual.anotando } = {}) {
+	const { p, t, n } = juego.actual;
 	if (p.inicio[i]) return decir('Esa gema ya vino engarzada: no se mueve.');
 	if (v && anotando && !t[i]) return anotar(i, v);
 	if (!v || t[i] === v) return sacar(i);
@@ -227,15 +125,18 @@ function poner(i, v, { anotando = partida.anotando } = {}) {
 		const { tipo } = forma(n).grupos.find((g) => g.casillas.includes(i) && g.casillas.includes(repetidas[0]));
 		decir(`${mayuscula(nombreDe(v))} ya está en ${tipo === 'bloque' ? 'este bloque' : `esta ${tipo}`}.`);
 		sonar(220, 180);
-		return pintar({ repetidas });
+		pintar();
+		for (const j of repetidas) tablero.animar(j, 'choca');
+		return;
 	}
-	recordar();
+	juego.recordar();
 	t[i] = v;
-	delete partida.notas[i];
+	delete juego.actual.notas[i];
 	borrarNotasVecinas(i, v);
 	sonar(520 + v * 40, 780 + v * 40);
-	guardarPartida();
-	pintar({ nueva: i });
+	juego.guardar();
+	juego.repintar();
+	tablero.animar(i, 'nueva');
 	if (terminada()) return ganar();
 	const faltan = t.filter((x) => !x).length;
 	if (t.some((x, j) => !x && !candidatas(t, n, j).length)) decir('Mmm, quedó un hueco donde no entra ninguna. Probá deshacer o pedí una pista.');
@@ -244,116 +145,58 @@ function poner(i, v, { anotando = partida.anotando } = {}) {
 
 function tocarCasilla(i) {
 	if (!jugando()) return;
-	if (partida.activa && !partida.p.inicio[i]) return poner(i, partida.activa);
-	partida.pista = null;
-	partida.elegida = partida.elegida === i ? null : i;
-	pintar();
+	if (juego.actual.activa && !juego.actual.p.inicio[i]) return poner(i, juego.actual.activa);
+	juego.actual.pista = null;
+	juego.actual.elegida = juego.actual.elegida === i ? null : i;
+	juego.repintar();
 }
 
 function elegirCasilla(i) {
-	partida.elegida = i;
-	partida.pista = null;
-	pintar();
+	juego.actual.elegida = i;
+	juego.actual.pista = null;
+	juego.repintar();
 }
 
 function elegirPieza(v) {
 	if (!jugando()) return;
-	const { elegida, p } = partida;
+	const { elegida, p } = juego.actual;
 	if (elegida !== null && !p.inicio[elegida]) return poner(elegida, v);
-	partida.elegida = null;
-	partida.activa = partida.activa === v ? 0 : v;
-	if (partida.activa) decir('Ahora tocá los huecos donde va.');
+	juego.actual.elegida = null;
+	juego.actual.activa = juego.actual.activa === v ? 0 : v;
+	if (juego.actual.activa) decir('Ahora tocá los huecos donde va.');
 	else decir(v ? 'Tocá un hueco y después la gema que va ahí.' : 'Tocá primero la gema que querés sacar.');
-	pintar();
+	juego.repintar();
 }
 
 // Primer toque: explica dónde mirar y por qué. Segundo: lo hace. Si hay algo mal puesto, lo señala antes.
 function pedirPista() {
 	if (!jugando()) return;
-	const { p, t, n, pista } = partida;
-	partida.elegida = null;
+	const { p, t, n, notas, pista } = juego.actual;
+	juego.actual.elegida = null;
 	if (pista) {
-		recordar();
+		juego.recordar();
 		t[pista.i] = pista.v;
-		delete partida.notas[pista.i];
+		delete notas[pista.i];
 		if (pista.v) borrarNotasVecinas(pista.i, pista.v);
 		sonar(600, 800);
-		guardarPartida();
-		pintar({ nueva: pista.i });
+		juego.guardar();
+		juego.repintar();
+		tablero.animar(pista.i, 'nueva');
 		decir('¡Listo! Seguí vos.');
 		if (terminada()) ganar();
 		return;
 	}
 	const mal = t.findIndex((v, i) => v && v !== p.solucion[i]);
-	if (mal >= 0) {
-		partida.pista = { i: mal, v: 0, casillas: [] };
-		decir('Esta gema va en otro lado. ¿La sacamos?');
-	} else {
-		const d = deducir(t, n);
-		partida.pista = d;
-		if (d.porque === 'unica') decir('Mirá este hueco: hay una sola gema que no choca con ninguna.');
-		else decir(`En ${d.porque === 'bloque' ? 'este bloque' : `esta ${d.porque}`} falta ${nombreDe(d.v)}, y hay un solo hueco donde entra.`);
-	}
-	partida.ayudas++;
-	guardarPartida();
-	sonar(660);
-	pintar();
-}
-
-function deshacer() {
-	if (!jugando() || !partida.pasos.length) return;
-	[partida.t, partida.notas] = partida.pasos.pop();
-	partida.pista = null;
-	sonar(300);
-	guardarPartida();
-	pintar();
-	decir('Un paso para atrás.');
-}
-
-// Guarda lo logrado y prepara el cartel del final. Devuelve [texto, acción] del botón para seguir, o null.
-function anotarResultado({ modo, fecha, nivel, tramo }, ayudas) {
-	const compartir = $('fin-compartir');
-	compartir.hidden = true;
-	$('fin-texto').textContent = 'Los dragones echaron humito de la sorpresa.';
-	if (modo === 'subida') {
-		guardado.subida++;
-		almacen.escribir({ subida: guardado.subida });
-		$('fin-texto').textContent = `Ya subiste ${guardado.subida} ${guardado.subida === 1 ? 'tablero' : 'tableros'} de la montaña. El que sigue es un poco más difícil.`;
-		ofrecerCompartir(compartir, { texto: textoDeSubida(guardado.subida) });
-		return ['Seguir subiendo', jugarSubida];
-	}
-	if (modo === 'dia') {
-		guardado.dia = anotarDia(guardado.dia, fecha, ayudas);
-		almacen.escribir({ dia: guardado.dia });
-		$('fin-texto').textContent = 'Resolviste las gemas del día. ¡Mañana hay otras!';
-		compartirDia(compartir, guardado.dia);
-		return null;
-	}
-	if (nivel == null) return ['Otro al azar', () => jugarAlAzar(tramo)];
-	if (!guardado.hechos.includes(nivel)) {
-		guardado.hechos.push(nivel);
-		almacen.escribir({ hechos: guardado.hechos });
-	}
-	return nivel + 1 < NIVELES.length ? ['Siguiente', () => jugarNivel(nivel + 1)] : null;
+	if (mal >= 0) return juego.mostrarPista({ i: mal, v: 0, casillas: [] }, 'Esta gema va en otro lado. ¿La sacamos?');
+	const d = deducir(t, n);
+	juego.mostrarPista(d, d.porque === 'unica'
+		? 'Mirá este hueco: hay una sola gema que no choca con ninguna.'
+		: `En ${d.porque === 'bloque' ? 'este bloque' : `esta ${d.porque}`} falta ${nombreDe(d.v)}, y hay un solo hueco donde entra.`);
 }
 
 function ganar() {
-	const esta = partida, { que, ayudas } = partida;
-	const siguiente = anotarResultado(que, ayudas);
-	partida.elegida = null;
-	partida.activa = 0;
-	partida.pasos = [];
-	pintar();
-	decir('¡Todas engarzadas!');
-	sonar(523, 659, 784, 1047);
-	$('b-siguiente').hidden = !siguiente;
-	if (siguiente) [$('b-siguiente').textContent, $('b-siguiente').onclick] = siguiente;
-	$('b-fin-niveles').hidden = que.modo !== 'niveles';
-	setTimeout(() => {
-		if (partida !== esta) return;
-		mostrar('p-fin');
-		$('p-fin').querySelector('button:not([hidden])').focus();
-	}, 700);
+	Object.assign(juego.actual, { elegida: null, activa: 0 });
+	juego.ganar();
 }
 
 // ---------- Arrastrar una gema al tablero ----------
@@ -381,8 +224,8 @@ $('piezas').addEventListener('pointerdown', (e) => {
 		// Con el dedo, la gema se ve un poco más arriba: cae donde se la ve
 		const i = tablero.casillaDe(document.elementFromPoint(m.clientX, m.clientY - (m.pointerType === 'touch' ? 20 : 0)));
 		if (i === null) return;
-		partida.activa = 0;
-		partida.elegida = null;
+		juego.actual.activa = 0;
+		juego.actual.elegida = null;
 		poner(i, v, { anotando: false });
 	};
 });
@@ -393,53 +236,27 @@ $('piezas').addEventListener('click', (e) => {
 });
 
 // ---------- Botones y teclado ----------
-function cambiarSonido() {
-	activarAudio();
-	alternarSilencio();
-	pintarHud();
-}
-$('b-subida').addEventListener('click', jugarSubida);
-$('b-dia').addEventListener('click', irAlDia);
-$('b-dia-jugar').addEventListener('click', jugarDia);
-$('b-pausa').addEventListener('click', pausar);
-$('b-seguir').addEventListener('click', seguir);
-$('b-sonido').addEventListener('click', cambiarSonido);
-$('b-deshacer').addEventListener('click', deshacer);
 $('b-pista').addEventListener('click', pedirPista);
 $('b-numeros').addEventListener('click', () => {
-	guardado.numeros = !guardado.numeros;
-	almacen.escribir({ numeros: guardado.numeros });
-	pintarHud();
-	pintar();
+	juego.preferir({ numeros: !guardado.numeros });
+	juego.repintar();
 });
 $('b-anotar').addEventListener('click', () => {
 	if (!jugando()) return;
-	partida.anotando = !partida.anotando;
-	decir(partida.anotando ? 'Anotá en chiquito las gemas que podrían ir en un hueco.' : 'Ahora las gemas se engarzan de verdad.');
-	pintar();
-});
-for (const b of document.querySelectorAll('[data-ir]')) b.addEventListener('click', b.dataset.ir === 'niveles' ? irANiveles : irAlInicio);
-
-escucharTeclas({
-	alEspacio() {
-		if (pantallaVisible() === 'p-inicio') jugarSubida();
-		else if (pantallaVisible() === 'p-dia') jugarDia();
-	},
-	alPausa: () => (pantallaVisible() === 'p-pausa' ? seguir() : pausar()),
-	alSonido: cambiarSonido,
-	alTecla(e) {
-		if (!jugando()) return false;
-		if (tablero.flecha(e.key, partida.elegida ?? 0)) return true;
-		if (partida.elegida === null) return false;
-		const v = Number(e.key);
-		if (v >= 1 && v <= partida.n) poner(partida.elegida, v);
-		else if (e.key === 'Backspace' || e.key === 'Delete') poner(partida.elegida, 0);
-		else return false;
-		return true;
-	},
+	juego.actual.anotando = !juego.actual.anotando;
+	decir(juego.actual.anotando ? 'Anotá en chiquito las gemas que podrían ir en un hueco.' : 'Ahora las gemas se engarzan de verdad.');
+	juego.repintar();
 });
 
-if (DEBUG) window.juego = { get partida() { return partida; }, abrir };
-pintarHud();
-if (PARAMETROS.get('modo') === 'dia') irAlDia(); // el link que se comparte
-else irAlInicio();
+function alTecla(e) {
+	const { elegida, n } = juego.actual;
+	if (tablero.flecha(e.key, elegida ?? 0)) return true;
+	if (elegida === null) return false;
+	const v = Number(e.key);
+	if (v >= 1 && v <= n) poner(elegida, v);
+	else if (e.key === 'Backspace' || e.key === 'Delete') poner(elegida, 0);
+	else return false;
+	return true;
+}
+
+juego.iniciar();

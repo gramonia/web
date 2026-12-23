@@ -12,9 +12,9 @@
 
 ## Archivos
 - `config.js`: niveles, tramos y nombres de las gemas. `reglas.js`: modelo sin DOM (`tests/gemas-de-los-dragones.test.mjs`). Todo tablero sale deduciendo, sin adivinar. Cambiar `NIVELES`, la semilla de `armarNivel` o el orden del azar cambia los tableros y rompe las partidas guardadas.
-- `principal.js`: partida, jugadas, pistas, arrastre. Sin canvas ni bucle: el tablero son botones (`../comun/tablero.js` y `tablero.css`, compartidos con Cada dragón en su nido).
-- `img/gema-1.webp` … `gema-9.webp`, en el orden de `GEMAS`: `node scripts/gemas-dragones.mjs` desde `temp/montana-dragon/gema_N.jpeg`. La 8 es la pluma (Gramonia) y la 9 la luna (Isla Negra). La 5 es provisoria, pintada por código hasta que esté su dibujo.
-- Fondos (`fondo-celu`, `fondo-compu`), dragones y caras, en `/img/montana-dragon/`, y la portada: `node scripts/sprites-dragones.mjs`. El velo sobre el fondo es `--velo-tablero` (`estilos.css`). Dragones y portada son provisorios; lo que falta: `docs/dibujos-montana-dragon.md`.
+- `principal.js`: las jugadas, las pistas, el arrastre y el tablero. Sin canvas ni bucle. Modos, guardado, pantallas y final: `../comun/partidas.js`; casillas: `../comun/tablero.js`. Los dos, compartidos con Cada dragón en su nido.
+- `img/gema-1.webp` … `gema-9.webp`, en el orden de `GEMAS`: `node scripts/gemas-dragones.mjs` desde `temp/montana-dragon/gema_N.jpeg`. La 8 es la pluma (Gramonia) y la 9 la luna (Isla Negra).
+- Fondos y dragones, en `/img/montana-dragon/`, y la portada: `node scripts/sprites-dragones.mjs`. El velo sobre el fondo es `--velo-tablero` (`estilos.css`). Lo que falta dibujar: `docs/dibujos-montana-dragon.md`.
 
 ## Guardado (`gramonia-gemas-de-los-dragones`)
 `subida` (tableros resueltos), `dia` (`{ fecha, ayudas }` del último día resuelto), `hechos` (niveles, desde 0), `numeros`, `silencio` y `partidas`: la empezada de cada modo, `{ que, t, notas, ayudas }`; `que` es lo que recibe `armarPartida` y con eso se rearma el tablero. Los pasos para deshacer no se guardan.

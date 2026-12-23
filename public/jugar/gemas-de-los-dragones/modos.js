@@ -1,9 +1,8 @@
-// Los modos de Las gemas de los dragones: qué tablero toca en cada uno y qué se guarda del día. Sin DOM (lo prueban
-// los tests). 'subida': un tablero tras otro, cada vez más difícil. 'dia': uno solo por día, igual para todos.
+// Los modos de Las gemas de los dragones: qué tablero toca en cada uno. Sin DOM (lo prueban los tests). 'subida': un tablero tras otro, cada vez más difícil. 'dia': uno solo por día, igual para todos.
 // 'niveles': los de config.js y los al azar de cada tramo.
 import { TRAMOS } from './config.js';
 import { armar, armarNivel } from './reglas.js';
-import { semillaDelDia, fechaCorta } from '../comun/dia.js';
+import { semillaDelDia, fechaCorta, conAyudas } from '../comun/dia.js';
 
 // Dificultad de la subida: desde qué tablero (el primero es el 0), de cuántas gemas y con cuántas ya puestas
 export const SUBIDA = [
@@ -36,14 +35,6 @@ export function armarPartida({ modo, paso, fecha, nivel, tramo, semilla }) {
 	if (nivel != null) return armarNivel(nivel);
 	return armar(TRAMOS[tramo].azar.n, TRAMOS[tramo].azar.pistas, semilla);
 }
-
-/** Lo que pasó hoy: { fecha, ayudas } si ya lo resolvió, o null. */
-export const resueltoHoy = (guardado, fecha) => (guardado?.fecha === fecha ? guardado : null);
-
-/** Vale la primera vez que se resuelve: volver a jugar el mismo tablero no la cambia. */
-export const anotarDia = (guardado, fecha, ayudas) => resueltoHoy(guardado, fecha) ?? { fecha, ayudas };
-
-export const conAyudas = (ayudas) => (ayudas === 0 ? '¡sin pistas!' : `con ${ayudas} ${ayudas === 1 ? 'pista' : 'pistas'}`);
 
 /** Textos para compartir (sin el link): nada de quien juega. */
 export const textoDelDia = ({ fecha, ayudas }) => `💎 Las gemas de los dragones · ${fechaCorta(fecha)}\nEngarcé las 9 islas ${conAyudas(ayudas)}\n¿Te animás al de hoy?`;

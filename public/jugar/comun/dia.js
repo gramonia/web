@@ -15,3 +15,11 @@ export function semillaDelDia(clave, fecha) {
 
 /** '2026-12-21' → '21/12' */
 export const fechaCorta = (fecha) => `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
+
+/** Lo que pasó hoy: { fecha, ayudas } si ya lo resolvió, o null. */
+export const resueltoHoy = (guardado, fecha) => (guardado?.fecha === fecha ? guardado : null);
+
+/** Vale la primera vez que se resuelve: volver a jugar el mismo tablero no la cambia. */
+export const anotarDia = (guardado, fecha, ayudas) => resueltoHoy(guardado, fecha) ?? { fecha, ayudas };
+
+export const conAyudas = (ayudas) => (ayudas === 0 ? '¡sin pistas!' : `con ${ayudas} ${ayudas === 1 ? 'pista' : 'pistas'}`);
