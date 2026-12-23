@@ -17,8 +17,8 @@ export const TRAMOS = [
 	{ nombre: 'Las 9 islas', desde: 8, hasta: 12, azar: { n: 9, pistas: 34 } },
 ];
 
-// Una gema por isla: las siete del arcoíris, Gramonia y la Isla Negra. La 1 es img/gema-1.webp, y así.
+// Una por isla: las siete del arcoíris, Gramonia (la pluma) y la Isla Negra (la luna). La 1 es img/gema-1.webp, y así.
 export const GEMAS = [
 	'la gema roja', 'la gema amarilla', 'la gema verde', 'la gema azul', 'la gema violeta',
-	'la gema naranja', 'la gema celeste', 'la perla de Gramonia', 'la gema de la Isla Negra',
+	'la gema naranja', 'la gema celeste', 'la pluma de Gramonia', 'la luna de la Isla Negra',
 ];

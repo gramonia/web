@@ -22,7 +22,7 @@ Módulos ES sin build y sin dependencias, que usan todos los juegos de `public/j
 | `juego.css` | Estilos base de pantallas, carteles, botones, HUD y `.anuncio` (aviso breve durante la partida) de la plantilla (importa `tokens.css`). |
 | `dia.js` | El juego del día, sin DOM: `fechaArgentina(ms)`, `semillaDelDia(clave, fecha)` (la misma para todos), `fechaCorta(fecha)`. Lo usa también el Worker. |
 | `tablero.js` | Juegos de pensar con casillas, sin canvas: `crearTablero(contenedor, { n, separa, alTocar, alMover })` → `pintar(i, { clases, contenido, etiqueta, fondo })`, `animar(i, clase)`, `flecha(tecla, desde)`, `casillaDe(elemento)`; las casillas son botones y `separa(a, b)` dice dónde va línea gruesa. `pintarNiveles(contenedor, { tramos, hechos, alElegir, alAzar })`, `nivelAbierto`, `escucharTeclas({ alEspacio, alPausa, alSonido, alTecla })`. |
-| `tablero.css` | Lo que va con `tablero.js` (se importa después de `juego.css`): fondo con velo (`--fondo-tablero`), `.mesa` (HUD, globo, tablero, piezas y botones; acostado y en la compu, el tablero a la izquierda), casillas y sus estados, menú de niveles. |
+| `tablero.css` | Lo que va con `tablero.js` (se importa después de `juego.css`): fondo con velo (`--fondo-tablero`, `--velo-tablero`), `.mesa` (HUD, globo, tablero, piezas y botones; acostado y en la compu, el tablero a la izquierda), casillas y sus estados, menú de niveles. |
 
 ## Dibujos compartidos (`img/`)
 

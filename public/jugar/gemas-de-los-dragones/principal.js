@@ -164,6 +164,7 @@ function irAlDia() {
 	if (resuelto) compartirDia($('dia-compartir'), resuelto);
 	else $('dia-compartir').hidden = true;
 	mostrar('p-dia');
+	$('b-dia-jugar').focus();
 }
 
 function irANiveles() {
