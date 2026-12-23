@@ -37,6 +37,8 @@
     "sudoku": ["sudoku", "pensar"],
     "gema": ["gema"],
     "logica": ["pensar"],
+    "dragon": ["dragon"],
+    "nido": ["nido"],
     "dificil": ["pensar", "niveles"],
     "facil": ["relajado", "un-dedo"]
   },

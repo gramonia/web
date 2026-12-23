@@ -252,5 +252,27 @@
     "plataformas": {
       "local": "/jugar/gemas-de-los-dragones/"
     }
+  },
+  {
+    "nombre": "Cada dragón en su nido",
+    "slug": "dragones-en-su-nido",
+    "descripcion": "Es hora de la siesta en la Montaña Dragón. Poné un solo dragón por fila, por columna y por nido, sin que se toquen ni en diagonal, porque roncan. Un juego de lógica con pistas y sin apuro: subí la montaña con tableros cada vez más difíciles o jugá el nido del día, el mismo para todos.",
+    "portada": "/img/juegos/dragones-en-su-nido.webp",
+    "tipo": "Lógica",
+    "estado": "En desarrollo",
+    "categoria": "pensar",
+    "tags": [
+      "pensar",
+      "niveles",
+      "relajado",
+      "un-dedo"
+    ],
+    "zona": "montana-dragon",
+    "personajes": [
+      "Dragones"
+    ],
+    "plataformas": {
+      "local": "/jugar/dragones-en-su-nido/"
+    }
   }
 ]
