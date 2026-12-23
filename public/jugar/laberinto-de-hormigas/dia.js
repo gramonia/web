@@ -1,6 +1,9 @@
 // El laberinto del día fuera del modelo: lo que se guarda en el celu (intentos y tiempos de hoy) y el texto para
 // compartir. Sin DOM (lo prueban los tests); principal.js lo guarda con crearAlmacen.
 import { PASOS_POR_SEGUNDO } from './config.js';
+import { fechaCorta } from '../comun/dia.js';
+
+export { fechaCorta };
 
 // Intentos por día que van al ranking. Después se puede seguir jugando, sin ranking.
 export const INTENTOS_DEL_DIA = 2;
@@ -36,8 +39,6 @@ export const tiempo = (pasos) => {
 	const s = Math.floor(segundosDe(pasos));
 	return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
-/** '2026-12-21' → '21/12' */
-export const fechaCorta = (fecha) => `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
 
 export function atrapadoTexto(atrapadas) {
 	if (atrapadas === 0) return '¡sin que me atrapen!';

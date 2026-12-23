@@ -82,12 +82,6 @@ export function crearTablero(contenedor, { n, separa, alTocar, alMover = () => {
 	};
 }
 
-// Nivel → el primero sin hacer, o null si están todos.
-export const primerSinHacer = (total, hechos) => {
-	for (let k = 0; k < total; k++) if (!hechos.includes(k)) return k;
-	return null;
-};
-
 // Dentro de cada tramo se abren en orden; el primero está siempre abierto.
 export const nivelAbierto = (nivel, tramo, hechos) => nivel === tramo.desde || hechos.includes(nivel) || hechos.includes(nivel - 1);
 

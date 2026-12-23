@@ -6,7 +6,7 @@
 
 ## Modos
 - **Infinito**: un laberinto tras otro, cada vez más difícil (`DIFICULTAD`). Cada atrapada lo devuelve al inicio del laberinto en el que está; a la tercera (`ATRAPADAS`), fin. Se compite por laberintos pasados (`e.pasados`; desempate, tiempo).
-- **Del día**: un solo laberinto, el del nivel `NIVEL_DEL_DIA`, igual para todos ese día: la semilla sale de la fecha de Argentina (`fechaArgentina(ms)`, `semillaDelDia(fecha)`). Sin límite de atrapadas; se compite por tiempo (`segundos(e)`, cuenta también lo que dura cada atrapada).
+- **Del día**: un solo laberinto, el del nivel `NIVEL_DEL_DIA`, igual para todos ese día: la semilla sale de la fecha de Argentina (`fechaArgentina(ms)`, `semillaDelDia(fecha)`, de `comun/dia.js`). Sin límite de atrapadas; se compite por tiempo (`segundos(e)`, cuenta también lo que dura cada atrapada).
 
 ## El laberinto del día (`dia.js`, sin DOM)
 - Se abre desde el menú o directo con `?modo=dia` (el link que se comparte): pantalla `p-dia` con la fecha, cómo te fue hoy y "Jugar".
