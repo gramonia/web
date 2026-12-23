@@ -61,12 +61,27 @@
 				<h1>Las gemas de los dragones</h1>
 				<img class="dragones" src="/img/montana-dragon/dragones.webp" alt="Dos dragones, uno violeta y otro de brillos naranjas, recostados en una roca" width="640" height="501" />
 				<p class="bajada">Engarzá las gemas de las islas sin repetir ninguna en la misma fila, columna ni bloque.</p>
+				<p class="ayuda" id="inicio-estado"></p>
 				<p class="ayuda teclado">En la compu: flechas y números del 1 al 9, Borrar para sacar, P para pausa, M para el sonido.</p>
 				<div class="acciones-pantalla">
-					<button type="button" class="boton" id="b-jugar">▶ Jugar</button>
+					<button type="button" class="boton" id="b-subida">▶ Subir la montaña</button>
+					<button type="button" class="boton" id="b-dia">📅 Gemas del día</button>
 					<button type="button" class="boton claro" data-ir="niveles">Niveles</button>
 					<a class="boton claro" href="/mapa/">Volver al mapa</a>
 				</div>
+			</div>
+		</section>
+
+		<section id="p-dia" class="pantalla" data-sin-salto hidden>
+			<div class="cartel">
+				<h2>Gemas del día · <span id="dia-fecha"></span></h2>
+				<p class="bajada">Un solo tablero por día, el mismo para todos.</p>
+				<p class="ayuda" id="dia-estado"></p>
+				<div class="acciones-pantalla">
+					<button type="button" class="boton" id="b-dia-jugar">▶ Jugar</button>
+					<button type="button" class="boton claro" data-ir="inicio">Menú</button>
+				</div>
+				<div id="dia-compartir" hidden></div>
 			</div>
 		</section>
 
@@ -75,7 +90,8 @@
 				<h2>Niveles</h2>
 				<div id="niveles"></div>
 				<div class="acciones-pantalla">
-					<button type="button" class="boton claro" data-ir="inicio">Volver</button>
+					<button type="button" class="boton" id="b-seguir-nivel" hidden></button>
+					<button type="button" class="boton claro" data-ir="inicio">Menú</button>
 				</div>
 			</div>
 		</section>
@@ -85,7 +101,7 @@
 				<h2>Pausa</h2>
 				<div class="acciones-pantalla">
 					<button type="button" class="boton" id="b-seguir">▶ Seguir</button>
-					<button type="button" class="boton claro" data-ir="niveles">Niveles</button>
+					<button type="button" class="boton claro" data-ir="inicio">Menú</button>
 					<a class="boton claro" href="/mapa/">Volver al mapa</a>
 				</div>
 			</div>
@@ -95,11 +111,13 @@
 			<div class="cartel">
 				<h2>¡Todas engarzadas!</h2>
 				<img class="dragones" src="/img/montana-dragon/dragones.webp" alt="Los dos dragones echando humito" width="640" height="501" />
-				<p class="bajada">Los dragones echaron humito de la sorpresa.</p>
+				<p class="bajada" id="fin-texto"></p>
 				<div class="acciones-pantalla">
 					<button type="button" class="boton" id="b-siguiente">Siguiente</button>
-					<button type="button" class="boton claro" data-ir="niveles">Niveles</button>
+					<button type="button" class="boton claro" data-ir="niveles" id="b-fin-niveles">Niveles</button>
+					<button type="button" class="boton claro" data-ir="inicio">Menú</button>
 				</div>
+				<div id="fin-compartir" hidden></div>
 			</div>
 		</section>
 	</main>
