@@ -1,19 +1,22 @@
 # Montaña Dragón: dibujos que faltan
 
 Pedido de dibujos para **Las gemas de los dragones** (`/jugar/gemas-de-los-dragones/`) y **Cada dragón en su nido**
-(`/jugar/dragones-en-su-nido/`). Van todos a `temp/montana-dragon/dibujos/`, con el nombre de cada uno (PNG, JPEG o
-PSD). Mientras no estén, los juegos usan versiones provisorias.
+(`/jugar/dragones-en-su-nido/`). Van a `temp/montana-dragon/`, con el nombre de cada uno, en JPEG. Mientras no
+estén, los juegos usan versiones provisorias.
 
-Son **19 dibujos**: 2 fondos, 6 de dragones, 9 gemas y 2 portadas. Los más urgentes: los fondos y las gemas.
+**Faltan 9**: 1 gema, 6 de dragones y 2 portadas. La más urgente es `gema_5`: es la única del tablero que no está
+dibujada.
+
+**Ya están en el juego**: `fondo_celu`, `fondo_compu` y las gemas 1, 2, 3, 4, 6, 7, 8 y 9.
 
 ## Reglas para todos
 
 - **Estilo Gramonia**: acuarela suave con **contorno marrón oscuro** (`#3b2a14`), formas redondeadas, colores cálidos.
 - **Sin texto, sin letras, sin marco.**
-- Dragones y gemas: **fondo blanco liso** o transparente, sin sombra en el piso, **uno por imagen**, centrado, entero
+- Dragones y gemas: **fondo blanco liso**, sin sombra en el piso, **uno por imagen**, centrado, entero
   y sin tocar los bordes. Cuadrados, de 1024 px o más.
-- Adjuntá siempre una referencia: `public/img/personajes/dragones.webp` para los dragones, `public/img/mapa/mapa.webp`
-  para la montaña y, desde la segunda gema, la gema anterior.
+- Adjuntá siempre una referencia: `public/img/personajes/dragones.webp` para los dragones y
+  `temp/montana-dragon/gema_1.jpeg` para la gema que falta.
 
 ### Bloque de estilo (pegarlo al principio de cada prompt)
 
@@ -23,25 +26,30 @@ Son **19 dibujos**: 2 fondos, 6 de dragones, 9 gemas y 2 portadas. Los más urge
 
 ---
 
-## 1. Fondos
+## 1. La gema que falta
 
-Van a pantalla completa, detrás del tablero, en los dos juegos. Tienen que ser **claros y tranquilos**: encima van el
-tablero y los botones. Lo lindo (la cumbre, los dragones lejanos) va arriba y a los costados; el centro, despejado.
+### `gema_5`
+La de la isla Violeta. En el tablero de 9 se ve a unos 30 px, y a 10 px en las anotaciones: tiene que distinguirse por
+la forma.
 
-### `fondo_celu`
-Vertical, 9:16, de 1440 × 2560 px o más.
+> [bloque de estilo] Una sola gema con forma de triángulo de puntas cortadas, color violeta (#a347c9), vista de
+> frente. Mismo estilo, facetas, contorno y brillo que la gema de la imagen adjunta: pocas facetas grandes pintadas
+> con acuarela, más claras arriba a la izquierda y más oscuras abajo a la derecha, y un brillo blanco chico en forma
+> de estrellita. Ocupa casi toda la imagen. Fondo blanco liso.
 
-> [bloque de estilo] Ilustración vertical 9:16. La Montaña Dragón de Gramonia: una montaña alta con la cumbre
-> nevada, laderas suaves y algunas gemas celestes incrustadas en la roca, con cielo lila claro y nubes. La cumbre en
-> el cuarto de arriba. El centro y la parte de abajo, con laderas lisas, muy claras y con poco detalle y poco
-> contraste, porque encima va un tablero. Sin personajes. Que ocupe toda la imagen.
+Cómo quedaron las nueve (el número es el que usa el juego, no cambiarlo):
 
-### `fondo_compu`
-Apaisado, 16:9, de 2560 × 1440 px o más. Se usa en la compu, la tablet acostada y el celu acostado.
-
-> [bloque de estilo] La misma montaña de la imagen adjunta, con los mismos colores, en una ilustración horizontal
-> 16:9. La cumbre nevada arriba y al centro, con montañas más chicas a los costados. El centro muy claro, con poco
-> detalle y poco contraste, porque encima va un tablero. Sin personajes. Que ocupe toda la imagen.
+| Archivo | Isla | Dibujo | Estado |
+|---|---|---|---|
+| `gema_1` | Roja | corazón rojo | lista |
+| `gema_2` | Amarilla | estrella amarilla | lista |
+| `gema_3` | Verde | cuadrado verde de esquinas cortadas | lista |
+| `gema_4` | Azul | rombo azul | lista |
+| `gema_5` | Violeta | triángulo violeta | **falta** |
+| `gema_6` | Naranja | hexágono naranja | lista |
+| `gema_7` | Celeste | gota celeste | lista |
+| `gema_8` | Gramonia | pluma dorada y naranja | lista |
+| `gema_9` | Isla Negra | luna oscura | lista |
 
 ---
 
@@ -85,39 +93,7 @@ El nido es el color de la casilla, así que no hace falta dibujarlo.
 
 ---
 
-## 3. Gemas
-
-Una por isla. En el tablero de 9 se ven a **unos 30 px**, y a 10 px en las anotaciones: **la forma tiene que alcanzar
-para distinguirlas**, sin depender del color. Todas del mismo tamaño, con pocas facetas y bien grandes.
-
-| Archivo | Isla | Forma | Color |
-|---|---|---|---|
-| `gema_1` | Roja | corazón | rojo `#e5383b` |
-| `gema_2` | Amarilla | estrella de 5 puntas | amarillo `#f6c90e` |
-| `gema_3` | Verde | cuadrado con las esquinas cortadas | verde `#3fae4a` |
-| `gema_4` | Azul | rombo parado | azul `#2d5bd0` |
-| `gema_5` | Violeta | triángulo de puntas cortadas | violeta `#a347c9` |
-| `gema_6` | Naranja | hexágono | naranja `#f3842a` |
-| `gema_7` | Celeste | gota | celeste `#4fb8ec` |
-| `gema_8` | Gramonia | perla redonda, con el Árbol adentro | crema, árbol verde |
-| `gema_9` | Isla Negra | diamante (ancho arriba, punta abajo) | gris violáceo oscuro |
-
-El número es el que usa el juego: no cambiarlo.
-
-> [bloque de estilo] Una sola gema con forma de [forma], color [color], vista de frente. Pocas facetas grandes
-> pintadas con acuarela, más claras arriba a la izquierda y más oscuras abajo a la derecha, y un brillo blanco chico.
-> Contorno marrón grueso y apenas irregular, como hecho a mano. Silueta muy clara: se va a ver en tamaño muy chico.
-> Ocupa casi toda la imagen. Fondo blanco liso.
-
-Para `gema_8`:
-
-> [bloque de estilo] Una perla redonda color crema con brillo nacarado y, en el centro, un arbolito de copa verde y
-> redonda y tronco marrón, grande y simple. Mismo contorno, luz y tamaño que la gema de la imagen adjunta. Fondo
-> blanco liso.
-
----
-
-## 4. Portadas
+## 3. Portadas
 
 Cuadradas, de 1024 px o más. En el catálogo se ven a 256 px. Sin fondo blanco: pintadas de borde a borde.
 
@@ -138,16 +114,23 @@ las portadas se pueden pedir también en 16:9, con el tercio derecho despejado p
 
 ## Lista para tachar
 
-- [ ] `fondo_celu`
-- [ ] `fondo_compu`
+Las gemas:
+- [x] `fondo_celu`
+- [x] `fondo_compu`
+- [x] `gema_1`, `gema_2`, `gema_3`, `gema_4`
+- [ ] `gema_5`
+- [x] `gema_6`, `gema_7`, `gema_8`, `gema_9`
+- [ ] `cara_violeta`
+- [ ] `portada_gemas`
+
+Los dos juegos:
 - [ ] `dragones_inicio`
 - [ ] `dragones_fin`
-- [ ] `cara_violeta`
+
+Los nidos:
 - [ ] `cara_fuego`
 - [ ] `dormido_violeta`
 - [ ] `dormido_fuego`
-- [ ] `gema_1` … `gema_9`
-- [ ] `portada_gemas`
 - [ ] `portada_nidos`
 
 Lo que sigue en código: el tablero y sus líneas, los colores de los nidos, la marca de "acá no", los botones y el globo.
