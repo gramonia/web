@@ -4,20 +4,15 @@
 //
 // Dos modos: 'infinito' (un laberinto tras otro, cada vez más difícil, hasta la tercera atrapada) y 'dia' (un solo
 // laberinto difícil, igual para todos ese día; se compite por tiempo).
-import { CASILLA, TOMAS, HORMIGAS, ATRAPADA, ATRAPADAS, NIVEL_DEL_DIA, HUSO_ARGENTINA, PASOS_POR_SEGUNDO } from './config.js';
+import { CASILLA, TOMAS, HORMIGAS, ATRAPADA, ATRAPADAS, NIVEL_DEL_DIA, PASOS_POR_SEGUNDO } from './config.js';
 import { armarLaberinto, semillaDeNivel, enRuta, celdaDe, vista, distancias, puedePasar, vecina, abiertas, esconde, direccionEntre, DIRECCIONES } from './laberinto.js';
+import * as comunDia from '../comun/dia.js';
 
 export { celdaDe };
+export { fechaArgentina } from '../comun/dia.js';
 
-/** La fecha ('AAAA-MM-DD') en Argentina en el instante `ms`. */
-export const fechaArgentina = (ms) => new Date(ms + HUSO_ARGENTINA * 3600000).toISOString().slice(0, 10);
-
-/** La semilla del laberinto del día: la misma para todos, sale de la fecha (FNV-1a). */
-export function semillaDelDia(fecha) {
-	let h = 0x811c9dc5;
-	for (const c of `laberinto-del-dia:${fecha}`) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
-	return h >>> 0 || 1;
-}
+/** La semilla del laberinto del día: la misma para todos, sale de la fecha. */
+export const semillaDelDia = (fecha) => comunDia.semillaDelDia('laberinto-del-dia', fecha);
 
 /** `lab`: un laberinto ya armado (para los tests); si no, sale de la semilla (o de la fecha, en el del día). */
 export function nuevoEstado({ modo = 'infinito', semilla = 1, fecha = null, lab = null }) {

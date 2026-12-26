@@ -7,5 +7,6 @@
   { "slug": "limpiar", "nombre": "Limpiar" },
   { "slug": "pintar", "nombre": "Pintar" },
   { "slug": "caminar", "nombre": "Caminar" },
-  { "slug": "concentracion", "nombre": "Concentración" }
+  { "slug": "concentracion", "nombre": "Concentración" },
+  { "slug": "pensar", "nombre": "Pensar" }
 ]

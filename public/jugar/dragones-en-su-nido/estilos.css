@@ -1,0 +1,28 @@
+/* La base (pantallas, carteles, botones, HUD) y el tablero son los comunes. Acá, solo lo propio de Cada dragón en su nido. */
+@import url("../comun/juego.css");
+@import url("../comun/tablero.css");
+
+:root { --fondo-tablero: url("/img/montana-dragon/fondo-celu.webp"); --velo-tablero: 25%; }
+@media (orientation: landscape) {
+	:root { --fondo-tablero: url("/img/montana-dragon/fondo-compu.webp"); }
+}
+
+/* El color de la casilla es el del nido: las pistas se marcan con el borde */
+.casilla.grupo { box-shadow: inset 0 0 0 3px var(--lila); }
+/* El círculo claro separa al dragón de un nido de su mismo color */
+.casilla > img { width: 90%; height: 90%; padding: 3%; border-radius: 50%; background: var(--tarjeta); border: 2px solid var(--contorno); }
+.aca-no { width: 26%; aspect-ratio: 1; border-radius: 50%; background: color-mix(in srgb, var(--contorno) 55%, transparent); }
+.tomada .aca-no { background: color-mix(in srgb, var(--contorno) 28%, transparent); }
+
+.reglas {
+	grid-area: piezas;
+	margin: 0;
+	padding: 8px 14px;
+	background: var(--tarjeta);
+	border-radius: var(--borde-dibujo);
+	font-size: 15px;
+	line-height: 1.25;
+}
+@media (orientation: landscape) and (min-height: 600px) {
+	.reglas { font-size: 17px; }
+}
