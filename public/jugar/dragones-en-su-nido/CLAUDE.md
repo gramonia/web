@@ -18,4 +18,4 @@
 Lo de `comun/partidas.js` (`subida`, `dia`, `hechos`, `partidas`, `silencio`) y `ayudita`. En las casillas (`t`): 0 vacía, 1 "acá no", 2 dragón.
 
 ## Para publicarlo
-Sacar el `noindex` de `index.html`, sumarlo a `customPages` del sitemap (`astro.config.mjs`), imagen para compartir y sacar el `estado`.
+Sacar el `noindex` de `index.html`, sumarlo a `customPages` del sitemap (`astro.config.mjs`) y sacar el `estado`. La imagen para compartir ya está: `node scripts/imagenes-og.mjs dragones-en-su-nido`.

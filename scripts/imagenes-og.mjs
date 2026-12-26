@@ -3,7 +3,7 @@
 //   node scripts/imagenes-og.mjs
 // Para generar solo algunas, se nombran: node scripts/imagenes-og.mjs keimy
 // Salida (se versiona):
-//   public/img/og/{inicio,juegos,cuentos,caperucita,keimy,quesos-de-kiribiki,laberinto-de-hormigas}.jpg
+//   public/img/og/{inicio,juegos,cuentos,caperucita,keimy,quesos-de-kiribiki,laberinto-de-hormigas,gemas-de-los-dragones,dragones-en-su-nido}.jpg
 //   public/jugar/{caperucita,keimy,laberinto-de-hormigas}/iconos/{icono-192,icono-512,icono-maskable-512,apple-touch-icon}.png
 //   public/img/juegos/keimy.webp (portada provisoria, hasta que estén los dibujos) y laberinto-de-hormigas.webp
 //
@@ -302,6 +302,20 @@ async function laberinto() {
 	);
 }
 
+// ---------- Montaña Dragón: de las portadas acostadas de temp/montana-dragon/ ----------
+// `recorte`: x, y y ancho, en partes del dibujo
+async function montanaDragon(slug, dibujo, [rx, ry, parte], renglones, x, y, tamano) {
+	const original = sharp(join(raiz, 'temp', 'montana-dragon', `${dibujo}.jpeg`));
+	const { width, height } = await original.metadata();
+	const ancho = Math.round(width * parte);
+	const fondo = await original
+		.extract({ left: Math.round(width * rx), top: Math.round(height * ry), width: ancho, height: Math.round((ancho * ALTO) / ANCHO) })
+		.resize(ANCHO, ALTO)
+		.toBuffer();
+	const textos = renglones.map((renglon, i) => titulo(renglon, x, y + i * tamano * 1.1, tamano)).join('');
+	await guardarJpg(svg(`<image href="${await dataUrl(fondo)}" width="${ANCHO}" height="${ALTO}"/>${textos}`), pub('img', 'og', `${slug}.jpg`));
+}
+
 const TAREAS = {
 	inicio,
 	juegos,
@@ -321,6 +335,9 @@ const TAREAS = {
 		await laberinto();
 		await iconos('laberinto-de-hormigas', portada);
 	},
+	// Al final: necesitan temp/, que no se versiona
+	'gemas-de-los-dragones': () => montanaDragon('gemas-de-los-dragones', 'portada_gemas_horizontal', [0.13, 0.2, 0.8], ['Las gemas', 'de los', 'dragones'], 860, 150, 104),
+	'dragones-en-su-nido': () => montanaDragon('dragones-en-su-nido', 'portada_nidos_horizontal', [0.03, 0.05, 0.94], ['Cada', 'dragón en', 'su nido'], 945, 150, 88),
 };
 const elegidas = process.argv.slice(2);
 for (const nombre of elegidas) if (!TAREAS[nombre]) throw new Error(`No existe la tarea "${nombre}". Hay: ${Object.keys(TAREAS).join(', ')}`);

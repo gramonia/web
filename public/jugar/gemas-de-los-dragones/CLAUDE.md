@@ -20,4 +20,4 @@
 `subida` (tableros resueltos), `dia` (`{ fecha, ayudas }` del último día resuelto), `hechos` (niveles, desde 0), `numeros`, `silencio` y `partidas`: la empezada de cada modo, `{ que, t, notas, ayudas }`; `que` es lo que recibe `armarPartida` y con eso se rearma el tablero. Los pasos para deshacer no se guardan.
 
 ## Para publicarlo
-Sacar el `noindex` de `index.html`, sumarlo a `customPages` del sitemap (`astro.config.mjs`), imagen para compartir y sacar el `estado`.
+Sacar el `noindex` de `index.html`, sumarlo a `customPages` del sitemap (`astro.config.mjs`) y sacar el `estado`. La imagen para compartir ya está: `node scripts/imagenes-og.mjs gemas-de-los-dragones`.
