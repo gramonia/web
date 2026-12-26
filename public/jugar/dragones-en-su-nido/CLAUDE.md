@@ -1,7 +1,7 @@
 # Cada dragón en su nido (`/jugar/dragones-en-su-nido/`)
 
 - **Categoría**: Pensar · **Zona**: Montaña Dragón · **Estado**: En desarrollo (`noindex`, fuera del sitemap)
-- **Mecánica**: un solo dragón por fila, por columna y por nido (color), sin que se toquen ni en diagonal. De 5 a 8. Sin tiempo, vidas, puntos ni ranking. Cada toque: vacía → "acá no" → dragón → vacía. Donde otro dragón no deja, tiembla ese dragón y el globo dice por qué. "Ayudita" (prendida al empezar) marca sola los lugares que ya no sirven. "Pista": primer toque explica, segundo lo hace; si hay algo mal puesto, lo señala antes.
+- **Mecánica**: un solo dragón por fila, por columna y por nido (color), sin que se toquen ni en diagonal. De 5 a 8. Sin tiempo, vidas, puntos ni ranking. Cada toque: vacía → cruz ("acá no") → dragón → vacía. Donde otro dragón no deja, tiembla ese dragón y el globo dice por qué. "Ayudita" (prendida al empezar) marca sola los lugares que ya no sirven. "Pista": primer toque explica, segundo lo hace; si hay algo mal puesto, lo señala antes y dice qué nido, fila o columna se queda sin lugar (`porQueNo`). Un dragón que no choca pero deja a otro grupo sin lugar se puede poner: ese grupo se marca en rojo y el globo lo dice (`sinLugar`).
 - **Controles**: tocar las casillas. En la compu, flechas y Espacio o Enter; P o Escape pausa, M sonido, Espacio empieza desde el inicio.
 
 ## Modos (`modos.js`, sin DOM; `tests/dragones-en-su-nido-modos.test.mjs`)
@@ -15,7 +15,7 @@
 - Dibujos en `/img/montana-dragon/` (`node scripts/sprites-dragones.mjs` desde `temp/montana-dragon/`): los fondos y los cuatro dragones. `DRAGONES` (`principal.js`) dice cuál duerme en cada nido. Lo que falta: `docs/dibujos-montana-dragon.md`.
 
 ## Guardado (`gramonia-dragones-en-su-nido`)
-Lo de `comun/partidas.js` (`subida`, `dia`, `hechos`, `partidas`, `silencio`) y `ayudita`. En las casillas (`t`): 0 vacía, 1 "acá no", 2 dragón.
+Lo de `comun/partidas.js` (`subida`, `dia`, `hechos`, `partidas`, `silencio`) y `ayudita`. En las casillas (`t`): 0 vacía, 1 cruz ("acá no"), 2 dragón.
 
 ## Para publicarlo
 Sacar el `noindex` de `index.html`, sumarlo a `customPages` del sitemap (`astro.config.mjs`) y sacar el `estado`. La imagen para compartir ya está: `node scripts/imagenes-og.mjs dragones-en-su-nido`.

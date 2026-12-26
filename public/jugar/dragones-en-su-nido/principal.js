@@ -1,7 +1,7 @@
 // Cada dragón en su nido: sus jugadas y su tablero. Los modos, el guardado y las pantallas, en ../comun/partidas.js.
-// Cada casilla: 0 vacía, 1 "acá no", 2 dragón.
+// Cada casilla: 0 vacía, 1 cruz ("acá no"), 2 dragón.
 import { NIVELES, TRAMOS, NIDOS } from './config.js';
-import { choca, deducir } from './reglas.js';
+import { choca, deducir, porQueNo, sinLugar } from './reglas.js';
 import { armarPartida, dificultad, textoDelDia, textoDeSubida } from './modos.js';
 import { crearTablero } from '../comun/tablero.js';
 import { crearPartidas } from '../comun/partidas.js';
@@ -32,7 +32,7 @@ const juego = crearPartidas({
 	alTecla: (e) => tablero.flecha(e.key),
 	preferencias: { ayudita: true },
 	textos: {
-		idea: 'Tocá una vez para marcar "acá no" y otra vez para poner un dragón.',
+		idea: 'Un toque pone una cruz: "acá no hay dragón". Otro toque pone el dragón.',
 		dia: 'Nido del día',
 		resuelto: '¡Shhh! Duermen todos.',
 		final: 'Cada dragón encontró su nido y nadie molesta a nadie.',
@@ -51,18 +51,20 @@ function alAbrir({ n, p }) {
 function pintar() {
 	const { p, n, t, pista } = juego.actual;
 	const ds = dragonesEn(t);
+	const trabado = pista ? null : sinLugar(p, ds);
 	t.forEach((v, i) => {
 		const zona = p.zonas[i];
 		const tomada = guardado.ayudita && v === VACIA && ds.some((d) => choca(n, p.zonas, d, i));
 		const clases = [];
 		if (tomada) clases.push('tomada');
 		if (pista?.casillas.includes(i)) clases.push('grupo');
+		if (trabado?.casillas.includes(i)) clases.push('sin-lugar');
 		if (pista?.i === i) clases.push('mira');
 		const contenido = v === DRAGON ? `<img src="/img/montana-dragon/dragon-${DRAGONES[zona]}.webp" alt="" draggable="false">` : v === ACA_NO || tomada ? '<span class="aca-no"></span>' : '';
 		tablero.pintar(i, {
 			clases: clases.join(' '),
 			contenido,
-			etiqueta: `${v === DRAGON ? 'dragón' : contenido ? 'acá no' : 'vacía'}, nido ${zona + 1}`,
+			etiqueta: `${v === DRAGON ? 'dragón' : contenido ? 'cruz, acá no' : 'vacía'}, nido ${zona + 1}`,
 			fondo: NIDOS[zona],
 		});
 	});
@@ -77,7 +79,9 @@ const POR_QUE_NO = {
 	pegado: 'Muy pegados: los ronquidos no lo dejarían dormir.',
 };
 
-// Cada toque: vacía → "acá no" → dragón → vacía. Donde otro dragón no deja, dice por qué.
+const nombreDe = ({ tipo }) => (tipo === 'nido' ? 'este nido' : `esta ${tipo}`);
+
+// Cada toque: vacía → cruz → dragón → vacía. Donde otro dragón no deja, dice por qué.
 function tocarCasilla(i) {
 	if (!jugando()) return;
 	const { p, t, n } = juego.actual;
@@ -101,8 +105,11 @@ function tocarCasilla(i) {
 	juego.repintar();
 	tablero.animar(i, 'nueva');
 	if (terminada()) return juego.ganar();
+	if (t[i] !== DRAGON) return;
+	const trabado = sinLugar(p, dragonesEn(t));
+	if (trabado) return decir(`¡Ojo! Así, ${nombreDe(trabado)} se queda sin lugar para su dragón.`);
 	const faltan = n - dragonesEn(t).length;
-	if (t[i] === DRAGON) decir(faltan === 1 ? 'Falta 1 dragón.' : `Faltan ${faltan} dragones.`);
+	decir(faltan === 1 ? 'Falta 1 dragón.' : `Faltan ${faltan} dragones.`);
 }
 
 // Primer toque: explica dónde mirar y por qué. Segundo: lo hace. Si hay algo mal puesto, lo señala antes.
@@ -122,12 +129,13 @@ function pedirPista() {
 	}
 	const mal = t.findIndex((v, i) => v !== VACIA && p.solucion.includes(i) !== (v === DRAGON));
 	if (mal >= 0) {
-		return juego.mostrarPista({ i: mal, v: VACIA, casillas: [] }, t[mal] === DRAGON
-			? 'Este dragón duerme en otro lado. ¿Lo sacamos?'
-			: 'Ojo: acá sí puede ir un dragón. ¿Borramos la marca?');
+		if (t[mal] === ACA_NO) return juego.mostrarPista({ i: mal, v: VACIA, casillas: [] }, 'Ojo: acá sí va un dragón. ¿Borramos la cruz?');
+		const motivo = porQueNo(p, mal, dragonesEn(t).filter((i) => p.solucion.includes(i)));
+		return juego.mostrarPista({ i: mal, v: VACIA, casillas: motivo.casillas },
+			`Este dragón no va acá: ${motivo.enseguida ? '' : 'si seguís, '}${nombreDe(motivo)} se queda sin lugar. ¿Lo sacamos?`);
 	}
 	const d = deducir(p, dragonesEn(t), new Set([...t.keys()].filter((i) => t[i] === ACA_NO)));
-	const grupo = d.tipo === 'nido' ? 'este nido' : `esta ${d.tipo}`;
+	const grupo = nombreDe(d);
 	juego.mostrarPista({ i: d.i, v: d.poner ? DRAGON : ACA_NO, casillas: d.casillas }, d.poner
 		? `En ${grupo} queda un solo lugar para el dragón.`
 		: `Acá no: si pusieras un dragón, ${grupo} se quedaría sin lugar.`);

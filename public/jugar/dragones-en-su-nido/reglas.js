@@ -33,6 +33,25 @@ export function choca(n, zonas, a, b) {
 	return null;
 }
 
+// El primer nido, fila o columna que se quedó sin dragón y sin dónde ponerlo (o null).
+export function sinLugar(p, dragones, fuera = new Set()) {
+	const { n, zonas } = p;
+	return (p.grupos ||= grupos(n, zonas)).find(g => !g.casillas.some(i => dragones.includes(i))
+		&& g.casillas.every(i => fuera.has(i) || dragones.some(d => choca(n, zonas, d, i)))) ?? null;
+}
+
+// Por qué no va un dragón en i, aunque nada lo choque: el grupo que se queda sin lugar, enseguida o más adelante.
+export function porQueNo(p, i, buenos = []) {
+	const dragones = [...buenos, i], fuera = new Set();
+	for (let enseguida = true; ; enseguida = false) {
+		const g = sinLugar(p, dragones, fuera);
+		if (g) return { ...g, enseguida };
+		const d = deducir(p, dragones, fuera);
+		if (!d) return null;
+		d.poner ? dragones.push(d.i) : fuera.add(d.i);
+	}
+}
+
 // Próximo paso deducible: un grupo con un solo lugar, o una casilla que dejaría a otro grupo sin lugar.
 export function deducir(p, dragones, fuera) {
 	const { n, zonas } = p;

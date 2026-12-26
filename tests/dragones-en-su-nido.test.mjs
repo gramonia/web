@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { NIVELES, TRAMOS, NIDOS } from '../public/jugar/dragones-en-su-nido/config.js';
-import { armar, armarNivel, choca, conectada, deducir, soluciones } from '../public/jugar/dragones-en-su-nido/reglas.js';
+import { armar, armarNivel, choca, conectada, deducir, porQueNo, sinLugar, soluciones } from '../public/jugar/dragones-en-su-nido/reglas.js';
 
 function revisar(p) {
 	const { n, zonas, solucion } = p;
@@ -38,6 +38,30 @@ test('choca dice por qué dos dragones no pueden estar juntos', () => {
 	assert.equal(choca(5, zonas, 0, 7), null);
 	zonas[7] = 0;
 	assert.equal(choca(5, zonas, 0, 7), 'nido');
+});
+
+test('toda casilla equivocada tiene un porqué: deja a un grupo sin lugar', () => {
+	for (const { azar } of TRAMOS) for (let s = 1; s <= 5; s++) {
+		const p = armar(azar, s);
+		assert.equal(sinLugar(p, p.solucion), null);
+		for (const i of p.zonas.keys()) {
+			if (p.solucion.includes(i)) assert.equal(porQueNo(p, i), null);
+			else {
+				const buenos = p.solucion.filter((b) => !choca(p.n, p.zonas, b, i));
+				assert.ok(porQueNo(p, i), `sin explicación para ${i}`);
+				assert.ok(porQueNo(p, i, buenos), `sin explicación para ${i} con los demás bien puestos`);
+			}
+		}
+	}
+});
+
+test('sinLugar encuentra el grupo que un dragón deja vacío', () => {
+	const zonas = Array.from({ length: 25 }, (_, i) => Math.floor(i / 5));
+	zonas[5] = zonas[6] = 0;
+	zonas[0] = zonas[1] = zonas[2] = zonas[3] = zonas[4] = 1;
+	const p = { n: 5, zonas };
+	assert.equal(sinLugar(p, []), null);
+	assert.deepEqual(sinLugar(p, [1]), { tipo: 'nido', casillas: [5, 6] });
 });
 
 test('hay un color por nido', () => assert.ok(NIDOS.length >= Math.max(...NIVELES)));
