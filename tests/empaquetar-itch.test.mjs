@@ -72,7 +72,8 @@ for (const juego of juegos.filter((j) => j.plataformas.local)) {
 		for (const r of recursos ?? []) assert.ok(existentes.has(`${carpeta}/${r}`), r);
 	});
 
-	test(`${juego.slug}: cada fuente va con su licencia`, () => {
+	test(`${juego.slug}: van la licencia del juego y la de cada fuente`, () => {
+		assert.match(zip.get('LICENSE.txt')?.toString() ?? '', /Todos los derechos reservados/);
 		const fuentes = [...zip.keys()].filter((r) => r.endsWith('.ttf'));
 		assert.ok(fuentes.length > 0);
 		for (const f of fuentes) assert.ok([...zip.keys()].some((r) => r.startsWith(`${f.split('-')[0]}-`) && r.endsWith('.txt')), f);

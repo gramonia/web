@@ -19,6 +19,7 @@ const SITIO = 'https://gramonia.com.ar';
 // De jugar/<slug>/ (el <base>) a la raíz del ZIP
 const A_LA_RAIZ = '../../';
 const REEMPLAZOS = { 'jugar/comun/ranking.js': join(RAIZ, 'plantillas/itch/ranking.js') };
+const LICENCIA = join(RAIZ, 'plantillas/itch/LICENSE.txt');
 const AFUERA = /(^|\/)(\.[^/]*|[^/]+\.md|sw\.js|sw-base\.js|manifest\.webmanifest|index\.html)$/;
 
 // https://itch.io/docs/creators/html5#zip-file-requirements
@@ -263,6 +264,7 @@ export async function armarPaquete(juego) {
 
 	const index = adaptarHtml(await readFile(join(PUBLIC, carpeta, 'index.html'), 'utf8'), carpeta);
 	paquete.set('index.html', Buffer.from(index));
+	paquete.set('LICENSE.txt', await readFile(LICENCIA));
 	seguir('index.html', index);
 	while (pendientes.length) {
 		const ruta = pendientes.pop();
