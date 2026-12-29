@@ -40,19 +40,25 @@ export const JUEGOS = [
 	},
 ];
 
-async function archivos(raiz, ruta) {
+export async function archivos(raiz, ruta) {
 	const completa = join(raiz, ruta);
 	if (!(await stat(completa)).isDirectory()) return [ruta];
 	const entradas = await readdir(completa, { recursive: true, withFileTypes: true });
 	return entradas.filter((e) => e.isFile()).map((e) => relative(raiz, join(e.parentPath, e.name)).split(sep).join('/'));
 }
 
-async function escribirRecursos(dist, carpeta, recursos) {
-	const base = join(dist, carpeta);
-	const existentes = (await Promise.all(recursos.map((r) => archivos(base, r).catch(() => []))))
+// Lo que va en recursos.json (también lo usa scripts/empaquetar-itch.mjs)
+export async function listarRecursos(raiz, carpeta, recursos) {
+	const base = join(raiz, carpeta);
+	return (await Promise.all(recursos.map((r) => archivos(base, r).catch(() => []))))
 		.flat()
+		.filter((r) => !r.endsWith('.md'))
 		.sort();
-	await writeFile(join(base, 'recursos.json'), JSON.stringify(existentes));
+}
+
+async function escribirRecursos(dist, carpeta, recursos) {
+	const existentes = await listarRecursos(dist, carpeta, recursos);
+	await writeFile(join(dist, carpeta, 'recursos.json'), JSON.stringify(existentes));
 	return existentes.length;
 }
 

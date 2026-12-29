@@ -12,3 +12,6 @@ public/juegos/
 
 # Maestros de arte (no se publican)
 temp/
+
+# ZIPs para itch.io (scripts/empaquetar-itch.mjs)
+/itch/
