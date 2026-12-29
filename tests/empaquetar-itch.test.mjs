@@ -72,6 +72,12 @@ for (const juego of juegos.filter((j) => j.plataformas.local)) {
 		for (const r of recursos ?? []) assert.ok(existentes.has(`${carpeta}/${r}`), r);
 	});
 
+	test(`${juego.slug}: cada fuente va con su licencia`, () => {
+		const fuentes = [...zip.keys()].filter((r) => r.endsWith('.ttf'));
+		assert.ok(fuentes.length > 0);
+		for (const f of fuentes) assert.ok([...zip.keys()].some((r) => r.startsWith(`${f.split('-')[0]}-`) && r.endsWith('.txt')), f);
+	});
+
 	test(`${juego.slug}: sin la parte instalable ni notas, con los links al sitio en otra pestaña y dentro de los límites`, () => {
 		assert.deepEqual([...zip.keys()].filter((r) => /\.md$|(^|\/)(sw|sw-base|sin-conexion)\.js$|\.webmanifest$/.test(r)), []);
 		assert.doesNotMatch(index, /rel="manifest"|sin-conexion/);

@@ -221,6 +221,15 @@ async function iconosDelManifest(carpeta) {
 	return manifest ? (JSON.parse(manifest).icons ?? []).map((i) => posix.join(carpeta, i.src)) : [];
 }
 
+// Las licencias de las fuentes piden ir con ellas: fuentes/Nunito-Bold.ttf → fuentes/Nunito-OFL.txt
+function licenciasDe(ruta, existentes) {
+	const [, familia] = /^(.*\/[^/-]+)[^/]*\.(?:ttf|otf|woff2?)$/i.exec(ruta) ?? [];
+	if (!familia) return [];
+	const licencias = [...existentes].filter((r) => r.startsWith(`${familia}-`) && r.endsWith('.txt'));
+	if (!licencias.length) throw new Error(`${ruta} no tiene su licencia al lado (${familia}-….txt)`);
+	return licencias;
+}
+
 /** Los archivos del ZIP de un juego del catálogo, ya adaptados: Map de ruta → Buffer. */
 export async function armarPaquete(juego) {
 	const carpeta = juego.plataformas.local.replace(/^\/|\/$/g, '');
@@ -260,6 +269,7 @@ export async function armarPaquete(juego) {
 		const original = generados.get(ruta) ?? (await readFile(REEMPLAZOS[ruta] ?? join(PUBLIC, ruta)));
 		if (!/\.(m?js|json|css)$/.test(ruta)) {
 			paquete.set(ruta, original);
+			for (const r of licenciasDe(ruta, existentes)) if (!vistos.has(r)) vistos.add(r), pendientes.push(r);
 			continue;
 		}
 		let texto;
