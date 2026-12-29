@@ -31,6 +31,7 @@ Array de juegos. Cada juego lleva solo las plataformas que tiene:
 - `tipo`: texto libre corto ("Pintar por números"), arriba del nombre en la tarjeta.
 - `requisitos`: "Android 7 o más". Va al pie de la tarjeta.
 - `estado`: aviso destacado al lado del tipo ("En desarrollo"). Con `"Próximamente"` la tarjeta sale sin botones (ni Jugar, ni Descargar, ni APK).
+- `itch`: `false` si el juego no se sube a itch.io (`scripts/empaquetar-itch.mjs --todos` lo saltea). Si se sube, no se pone.
 
 ## Plataformas
 - `web`: URL de un zip con el build web (Flutter). Skill `juegos-flutter-web`. Un solo build por juego.

@@ -6,6 +6,7 @@ Astro estático en un Cloudflare Worker con assets (`wrangler.jsonc` sirve `./di
 ## Comandos
 - `npm run dev` (astro dev --host, en devcontainer) · `npm run build` (valida el catálogo y arma `dist/`) · `npm test` (`tests/*.test.mjs`, node:test).
 - `node scripts/nuevo-juego.mjs <slug> "<Nombre>" <categoria> [zona]` · `node scripts/validar-catalogo.mjs` · `node scripts/ranking.mjs listar|borrar <id> [--remote]`.
+- `node scripts/empaquetar-itch.mjs <slug>|--todos` (ZIP para itch.io en `itch/`, con el ranking de `plantillas/itch/`; adapta una copia, no toca `public/`).
 - `node scripts/mapa.mjs` (mapa de /mapa/ desde los dibujos de `temp/`) · `node scripts/imagenes-og.mjs [tarea]` (imágenes para compartir e íconos) · `scripts/sprites-*.mjs`, `scripts/sonidos-keimy.mjs`, `scripts/musica.mjs <original> <salida.mp3>` (a mano, desde `temp/`; los de audio necesitan ffmpeg).
 - CI (cada PR): `npm test`, `npm run build` y el bundle del Worker (`wrangler deploy --dry-run`). Rebuild semanal por Deploy Hook.
 

@@ -59,7 +59,8 @@
     ],
     "plataformas": {
       "local": "/jugar/keimy/"
-    }
+    },
+    "itch": false
   },
   {
     "nombre": "Gramonia a Color",

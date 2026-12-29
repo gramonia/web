@@ -16,6 +16,7 @@ export interface Juego {
 	tipo?: string;
 	requisitos?: string;
 	estado?: string;
+	itch?: false;
 	categoria: string;
 	tags: string[];
 	zona: string;

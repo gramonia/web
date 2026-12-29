@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const DATOS = new URL('../src/data/', import.meta.url);
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-const CAMPOS_JUEGO = ['nombre', 'slug', 'descripcion', 'portada', 'tipo', 'requisitos', 'estado', 'categoria', 'tags', 'zona', 'personajes', 'plataformas'];
+const CAMPOS_JUEGO = ['nombre', 'slug', 'descripcion', 'portada', 'tipo', 'requisitos', 'estado', 'categoria', 'tags', 'zona', 'personajes', 'plataformas', 'itch'];
 const OBLIGATORIOS_JUEGO = ['nombre', 'slug', 'descripcion', 'portada', 'categoria', 'tags', 'zona', 'personajes', 'plataformas'];
 const PLATAFORMAS = ['web', 'local', 'pwa', 'playStore', 'apk'];
 const CAMPOS_ZONA = ['slug', 'nombre', 'descripcion', 'idMapa'];
@@ -80,6 +80,7 @@ export function validarCatalogo({ juegos, zonas, categorias, tags }) {
 		if (!esObjeto(j)) return;
 		for (const k of ['nombre', 'slug', 'descripcion', 'portada', 'tipo', 'requisitos', 'estado', 'categoria', 'zona'])
 			if (k in j && !esTexto(j[k])) errores.push(`${donde}: "${k}" tiene que ser texto`);
+		if ('itch' in j && j.itch !== false) errores.push(`${donde}: "itch" solo puede ser false (si va a itch.io, no se pone)`);
 		if (!SLUG.test(j.slug ?? '')) errores.push(`${donde}: slug inválido (minúsculas, números y guiones)`);
 		if (slugs.has(j.slug)) errores.push(`${donde}: slug repetido`);
 		slugs.add(j.slug);
