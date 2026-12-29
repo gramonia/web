@@ -1,6 +1,6 @@
 // Arma el ZIP de un juego web para subirlo a itch.io como juego HTML.
 //   node scripts/empaquetar-itch.mjs <slug>     → itch/<slug>.zip
-//   node scripts/empaquetar-itch.mjs --todos    → todos los que tienen plataformas.local, salvo los "Próximamente"
+//   node scripts/empaquetar-itch.mjs --todos    → todos los que tienen plataformas.local, salvo los "Próximamente" y los `itch: false`
 // - El ZIP mantiene las carpetas del sitio (jugar/<slug>/, jugar/comun/, img/, fuentes/) y el index.html del juego va
 //   en la raíz, con <base href="jugar/<slug>/">: así los imports y las rutas del juego valen sin cambiarlos.
 // - Los archivos salen de la carpeta del juego y de seguir las referencias de cada HTML, CSS, JS y JSON.
@@ -333,8 +333,8 @@ export function escribirZip(paquete) {
 
 const peso = (bytes) => (bytes < MB ? `${Math.round(bytes / 1024)} KB` : `${(bytes / MB).toFixed(1)} MB`);
 
-/** Los juegos web hechos acá que ya se publican. */
-export const publicados = (juegos) => juegos.filter((j) => j.plataformas.local && j.estado !== 'Próximamente');
+/** Los juegos web hechos acá que se suben a itch. */
+export const paraItch = (juegos) => juegos.filter((j) => j.plataformas.local && j.estado !== 'Próximamente' && j.itch !== false);
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	const salir = (mensaje) => {
@@ -345,7 +345,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	if (!cual || sobra.length) salir('Uso: node scripts/empaquetar-itch.mjs <slug> | --todos');
 	const { juegos } = await leerCatalogo();
 	const conCarpeta = juegos.filter((j) => j.plataformas.local);
-	const elegidos = cual === '--todos' ? publicados(juegos) : conCarpeta.filter((j) => j.slug === cual);
+	const elegidos = cual === '--todos' ? paraItch(juegos) : conCarpeta.filter((j) => j.slug === cual);
 	if (!elegidos.length) salir(`No hay un juego web "${cual}". Los que hay: ${conCarpeta.map((j) => j.slug).join(', ')}.`);
 
 	await mkdir(join(RAIZ, 'itch'), { recursive: true });

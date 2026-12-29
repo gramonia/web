@@ -27,6 +27,11 @@ test('rechaza campos desconocidos y faltantes', () => {
 	assert.match(validarCatalogo(conJuego({ plataformas: { steam: 'x' } })).join(), /campo desconocido "steam"/);
 });
 
+test('itch solo puede ser false', () => {
+	assert.deepEqual(validarCatalogo(conJuego({ itch: false })), []);
+	assert.match(validarCatalogo(conJuego({ itch: true })).join(), /"itch" solo puede ser false/);
+});
+
 test('rechaza slugs inválidos o repetidos', () => {
 	assert.match(validarCatalogo(conJuego({ slug: 'Mi Juego' })).join(), /slug inválido/);
 	const j = catalogo.juegos[0];

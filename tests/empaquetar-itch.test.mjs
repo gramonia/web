@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { crc32, inflateRawSync } from 'node:zlib';
 import { cadenasJs, HUECO } from '../scripts/cadenas-js.mjs';
-import { armarPaquete, escribirZip, publicados, referencias, resolver, revisarLimites, LIMITES } from '../scripts/empaquetar-itch.mjs';
+import { armarPaquete, escribirZip, paraItch, referencias, resolver, revisarLimites, LIMITES } from '../scripts/empaquetar-itch.mjs';
 import { leerCatalogo } from '../scripts/validar-catalogo.mjs';
 import { crearRanking as crearOriginal } from '../public/jugar/comun/ranking.js';
 import { crearRanking as crearDeItch } from '../plantillas/itch/ranking.js';
@@ -81,10 +81,12 @@ for (const juego of juegos.filter((j) => j.plataformas.local)) {
 	});
 }
 
-test('--todos deja afuera los "Próximamente" y los que no son web', () => {
-	const elegidos = publicados(juegos);
+test('--todos deja afuera los "Próximamente", los que no son web y los marcados con itch: false', () => {
+	const elegidos = paraItch(juegos);
 	assert.ok(elegidos.length > 0);
 	assert.ok(elegidos.every((j) => j.plataformas.local && j.estado !== 'Próximamente'));
+	const [uno] = elegidos;
+	assert.deepEqual(paraItch([uno, { ...uno, itch: false }]), [uno]);
 });
 
 test('el ranking de itch devuelve las mismas funciones que el original', async () => {
