@@ -5,7 +5,7 @@ import { cadenasJs, HUECO } from '../scripts/cadenas-js.mjs';
 import { armarPaquete, escribirZip, paraItch, referencias, resolver, revisarLimites, LIMITES } from '../scripts/empaquetar-itch.mjs';
 import { leerCatalogo } from '../scripts/validar-catalogo.mjs';
 import { crearRanking as crearOriginal } from '../public/jugar/comun/ranking.js';
-import { crearRanking as crearDeItch } from '../plantillas/itch/ranking.js';
+import { crearRanking as crearDeItch, sinRanking } from '../plantillas/itch/ranking.js';
 
 const { juegos } = await leerCatalogo();
 
@@ -83,6 +83,8 @@ for (const juego of juegos.filter((j) => j.plataformas.local)) {
 		assert.deepEqual([...zip.keys()].filter((r) => /\.md$|(^|\/)(sw|sw-base|sin-conexion)\.js$|\.webmanifest$/.test(r)), []);
 		assert.doesNotMatch(index, /rel="manifest"|sin-conexion/);
 		for (const [a] of index.matchAll(/<a\b[^>]*>/g)) assert.match(a, /href="https:\/\/gramonia\.com\.ar\/[^"]*" target="_blank" rel="noopener"/);
+		assert.doesNotMatch(index, /Volver (al mapa|a (la web de )?Gramonia)/);
+		assert.match(index, /<a\b[^>]*>Más juegos en Gramonia<\/a>/);
 		assert.match(index, new RegExp(`<link rel="canonical" href="https://gramonia\\.com\\.ar/${carpeta}/" />`));
 		assert.deepEqual(revisarLimites([...zip].map(([ruta, datos]) => [ruta, datos.length])), []);
 	});
@@ -102,6 +104,38 @@ test('el ranking de itch devuelve las mismas funciones que el original', async (
 	assert.deepEqual(Object.keys(deItch).sort(), Object.keys(original).sort());
 	assert.equal(deItch.prepararPartida(), undefined);
 	assert.equal(await deItch.tomarPartida(), null);
+});
+
+test('en itch, los textos no hablan de intentos ni partidas para el ranking', () => {
+	const casos = {
+		'2 intentos para el ranking': '',
+		'Hoy: 1:42 · te queda 1 intento para el ranking': 'Hoy: 1:42',
+		'Ya usaste tus intentos para el ranking': '',
+		'Intento 1 de 2 para el ranking · ¡tu mejor tiempo de hoy!': '¡Tu mejor tiempo de hoy!',
+		'Práctica, sin ranking · tu mejor de hoy: 1:42': 'Tu mejor de hoy: 1:42',
+		'▶ Volver a jugar (sin ranking)': '▶ Volver a jugar',
+		'Si volvés al menú, este intento para el ranking se pierde.': '',
+	};
+	for (const [antes, despues] of Object.entries(casos)) assert.equal(sinRanking(antes), despues);
+	for (const igual of ['🏆 Ranking de hoy', '¿Querés estar en el ranking? Jugá en ', 'laberinto del día · 29/12']) assert.equal(sinRanking(igual), igual);
+});
+
+test('en itch, la pantalla del ranking deja solo el título y la invitación', async () => {
+	const previo = globalThis.document;
+	globalThis.document = { querySelector: () => null, createElement: () => ({ style: {} }) };
+	try {
+		const titulo = { tagName: 'H2' };
+		const bajada = { tagName: 'P', previousElementSibling: titulo };
+		const caja = {};
+		const tabla = { closest: () => caja };
+		const estado = { previousElementSibling: bajada, replaceChildren: (...hijos) => (estado.hijos = hijos) };
+		await crearDeItch().mostrarTop({ tabla, estado });
+		assert.deepEqual([titulo.hidden, bajada.hidden, tabla.hidden, caja.hidden], [undefined, true, true, true]);
+		assert.match(estado.hijos[0], /¿Querés estar en el ranking\?/);
+	} finally {
+		if (previo) globalThis.document = previo;
+		else delete globalThis.document;
+	}
 });
 
 test('un juego puede usar un archivo de otro sin llevarse el juego entero', async () => {

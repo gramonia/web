@@ -89,8 +89,12 @@ function linkAlSitio(etiqueta, carpeta) {
 		.replace(/\shref\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+)/i, () => ` href="${new URL(href, `${SITIO}/${carpeta}/`).href}" target="_blank" rel="noopener"`);
 }
 
+// En itch no se vuelve a ningún lado: se va al sitio por primera vez. Incluye `title` y `aria-label` (el botón ⌂)
+const nombrarLinks = (html) =>
+	html.replace(/<a\b[\s\S]*?<\/a>/gi, (link) => link.replace(/Volver (?:al mapa|a (?:la web de )?Gramonia)/g, 'Más juegos en Gramonia'));
+
 function adaptarHtml(html, carpeta) {
-	const adaptado = html.replace(PIEZAS_HTML, (pieza, ...resto) => {
+	const adaptado = nombrarLinks(html).replace(PIEZAS_HTML, (pieza, ...resto) => {
 		const { margen = '', comentario, etiqueta, nombre, contenido, cierre = '' } = resto.at(-1);
 		if (comentario) return pieza;
 		const tipo = nombre.toLowerCase();
